@@ -1,0 +1,34 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+:root {
+  --color-primary: #0F2C59;
+  --color-accent: #EAB308;
+}
+
+/* High contrast mode overrides */
+.contrast-high {
+  background-color: #000000 !important;
+  color: #FFFFFF !important;
+}
+
+.contrast-high * {
+  border-color: #FFFFFF !important;
+}
+
+.contrast-high a {
+  color: #FFFF00 !important;
+  text-decoration: underline !important;
+}
+
+.contrast-high button {
+  background-color: #000000 !important;
+  color: #FFFFFF !important;
+  border: 2px solid #FFFFFF !important;
+}
+
+/* Focus indicator for keyboard accessibility (WCAG 2.2 AA) */
+:focus-visible {
+  outline: 2px solid #38BDF8 !important;
+  outline-offset: 2px !important;
+}

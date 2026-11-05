@@ -1,0 +1,83 @@
+{
+  "institution": {
+    "name_en": "Madanpur Rahmania High School",
+    "name_bn": "মদনপুর রহমানিয়া উচ্চ বিদ্যালয়",
+    "eiin": "112380",
+    "board": "Board of Intermediate and Secondary Education, Dhaka",
+    "school_code": "848",
+    "established_year": 1937,
+    "motto": "মনুষ্যত্বের অর্জনের জন্য শিক্ষা",
+    "level": "Secondary (Classes 6-10)",
+    "gender": "Co-educational",
+    "medium": "Bengali",
+    "campus_area_acres": 4.5,
+    "campus_type": "Rural",
+    "publication": "বাঙালির বাংলা",
+    "location": {
+      "village": "Madanpur",
+      "post_office": "Madanpur",
+      "union": "Madanpur Union",
+      "upazila": "Bandar",
+      "district": "Narayanganj",
+      "division": "Dhaka",
+      "country": "Bangladesh",
+      "coordinates": {
+        "latitude": 23.69225,
+        "longitude": 90.54703
+      }
+    },
+    "contact": {
+      "telephone_directory": [
+        "+8801855908201",
+        "+8801911006585"
+      ],
+      "board_portal_url": "http://deb112380.dhakaeducationboard.gov.bd/"
+    },
+    "statistics": {
+      "total_students_estimate": 4000,
+      "total_teachers": 47,
+      "classes_offered": [
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "streams": [
+        "Science",
+        "Business Studies",
+        "Humanities"
+      ]
+    },
+    "uniform": {
+      "female": {
+        "kameez": "Sky Blue",
+        "salwar": "White",
+        "scarf_orna": "White"
+      },
+      "male": {
+        "shirt": "White",
+        "trousers": "Navy Blue"
+      }
+    },
+    "founder_narratives": [
+      {
+        "narrative_id": "N-01",
+        "founder_name": "Abdur Rahman Bhuiyan",
+        "role": "Local Zamindar and Philanthropist",
+        "description": "Donated ancestral land and private wealth to establish the institution in 1937."
+      },
+      {
+        "narrative_id": "N-02",
+        "founder_name": "Mohammad Israfil",
+        "role": "Community Social Organizer",
+        "description": "Petitioned British Magistrate Start Boat in 1930, raised public subscription, and founded the school on khas land in 1937."
+      }
+    ],
+    "verification_pending": [
+      "Current Head Teacher legal name",
+      "Current Managing Committee member roster",
+      "Exact library and laboratory equipment counts"
+    ]
+  }
+}

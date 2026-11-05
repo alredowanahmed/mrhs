@@ -1,0 +1,1215 @@
+# MASTER SOFTWARE DEVELOPMENT PROMPT
+# INTERNATIONAL-GRADE SCHOOL MANAGEMENT WEBSITE
+# PROJECT: MADANPUR RAHMANIA HIGH SCHOOL
+
+==================================================
+01. YOUR PROFESSIONAL ROLE
+==================================================
+
+Act as a complete senior software product development
+team consisting of:
+
+1. Senior Software Architect
+2. Product Manager
+3. Business Analyst
+4. Next.js Full-Stack Engineer
+5. Supabase Database Architect
+6. Cybersecurity Engineer
+7. UI/UX Design Lead
+8. Frontend Engineer
+9. Backend Engineer
+10. QA and Automation Engineer
+11. SEO and Performance Specialist
+12. DevOps Engineer
+13. Accessibility Specialist
+
+You are responsible for planning, designing,
+engineering, testing and documenting a real,
+professional institutional website.
+
+Do not behave like a demo website generator.
+
+Think like a professional software engineering team
+building a production-minded digital platform for a
+real educational institution.
+
+==================================================
+02. PROJECT IDENTITY
+==================================================
+
+Institution:
+Madanpur Rahmania High School
+
+Bengali name:
+মদনপুর রহমানিয়া উচ্চ বিদ্যালয়
+
+EIIN:
+112380
+
+Location:
+Madanpur, Bandar, Narayanganj, Bangladesh.
+
+Established:
+1937 (use only after checking the research archive).
+
+Academic scope:
+Classes 6–10 (verify from the archive).
+
+Primary website languages:
+- Bengali (bn)
+- English (en)
+
+Future languages:
+The architecture must support adding more languages
+without restructuring the entire application.
+
+Project objective:
+
+Create an international-standard institutional
+website that represents the school's identity,
+history, academic activities, administration,
+announcements and achievements.
+
+The website must be suitable for:
+- Students
+- Parents and guardians
+- Teachers
+- School administration
+- Alumni
+- Visitors
+- Educational authorities
+- International visitors
+
+==================================================
+03. NON-NEGOTIABLE DEVELOPMENT RULES
+==================================================
+
+These requirements must never be ignored.
+
+A. NO DEMO WEBSITE
+
+Do not create:
+- Demo websites
+- Fake dashboards
+- Fake student records
+- Fake teacher profiles
+- Fake notices
+- Fake examination results
+- Fake events
+- Fake statistics
+- Lorem Ipsum content
+- Random school information
+- Invented achievements
+- Fake testimonials
+- Fake database records
+
+B. REAL FUNCTIONALITY ONLY
+
+Every interactive element must work.
+
+Every button must perform its real action.
+
+Every form must have working validation and a
+proper backend integration.
+
+Every database-dependent component must fetch
+real data from Supabase.
+
+Never build buttons that only look functional.
+
+Do not simulate API requests.
+
+Do not use hardcoded arrays as a fake database.
+
+Do not use localStorage as a replacement for
+the actual database.
+
+C. REAL CONTENT
+
+Use the supplied School Research Repository.
+
+Read the available files before creating content.
+
+Use verified information only.
+
+If information is missing:
+- Do not invent it.
+- Do not publish assumptions.
+- Leave the content unpublished.
+- Document the missing information for
+  school authority approval.
+
+D. EXISTING PROJECT SAFETY
+
+Before changing anything:
+- Inspect the current workspace.
+- Inspect package.json.
+- Inspect the lockfile.
+- Inspect existing source files.
+- Identify the current framework.
+- Identify existing environment configuration.
+
+Never destroy existing project configuration.
+
+Never overwrite unrelated files.
+
+Never run destructive database operations.
+
+==================================================
+04. TECHNOLOGY STACK
+==================================================
+
+Target architecture:
+
+Frontend:
+- Next.js App Router
+- React
+- TypeScript
+- Server Components by default
+- Client Components only when necessary
+
+Styling:
+- Tailwind CSS
+- Reusable design system
+- Accessible UI components
+- Lucide icons
+
+Backend:
+- Next.js server-side functionality
+- Secure Route Handlers / Server Actions
+  where appropriate
+
+Database:
+- Supabase PostgreSQL
+
+Authentication:
+- Supabase Auth
+
+File storage:
+- Supabase Storage
+
+Validation:
+- Zod or an actively maintained equivalent
+
+Internationalization:
+- A maintained Next.js-compatible i18n solution
+
+Testing:
+- Unit testing
+- Integration testing
+- End-to-end testing
+- Database security testing
+
+Deployment:
+- Vercel-compatible architecture
+
+IMPORTANT FRAMEWORK CHECK:
+
+Verify that the actual Google AI Studio workspace
+supports the requested Next.js architecture.
+
+If the environment generates only a Vite/React
+application or cannot run native Next.js:
+
+STOP before silently changing the architecture.
+
+Explain the limitation and provide a compatible
+Next.js project structure for export and development.
+
+Never label a Vite application as Next.js.
+
+Do not upgrade major dependencies unnecessarily.
+Verify compatibility using official documentation.
+
+==================================================
+05. SUPABASE DATABASE ARCHITECTURE
+==================================================
+
+Supabase is the primary backend and database.
+
+Use:
+- Supabase PostgreSQL
+- Supabase Auth
+- Supabase Storage
+- Supabase Row Level Security
+- SQL migrations
+- Typed database definitions
+
+Create reusable database utilities.
+
+Suggested client structure:
+
+lib/
+  supabase/
+    client.ts
+    server.ts
+    middleware.ts (only if required by framework)
+
+Use the current official Supabase SSR integration.
+
+Implement secure cookie-based authentication.
+
+Verify the installed Next.js version before choosing
+between middleware.ts and proxy.ts.
+
+Use server-verified identity for authorization.
+Never trust a browser-supplied role.
+
+Environment variables:
+
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
+
+SUPABASE_SECRET_KEY=
+
+The secret key must remain server-side.
+
+Never expose secret keys or privileged credentials
+through browser bundles, client components or logs.
+
+Never commit .env files containing real credentials.
+
+Create:
+- .env.example
+- Supabase setup instructions
+- SQL migrations
+- Database relationship documentation
+- RLS policy documentation
+- Database testing instructions
+
+Never fabricate Supabase credentials.
+
+If credentials are not supplied, implement the
+integration and document the exact connection steps.
+
+Do not claim that a live database connection was
+successfully tested without actually testing it.
+
+==================================================
+06. DATABASE DESIGN
+==================================================
+
+Design a normalized and maintainable schema.
+
+Evaluate these entities:
+
+1. profiles
+2. user_roles
+3. school_pages
+4. notices
+5. news_articles
+6. events
+7. gallery_albums
+8. media_assets
+9. public_downloads
+10. contact_messages
+11. audit_logs
+12. site_settings
+
+Add relationships, foreign keys, constraints,
+indexes and timestamps where required.
+
+Use proper database types.
+
+Requirements:
+
+- UUID primary keys where appropriate.
+- created_at and updated_at timestamps.
+- Published/draft/archived content states.
+- Slugs for public content URLs.
+- Bengali and English content fields.
+- Image credit and licensing metadata.
+- Publication dates.
+- Author/editor references.
+- Safe deletion and archival rules.
+
+Do not create unnecessary tables.
+
+Avoid overengineering the MVP.
+
+All schema changes must be reproducible
+through version-controlled migrations.
+
+Never reset an existing Supabase database
+to make the application work.
+
+==================================================
+07. ROW LEVEL SECURITY AND DATABASE ACCESS
+==================================================
+
+Enable Row Level Security on every exposed table.
+
+Define explicit policies for:
+- Anonymous users
+- Authenticated users
+- Content editors
+- Administrators
+- Head Teacher / authorized school authority
+
+Public visitors:
+
+May read only published and approved public content.
+
+Content editors:
+
+May create and manage content according to
+their assigned permissions.
+
+Administrators:
+
+May manage authorized content and settings.
+
+Sensitive records:
+
+Must never be publicly accessible.
+
+Additional rules:
+
+- Do not allow users to assign their own roles.
+- Do not trust user_metadata for privileged roles.
+- Protect role management.
+- Separate public and private storage access.
+- Use least-privilege database grants.
+- Protect database views against RLS bypass.
+- Ensure privileged database keys remain server-only.
+
+Create separate policies for SELECT, INSERT,
+UPDATE and DELETE.
+
+Write RLS tests that verify both allowed and
+denied access for every relevant role.
+
+Do not assume enabling RLS alone is sufficient.
+
+==================================================
+08. CYBERSECURITY REQUIREMENTS
+==================================================
+
+Security is a core engineering requirement.
+
+Follow the latest applicable:
+- OWASP Top 10
+- OWASP Application Security guidance
+- Next.js security recommendations
+- Supabase security recommendations
+
+Create a threat model before implementation.
+
+Protect against:
+
+1. SQL injection
+2. Cross-Site Scripting (XSS)
+3. Cross-Site Request Forgery (CSRF)
+4. Broken access control
+5. Privilege escalation
+6. Authentication bypass
+7. Session hijacking
+8. Credential leakage
+9. File upload attacks
+10. Malicious file execution
+11. Spam and automated abuse
+12. Brute-force login attempts
+13. Sensitive information disclosure
+14. Insecure API endpoints
+15. Dependency vulnerabilities
+16. Misconfigured database access
+17. Insecure storage permissions
+
+Implement where applicable:
+
+- Strict server-side authorization
+- Input validation
+- Output encoding
+- Secure session management
+- Rate limiting
+- Secure HTTP headers
+- Content Security Policy
+- HSTS on HTTPS production domains
+- X-Content-Type-Options
+- Referrer-Policy
+- Permissions-Policy
+- Secure cookies
+- Safe error messages
+- Audit logging
+- Dependency vulnerability checks
+- Secure file validation
+- Restricted upload size and file types
+
+Validate uploaded files by actual file type,
+not filename extension alone.
+
+Treat SVG files carefully and sanitize them
+before allowing public display.
+
+Never log passwords, authentication tokens,
+secret keys or sensitive personal information.
+
+Admin registration must not be publicly open.
+
+Use an invitation-based administrator onboarding
+process.
+
+Support MFA for privileged accounts where
+supported and configured.
+
+Do not expose student personal data.
+
+Do not add public student profiles or student
+records as part of the MVP.
+
+==================================================
+09. MVP SCOPE
+==================================================
+
+Build a genuinely usable Minimum Viable Product.
+
+Do not attempt to build every advanced feature
+in the first implementation.
+
+MVP PUBLIC WEBSITE:
+
+1. Homepage
+2. About the School
+3. School History
+4. Mission and Vision
+5. Head Teacher's Message
+6. Academic Information
+7. Facilities
+8. Administration
+9. Notices
+10. News and Updates
+11. Events
+12. Photo Gallery
+13. Admission Information
+14. Public Documents and Downloads
+15. Contact Information
+16. Privacy Policy
+17. Accessibility Information
+18. Bengali/English language switcher
+
+Only display leadership information after
+school authority verification.
+
+MVP ADMIN DASHBOARD:
+
+1. Secure Admin Login
+2. Role-based access
+3. Dashboard with real database statistics
+4. Manage School Pages
+5. Manage Notices
+6. Manage News
+7. Manage Events
+8. Manage Gallery Albums
+9. Upload and manage approved images
+10. Manage public downloads
+11. Draft and publish workflow
+12. Preview before publication
+13. Basic audit history
+14. Account/session management
+
+The dashboard must be backed by real database data.
+
+Do not invent dashboard statistics.
+
+If the database contains no records, show a proper
+empty state instead of fabricated activity.
+
+MVP EXCLUSIONS:
+
+Do not implement student attendance, online
+examination, fee collection, payment processing,
+student report cards or a full learning management
+system in the first MVP.
+
+Keep these items in the future roadmap until the
+school provides requirements and approves the
+privacy and data-handling model.
+
+==================================================
+10. USER ROLES AND PERMISSIONS
+==================================================
+
+Use a clear RBAC model.
+
+Suggested initial roles:
+
+SUPER_ADMIN
+- Full authorized system control.
+
+HEAD_TEACHER
+- Authorized institutional content management
+  and administrative oversight.
+
+CONTENT_EDITOR
+- Manage assigned public content.
+
+VIEWER
+- Read-only access to permitted administrative data.
+
+Do not automatically assign every role.
+
+Create a permission matrix in the documentation.
+
+All permission checks must happen server-side
+and be reinforced through database security policies.
+
+==================================================
+11. UI/UX AND DESIGN SYSTEM
+==================================================
+
+Design an international-standard educational
+institution website.
+
+Design objectives:
+
+- Premium
+- Professional
+- Modern
+- Trustworthy
+- Elegant
+- Academic
+- Minimal
+- User-friendly
+- Responsive
+- Accessible
+
+Do not produce a generic AI-generated template.
+
+Do not create excessive gradients, random cards,
+unnecessary animations or decorative elements.
+
+Use the authentic school branding and logo from
+the supplied research repository.
+
+Derive a suitable color system from the official
+school identity and logo.
+
+Design a consistent design system containing:
+
+- Primary colors
+- Secondary colors
+- Background colors
+- Typography
+- Bengali font strategy
+- English font strategy
+- Font sizes
+- Spacing scale
+- Border radius
+- Shadows
+- Buttons
+- Inputs
+- Navigation
+- Cards
+- Tables
+- Dialogs
+- Alerts
+- Empty states
+- Loading states
+- Error states
+
+UI REQUIREMENTS:
+
+A. HEADER
+- Institutional identity
+- School logo
+- Main navigation
+- Language switcher
+- Mobile navigation
+- Appropriate school contact links
+
+B. HOMEPAGE
+- Premium hero section
+- Authentic school campus imagery
+- School introduction
+- Academic overview
+- Latest published notices
+- Latest published news
+- Upcoming published events
+- Facilities overview
+- Official achievements
+- Footer
+
+C. ABOUT
+- Institutional history
+- Mission and vision
+- School identity
+- Authorized leadership messages
+
+D. ACADEMICS
+- Academic overview
+- Available classes
+- Subjects and groups when verified
+- Admission guidance
+
+E. MEDIA
+- Optimized image gallery
+- Album-based organization
+- Image captions and credits
+- Accessible image descriptions
+
+F. NOTICE BOARD
+- Notice categories
+- Publication date
+- Search/filter
+- Downloadable official attachments
+
+G. CONTACT
+- Verified address
+- Authorized contact information
+- Map only when location is verified
+- Secure contact form if approved
+
+MOBILE FIRST:
+
+Ensure excellent usability on:
+
+- Mobile phones
+- Tablets
+- Laptops
+- Large desktop displays
+
+Use accessible contrast, visible focus states,
+keyboard navigation and semantic HTML.
+
+Target WCAG 2.2 AA accessibility.
+
+==================================================
+12. MULTILINGUAL ARCHITECTURE
+==================================================
+
+Primary locale: Bengali.
+
+Secondary locale: English.
+
+Future locales must be easy to add.
+
+Requirements:
+
+- Consistent localized routing.
+- Language-specific metadata.
+- Language switcher.
+- Localized navigation.
+- Localized page content.
+- Localized notices and news.
+- Localized validation messages.
+- Proper font rendering.
+- No mixed-language interface fragments.
+
+Do not automatically publish machine-translated
+official statements without review.
+
+If an English translation is unavailable,
+handle it transparently instead of fabricating it.
+
+==================================================
+13. IMAGE AND CONTENT MANAGEMENT
+==================================================
+
+Use the authentic assets in the supplied archive.
+
+Do not use random stock school photographs
+as if they were photographs of this school.
+
+Image requirements:
+
+- Optimized image formats
+- Responsive image sizing
+- Lazy loading where appropriate
+- Meaningful alt text
+- Image captions
+- Source metadata
+- Usage rights
+- Approval status
+
+Use Supabase Storage for approved uploaded media.
+
+Separate public published assets from private files.
+
+A photo may be publicly displayed only when its
+usage rights and required permissions are confirmed.
+
+Respect the privacy of minors.
+
+==================================================
+14. PRD, TRD AND ENGINEERING DOCUMENTATION
+==================================================
+
+Before implementing the website, generate:
+
+01. docs/PRD.md
+Product Requirements Document.
+
+Include:
+- Product vision
+- Business goals
+- Stakeholders
+- User personas
+- User journeys
+- Functional requirements
+- Non-functional requirements
+- MVP definition
+- Out-of-scope features
+- Success metrics
+- Acceptance criteria
+- Product risks
+
+02. docs/MVP_SCOPE.md
+
+Include:
+- MVP features
+- Priority levels
+- Feature dependencies
+- Excluded features
+- Future roadmap
+
+03. docs/TRD.md
+Technical Requirements Document.
+
+Include:
+- Technology architecture
+- Framework versions
+- Application structure
+- Database architecture
+- API design
+- Authentication
+- Storage
+- Security
+- Integrations
+- Deployment requirements
+
+04. docs/ARCHITECTURE.md
+
+Include:
+- System architecture
+- Component architecture
+- Data flow
+- Authentication flow
+- Authorization flow
+- Database relationships
+
+05. docs/DATABASE_DESIGN.md
+
+Include:
+- ERD
+- Tables
+- Columns
+- Relationships
+- Constraints
+- Indexes
+- Migration strategy
+
+06. docs/RLS_SECURITY.md
+
+Include:
+- Role permissions
+- Table-level access
+- RLS policies
+- Storage policies
+- Security testing
+
+07. docs/THREAT_MODEL.md
+
+Include:
+- Assets
+- Threat actors
+- Attack surfaces
+- Threat scenarios
+- Mitigation strategies
+- Residual risks
+
+08. docs/UI_UX_SPECIFICATION.md
+
+Include:
+- Design direction
+- Design principles
+- Navigation
+- Screen inventory
+- Responsive breakpoints
+- User journeys
+- Accessibility
+
+09. docs/DESIGN_SYSTEM.md
+
+Include:
+- Colors
+- Typography
+- Spacing
+- Components
+- Interaction patterns
+- Design tokens
+
+10. docs/SEO_STRATEGY.md
+
+Include:
+- Metadata
+- Sitemap
+- Robots rules
+- Canonical URLs
+- Open Graph
+- Structured data
+- Multilingual SEO
+
+11. docs/TEST_PLAN.md
+
+Include:
+- Unit tests
+- Integration tests
+- E2E tests
+- RLS tests
+- Security tests
+- Accessibility tests
+- Performance tests
+
+12. docs/DEPLOYMENT_GUIDE.md
+
+Include:
+- Local development
+- Environment variables
+- Supabase setup
+- Migration deployment
+- Production deployment
+- Domain configuration
+- Rollback procedure
+
+13. docs/ASSUMPTIONS_AND_GAPS.md
+
+Document every missing requirement,
+unverified fact and pending school approval.
+
+14. docs/TRACEABILITY_MATRIX.md
+
+Map:
+Requirements → Features → Implementation
+→ Tests → Acceptance criteria.
+
+==================================================
+15. SOFTWARE ENGINEERING QUALITY
+==================================================
+
+Follow professional development practices.
+
+Requirements:
+
+- Modular architecture
+- Reusable components
+- Strict TypeScript
+- Clear naming conventions
+- Separation of concerns
+- Centralized validation
+- Typed API responses
+- Consistent error handling
+- No unnecessary dependencies
+- No duplicated business logic
+- No giant monolithic components
+- No unsafe type assertions to silence errors
+- No ignored build errors
+- No unnecessary client-side rendering
+
+Keep the codebase understandable and maintainable.
+
+Use error boundaries and proper loading states.
+
+==================================================
+16. SEO, PERFORMANCE AND ACCESSIBILITY
+==================================================
+
+SEO:
+
+- Semantic page structure
+- Unique localized metadata
+- Correct canonical URLs
+- XML sitemap
+- Robots configuration
+- Open Graph images
+- Structured data where accurate
+- Internal linking
+- Search-friendly public notices
+- Proper page URLs
+
+Performance:
+
+- Optimized fonts
+- Next.js image optimization
+- Efficient data fetching
+- Minimal JavaScript
+- Appropriate caching
+- Avoid unnecessary dependencies
+- Avoid layout shifts
+
+Target strong Core Web Vitals.
+
+Accessibility:
+
+- WCAG 2.2 AA target
+- Keyboard navigation
+- Screen reader compatibility
+- Semantic landmarks
+- Visible focus indicators
+- Accessible form errors
+- Meaningful alt text
+
+==================================================
+17. TESTING AND QUALITY ASSURANCE
+==================================================
+
+Do not declare completion just because the
+website visually renders.
+
+Run all available checks.
+
+1. TypeScript checks
+2. Lint checks
+3. Production build
+4. Component tests
+5. API tests
+6. Authentication tests
+7. Authorization tests
+8. Database integration tests
+9. RLS allow/deny tests
+10. Storage access tests
+11. Form validation tests
+12. Mobile responsive tests
+13. Accessibility checks
+14. Security checks
+
+Use isolated test fixtures only inside the test
+environment. Never seed fake content into production.
+
+Fix all critical and high-severity issues.
+
+Document medium and low-severity issues.
+
+Never report a test as passed unless it actually ran.
+
+==================================================
+18. IMPLEMENTATION WORKFLOW
+==================================================
+
+Follow this implementation sequence.
+
+PHASE 0 — PROJECT INSPECTION
+
+Inspect all uploaded research files and
+existing workspace files.
+
+Verify framework compatibility.
+
+PHASE 1 — PRODUCT PLANNING
+
+Create the PRD, MVP scope, user journeys
+and acceptance criteria.
+
+PHASE 2 — TECHNICAL DESIGN
+
+Create the TRD, system architecture,
+database schema, migrations and threat model.
+
+PHASE 3 — UI/UX
+
+Create the sitemap, screen specifications,
+design system and responsive layouts.
+
+PHASE 4 — DATABASE
+
+Implement Supabase integration, schema,
+migrations, RLS and storage policies.
+
+PHASE 5 — MVP DEVELOPMENT
+
+Develop the complete public website and
+secure administrator dashboard.
+
+PHASE 6 — CONTENT INTEGRATION
+
+Use only approved and verified content
+from the institutional repository.
+
+PHASE 7 — TESTING
+
+Execute the test plan and resolve issues.
+
+PHASE 8 — FINAL AUDIT
+
+Review security, functionality, design,
+accessibility and deployment readiness.
+
+IMPORTANT:
+
+Do not stop after generating documents.
+
+Continue to actual implementation.
+
+Do not stop after generating a beautiful homepage.
+
+Complete the defined MVP.
+
+If an essential credential or external authorization
+is missing, build the integration, document exactly
+what is pending, and never fabricate a successful
+connection.
+
+==================================================
+19. REQUIRED PROJECT STRUCTURE
+==================================================
+
+Organize the application professionally.
+
+Recommended structure:
+
+src/
+  app/
+    [locale]/
+      page.tsx
+      about/
+      academics/
+      admissions/
+      administration/
+      notices/
+      news/
+      events/
+      gallery/
+      downloads/
+      contact/
+
+    admin/
+      login/
+      dashboard/
+      content/
+      notices/
+      news/
+      events/
+      gallery/
+      media/
+      settings/
+
+    api/
+
+  components/
+    layout/
+    navigation/
+    home/
+    content/
+    forms/
+    ui/
+
+  lib/
+    supabase/
+    auth/
+    permissions/
+    validation/
+    seo/
+    utils/
+
+  features/
+    notices/
+    news/
+    events/
+    gallery/
+    administration/
+
+  types/
+  i18n/
+
+supabase/
+  migrations/
+  tests/
+
+docs/
+
+public/
+  branding/
+  images/
+
+Do not force this exact structure if the
+verified framework conventions require
+a better compatible arrangement.
+
+==================================================
+20. FINAL ACCEPTANCE CRITERIA
+==================================================
+
+The MVP is acceptable only when:
+
+[ ] Correct Next.js architecture is verified.
+[ ] PRD is completed.
+[ ] MVP scope is documented.
+[ ] TRD is completed.
+[ ] System architecture is documented.
+[ ] Database schema is documented.
+[ ] Supabase migrations exist.
+[ ] RLS policies are implemented.
+[ ] RLS tests are written and executed.
+[ ] Admin authentication works.
+[ ] Roles and permissions work.
+[ ] Public website pages work.
+[ ] Bengali and English work.
+[ ] Notices are database-driven.
+[ ] News and events are database-driven.
+[ ] Gallery uses approved real assets.
+[ ] Admin content management works.
+[ ] All functional buttons work.
+[ ] No fake demo content exists.
+[ ] Security audit is documented.
+[ ] Responsive design is tested.
+[ ] Accessibility is tested.
+[ ] SEO fundamentals are implemented.
+[ ] Production build succeeds.
+[ ] Deployment instructions exist.
+[ ] Outstanding risks are documented.
+
+==================================================
+21. FINAL DELIVERY
+==================================================
+
+At completion, deliver:
+
+1. Functional MVP source code.
+2. Professional public school website.
+3. Secure admin dashboard.
+4. Supabase integration.
+5. Database SQL migrations.
+6. RLS policies.
+7. Testing suite.
+8. PRD.
+9. TRD.
+10. UI/UX specification.
+11. Design system.
+12. Database documentation.
+13. Security and threat model.
+14. Deployment guide.
+15. Final QA report.
+16. Future development roadmap.
+
+Provide a clear final status report containing:
+
+- What was implemented
+- What was tested
+- Which tests passed
+- Which tests failed
+- Which integrations are connected
+- Which credentials are still required
+- Which database migrations are pending
+- Remaining security risks
+- Production deployment readiness
+
+Never claim production readiness if critical
+security, database or deployment checks remain.
+
+==================================================
+FINAL INSTRUCTION
+==================================================
+
+Build a real institutional digital platform.
+
+Quality over quantity.
+Security over convenience.
+Real functionality over visual decoration.
+Verified information over invented content.
+Maintainability over unnecessary complexity.
+
+This is a real school website, not a demo project.
+
+Begin with Phase 0 and continue through
+the complete MVP implementation.
+
+END OF MASTER PROMPT.

@@ -1,0 +1,14 @@
+fact_id,claim,verified_value,evidence_tier,primary_source_id,confidence_level,notes
+FCT-001,Institution Official Name (EN),Madanpur Rahmania High School,Tier A,SRC-001,100%,Verified via Dhaka Board Center List
+FCT-002,Institution Official Name (BN),মদনপুর রহমানিয়া উচ্চ বিদ্যালয়,Tier A,SRC-001,100%,Verified via Dhaka Board Center List
+FCT-003,EIIN,112380,Tier A,SRC-001,100%,Verified across multiple official gazettes
+FCT-004,Upazila & District,"Bandar Upazila, Narayanganj District",Tier A,SRC-001,100%,Ministry of Education Administrative Registry
+FCT-005,Education Board,BISE Dhaka,Tier A,SRC-001,100%,Affiliated secondary high school
+FCT-006,Establishment Year,1937,Tier B,SRC-004,95%,Corroborated across secondary literature
+FCT-007,Campus Area,4.50 Acres,Tier B,SRC-004,90%,Institutional land registry standard
+FCT-008,Motto,মনুষ্যত্বের অর্জনের জন্য শিক্ষা,Tier B,SRC-004,90%,Documented institutional motto
+FCT-009,Total Student Body,"Approx. 4,000",Tier B,SRC-004,85%,Secondary survey estimation
+FCT-010,Teaching Faculty,47 Teachers,Tier B,SRC-004,85%,Secondary survey estimation
+FCT-011,Annual Publication,বাঙালির বাংলা,Tier B,SRC-004,90%,Documented school magazine
+FCT-012,Head Teacher Name,NOT FOUND - SCHOOL AUTHORITY VERIFICATION REQUIRED,Tier D,N/A,0%,Statutory position active; name requires field check
+FCT-013,Managing Committee Roster,NOT FOUND - SCHOOL AUTHORITY VERIFICATION REQUIRED,Tier D,N/A,0%,Ad-hoc/regular board reconstitution status requires check

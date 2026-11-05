@@ -1,0 +1,102 @@
+[
+  {
+    "source_id": "SRC-001",
+    "title": "Board of Intermediate and Secondary Education Dhaka Official School Directory (Center List 2020)",
+    "url": "https://dhakaeducationboard.gov.bd/data/20200224164950583625.pdf",
+    "publisher": "Board of Intermediate and Secondary Education, Dhaka",
+    "publication_date": "2020-02-24",
+    "access_date": "2026-11-05",
+    "classification": "Tier A - Official and verified",
+    "verified_facts": "Madanpur Rahmania High School official name, EIIN 112380, Bandar Upazila, Narayanganj District."
+  },
+  {
+    "source_id": "SRC-002",
+    "title": "Board of Intermediate and Secondary Education Dhaka Official Cluster Allotment Notice 2026",
+    "url": "https://dhakaeducationboard.gov.bd/data/20260917161445217050.pdf",
+    "publisher": "Board of Intermediate and Secondary Education, Dhaka",
+    "publication_date": "2026-09-17",
+    "access_date": "2026-11-05",
+    "classification": "Tier A - Official and verified",
+    "verified_facts": "Ongoing active operation under Dhaka Education Board; Center Code 848; Bandar Cluster."
+  },
+  {
+    "source_id": "SRC-003",
+    "title": "Dhaka Education Board School Dedicated Portal (EIIN 112380)",
+    "url": "http://deb112380.dhakaeducationboard.gov.bd/",
+    "publisher": "BISE Dhaka / Bangladesh Computer Council",
+    "publication_date": "Ongoing",
+    "access_date": "2026-11-05",
+    "classification": "Tier A - Official and verified",
+    "verified_facts": "Statutory board web registration for Madanpur Rahmania High School under EIIN 112380."
+  },
+  {
+    "source_id": "SRC-004",
+    "title": "Bangla Wikipedia: মদনপুর রহমানিয়া উচ্চ বিদ্যালয়",
+    "url": "https://bn.wikipedia.org/wiki/%E0%A6%AE%E0%A6%A6%E0%A6%A8%E0%A6%AA%E0%A7%81%E0%A6%B0_%E0%A6%B0%E0%A6%B9%E0%A6%AE%E0%A6%BE%E0%A6%A8%E0%A6%BF%E0%A6%AF%E0%A6%BC%E0%A6%BE_%E0%A6%89%E0%A6%9A%E0%A7%8D%E0%A6%9A_%E0%A6%AC%E0%A6%BF%E0%A6%A6%E0%A7%8D%E0%A6%AF%E0%A6%BE%E0%A6%B2%E0%A6%AF%E0%A6%BC",
+    "publisher": "Wikimedia Foundation",
+    "publication_date": "2024-08-10 (Revised)",
+    "access_date": "2026-11-05",
+    "classification": "Tier B - Reputable secondary source",
+    "verified_facts": "Established 1937, Founder Abdur Rahman Bhuiyan, Motto: মনুষ্যত্বের অর্জনের জন্য শিক্ষা, 4.5 acres, 4,000 students, 47 teachers, Magazine 'বাঙালির বাংলা', Uniform colors."
+  },
+  {
+    "source_id": "SRC-005",
+    "title": "HuggingFace Wikipedia Historical Revision Corpus (orgcatorg/wikipedia)",
+    "url": "https://huggingface.co/datasets/orgcatorg/wikipedia/viewer/bn/train?p=1558",
+    "publisher": "Hugging Face / Wikimedia Data",
+    "publication_date": "2024",
+    "access_date": "2026-11-05",
+    "classification": "Tier B - Historical revision archive",
+    "verified_facts": "Alternative foundation narrative regarding Mohammad Israfil's 1930 British magistrate petition and public subscription."
+  },
+  {
+    "source_id": "SRC-006",
+    "title": "Bangla Wikipedia: বন্দর উপজেলা (Bandar Upazila Institutional Registry)",
+    "url": "https://bn.wikipedia.org/wiki/%E0%A6%AC%E0%A6%A8%E0%A7%8D%E0%A6%A6%E0%A6%B0_%E0%A6%89%E0%A6%AA%E0%A6%9C%E0%A7%87%E0%A6%B2%E0%A6%BE",
+    "publisher": "Wikimedia Foundation",
+    "publication_date": "2026",
+    "access_date": "2026-11-05",
+    "classification": "Tier B - Reputable secondary source",
+    "verified_facts": "Official recognition as a core educational institution of Bandar Upazila and Madanpur Union."
+  },
+  {
+    "source_id": "SRC-007",
+    "title": "OpenStreetMap / Mapcarta Geographic Registry for Madanpur",
+    "url": "https://mapcarta.com/14737538",
+    "publisher": "OpenStreetMap Contributors / Mapcarta",
+    "publication_date": "2026",
+    "access_date": "2026-11-05",
+    "classification": "Tier B - Geographic open data",
+    "verified_facts": "Exact coordinates (23.69225 N, 90.54703 E) and landmark designation of 'Madanpur Rahmania High School Playground'."
+  },
+  {
+    "source_id": "SRC-008",
+    "title": "Narayanganj Times: জেলা পর্যায়ের দাবায় চ্যাম্পিয়ন বিবি মরিয়মের নাবা",
+    "url": "https://www.narayanganjtimes.com/campus/news/37812",
+    "publisher": "Narayanganj Times",
+    "publication_date": "2026-09-15",
+    "access_date": "2026-11-05",
+    "classification": "Tier B - Reputable news source",
+    "verified_facts": "Student Syeda Fatema Jafrin of Madanpur Rahmania High School won Bandar Upazila Chess Championship and reached district finals."
+  },
+  {
+    "source_id": "SRC-009",
+    "title": "Dainik Bangla: কাঁচপুর ওমর আলী উচ্চ বিদ্যালয় কেন্দ্রে এসএসসি পরীক্ষা প্রতিবেদন",
+    "url": "https://www.dainikbangla.com.bd/wholebd/71869",
+    "publisher": "Dainik Bangla",
+    "publication_date": "2026-04-22",
+    "access_date": "2026-11-05",
+    "classification": "Tier B - Reputable news source",
+    "verified_facts": "Examinees from Madanpur Rahmania High School participate in SSC exams at regional designated centers."
+  },
+  {
+    "source_id": "SRC-010",
+    "title": "Future Startup: Building A Homegrown Smartphone Brand (Abm Obaidullah Interview)",
+    "url": "https://futurestartup.com/2019/09/04/abm-obaidullah-on-redgreen/",
+    "publisher": "Future Startup Bangladesh",
+    "publication_date": "2019-09-04",
+    "access_date": "2026-11-05",
+    "classification": "Tier B - Executive interview",
+    "verified_facts": "Alumnus Abm Obaidullah (Founder of Redgreen smartphone brand) completed his high school at Madanpur Rahmania High School."
+  }
+]
