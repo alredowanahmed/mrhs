@@ -11,6 +11,7 @@ import { Academics } from '@/components/Academics';
 import { Admissions } from '@/components/Admissions';
 import { Facilities } from '@/components/Facilities';
 import { Administration } from '@/components/Administration';
+import { TeachersSection } from '@/components/TeachersSection';
 import { GallerySection } from '@/components/GallerySection';
 import { DownloadsCenter } from '@/components/DownloadsCenter';
 import { ContactSection } from '@/components/ContactSection';
@@ -58,6 +59,9 @@ export default function HomePage() {
 
         {/* Governance & Administration with Zero-Fabrication Protocol */}
         <Administration />
+
+        {/* Teacher Highlights Section on Homepage */}
+        <TeachersSection isHighlight={true} />
 
         {/* Verified Photo & Media Gallery */}
         <GallerySection />

@@ -34,6 +34,7 @@ export function Navbar() {
     { href: '/academics', labelBn: 'একাডেমিক শাখা', labelEn: 'Academics' },
     { href: '/admission-portal', labelBn: 'ভর্তি আবেদন', labelEn: 'Apply for Admission', highlight: true },
     { href: '/facilities', labelBn: 'ক্যাম্পাস ও সুবিধা', labelEn: 'Facilities' },
+    { href: '/teachers', labelBn: 'শিক্ষক মণ্ডলী', labelEn: 'Teachers' },
     { href: '/administration', labelBn: 'প্রশাসন ও পর্ষদ', labelEn: 'Administration' },
     { href: '/notices', labelBn: 'নোটিশ বোর্ড', labelEn: 'Noticeboard' },
     { href: '/gallery', labelBn: 'ফটোগ্যালারি ও ভিডিও', labelEn: 'Gallery' },

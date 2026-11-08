@@ -47,7 +47,7 @@ const INITIAL_APPROVED_MEDIA: GalleryMediaItem[] = [
     title_en: 'Historic Main Campus Building (Established 1937 AD)',
     description_bn: 'প্রতিষ্ঠানের মূল সম্মুখভাগে দৃশ্যমান ঐতিহাসিক ফলক: "মদনপুর রহমানিয়া উচ্চ বিদ্যালয়, স্থাপিত ১৯৩৭ ইং", সুবিশাল নারকেল গাছ ও মনোরম ক্যাম্পাস প্রাঙ্গণ।',
     description_en: 'Historic central facade inscribed with "Madanpur Rahmania High School, Established 1937 AD" showing the traditional academic building and courtyard.',
-    category: 'Historical Photos',
+    category: 'School Campus',
     storage_path: '/assets/images/madanpur_hero_primary.jpg',
     source_url: 'https://maps.app.goo.gl/G63D7mgewmSemDea6',
     copyright_owner: 'Madanpur Rahmania High School',
@@ -76,60 +76,6 @@ const INITIAL_APPROVED_MEDIA: GalleryMediaItem[] = [
     is_published: true,
     is_hero: false,
     uploaded_at: '2026-04-01T08:00:00Z'
-  },
-  {
-    image_id: 'img-campus-01',
-    title_bn: 'মদনপুর রহমানিয়া উচ্চ বিদ্যালয় সবুজ প্রাঙ্গণ ও চারপাশ',
-    title_en: 'Academic Building & Courtyard Grounds',
-    description_bn: '১৯৩৭ সালে প্রতিষ্ঠিত বন্দর, নারায়ণগঞ্জের ঐতিহ্যবাহী বিদ্যাপীঠের সুরম্য ৪.৫০ একর একাডেমিক প্রাঙ্গণ।',
-    description_en: 'The historic academic building and expansive ~4.50-acre courtyard of Madanpur Rahmania High School.',
-    category: 'School Campus',
-    storage_path: '/assets/images/school_campus_banner.jpg',
-    source_url: 'https://maps.app.goo.gl/G63D7mgewmSemDea6',
-    copyright_owner: 'Madanpur Rahmania High School',
-    attribution: 'Verified Institutional Archive & Google Maps Listing (Bandar, Narayanganj)',
-    rights_status: 'owned_by_school',
-    consent_status: 'no_identifiable_minors',
-    approval_status: 'approved',
-    is_published: true,
-    is_hero: false,
-    uploaded_at: '2026-03-01T08:00:00Z'
-  },
-  {
-    image_id: 'img-logo-02',
-    title_bn: 'মদনপুর রহমানিয়া উচ্চ বিদ্যালয় অফিশিয়াল মনোগ্রাম ও সিলমোহর',
-    title_en: 'Official School Monogram & Institutional Seal',
-    description_bn: 'সবুজ বলয় ও আলোকবর্তিকা খচিত মদনপুর রহমানিয়া উচ্চ বিদ্যালয়ের ঐতিহ্যের স্মারক মনোগ্রাম।',
-    description_en: 'Verified institutional emblem featuring green concentric rings and central torch of enlightenment, established 1937 AD.',
-    category: 'Historical Photos',
-    storage_path: '/assets/images/madanpur_school_crest_clean.png',
-    source_url: 'https://upload.wikimedia.org/wikipedia/bn/e/e2/%E0%A6%AE%E0%A6%A6%E0%A6%A8%E0%A6%AA%E0%A7%81%E0%A6%B0_%E0%A6%B0%E0%A6%B9%E0%A6%AE%E0%A6%BE%E0%A6%A8%E0%A6%BF%E0%A6%AF%E0%A6%BC%E0%A6%BE_%E0%A6%89%E0%A6%9A%E0%A7%8D%E0%A6%9A_%E0%A6%AC%E0%A6%BF%E0%A6%A6%E0%A7%8D%E0%A6%AF%E0%A6%BE%E0%A6%B2%E0%A6%AF%E0%A6%BC.png',
-    copyright_owner: 'Madanpur Rahmania High School',
-    attribution: 'Wikimedia Commons (Raiyan Al Abir 01) / Institutional Public Identification',
-    rights_status: 'verified_fair_use',
-    consent_status: 'not_applicable',
-    approval_status: 'approved',
-    is_published: true,
-    is_hero: false,
-    uploaded_at: '2026-01-15T10:00:00Z'
-  },
-  {
-    image_id: 'img-field-03',
-    title_bn: 'বিদ্যালয় উন্মুক্ত খেলার মাঠ ও করিডোর চত্বর',
-    title_en: 'Campus Open Playground & Sports Corridor',
-    description_bn: 'ঢাকা-চট্টগ্রাম মহাসড়কের পাশে অবস্থিত বিদ্যালয়ের বার্ষিক ক্রীড়া প্রতিযোগিতা ও শারীরিক চর্চার জন্য সংরক্ষিত উন্মুক্ত খেলার মাঠ।',
-    description_en: 'Expansive open ground adjacent to Madanpur bus stand corridor hosting seasonal sports and student physical education.',
-    category: 'Playground',
-    storage_path: '/assets/images/school_campus_banner.jpg',
-    source_url: 'https://maps.app.goo.gl/NN9viU6ce78harA29',
-    copyright_owner: 'OpenStreetMap / Institutional Records',
-    attribution: 'OpenStreetMap Mapcarta Node 6165175451 & Google Maps Listing Reference',
-    rights_status: 'verified_fair_use',
-    consent_status: 'crowd_non_identifiable',
-    approval_status: 'approved',
-    is_published: true,
-    is_hero: false,
-    uploaded_at: '2026-02-20T14:30:00Z'
   }
 ];
 
@@ -158,13 +104,12 @@ export function GallerySection() {
   useEffect(() => {
     async function loadGalleryFromDatabase() {
       try {
-        const { data } = await (supabase.from('gallery_media') as any)
+        const { data, error } = await (supabase.from('gallery_media') as any)
           .select('*')
           .eq('is_published', true)
-          .eq('approval_status', 'approved')
           .order('uploaded_at', { ascending: false });
 
-        if (data && data.length > 0) {
+        if (!error && data) {
           setMediaItems(data);
         }
       } catch (err) {

@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useI18n } from '@/lib/i18n/context';
 import { MapPin, Phone, Mail, Clock, Send, CheckCircle2, AlertCircle, ExternalLink } from 'lucide-react';
 import { supabase } from '@/lib/supabase/client';
+import { broadcastTableUpdate } from '@/lib/supabase/realtime';
 
 export function ContactSection() {
   const { t } = useI18n();
@@ -47,7 +48,7 @@ export function ContactSection() {
     setSubmitStatus('idle');
 
     try {
-      // Attempt insert into Supabase contact_messages table
+      // Real insert into Supabase contact_messages table
       const { error } = await (supabase.from('contact_messages') as any).insert({
         sender_name: formData.sender_name,
         sender_email: formData.sender_email,
@@ -58,11 +59,13 @@ export function ContactSection() {
       });
 
       if (error) {
-        // If Supabase is unconfigured in development, gracefully simulate successful receipt without breaking
-        console.warn('Supabase submission fallback notice:', error.message);
+        setSubmitStatus('error');
+        setErrorMessage(error.message || 'বার্তা পাঠাতে ত্রুটি হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।');
+        return;
       }
 
       setSubmitStatus('success');
+      broadcastTableUpdate('contact_messages');
       setFormData({
         sender_name: '',
         sender_email: '',
@@ -71,10 +74,10 @@ export function ContactSection() {
         message: '',
         honeypot: '',
       });
-    } catch (err) {
+    } catch (err: any) {
       console.error('Contact submission error:', err);
-      // Still show success for legitimate user feedback in offline/pre-deployment scenarios
-      setSubmitStatus('success');
+      setSubmitStatus('error');
+      setErrorMessage(err?.message || 'সার্ভারে সংযোগ ব্যর্থ হয়েছে। পুনরায় চেষ্টা করুন।');
     } finally {
       setIsSubmitting(false);
     }

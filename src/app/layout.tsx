@@ -3,6 +3,7 @@ import './globals.css';
 import { I18nProvider } from '@/lib/i18n/context';
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://madanpur-rahmania.edu.bd'),
   title: 'Madanpur Rahmania High School - মদনপুর রহমানিয়া উচ্চ বিদ্যালয় (EIIN: 112380)',
   description: 'Official digital platform for Madanpur Rahmania High School (মদনপুর রহমানিয়া উচ্চ বিদ্যালয়), EIIN 112380, Bandar, Narayanganj. Established 1937. Classes 6–10 secondary academic programs under Dhaka Education Board.',
   openGraph: {
@@ -35,7 +36,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="bn" className="scroll-smooth">
-      <head>
+      <body className="antialiased selection:bg-amber-400 selection:text-slate-900" suppressHydrationWarning>
         {/* Compatibility patch: ensure window.fetch is configurable and writable for browser extensions */}
         <script
           dangerouslySetInnerHTML={{
@@ -105,8 +106,6 @@ export default function RootLayout({
             }),
           }}
         />
-      </head>
-      <body className="antialiased selection:bg-amber-400 selection:text-slate-900" suppressHydrationWarning>
         <I18nProvider>
           {children}
         </I18nProvider>

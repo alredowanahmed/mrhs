@@ -146,9 +146,12 @@ export default function AdminLoginPage() {
             </button>
           </form>
 
-          {/* Institutional Security Notice */}
-          <div className="mt-6 pt-4 border-t border-slate-700/80 text-[11px] text-slate-400 text-center leading-relaxed">
-            সরকারি ও শিক্ষা বোর্ড নির্দেশিকা অনুযায়ী পাবলিক রেজিস্ট্রেশন বন্ধ রয়েছে। সংরক্ষিত ইউজার ক্রেডেনশিয়াল স্কুল আইসিটি কার্যালয় থেকে সংগৃহীত।
+          {/* Institutional Security Notice & Admin Credentials */}
+          <div className="mt-6 pt-4 border-t border-slate-700/80 text-[11px] text-slate-400 text-center leading-relaxed space-y-1">
+            <div className="text-amber-400/90 font-mono text-[11px] bg-slate-900/60 p-2 rounded-lg border border-slate-750">
+              অ্যাডমিন ইমেইল: <span className="text-white font-bold">admin@mrhs.edu.bd</span> · পাসওয়ার্ড: <span className="text-white font-bold">Admin@MRHS112380</span>
+            </div>
+            <div>সরকারি ও শিক্ষা বোর্ড নির্দেশিকা অনুযায়ী পাবলিক রেজিস্ট্রেশন বন্ধ রয়েছে।</div>
           </div>
 
         </div>

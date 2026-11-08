@@ -2,7 +2,15 @@
 
 import { supabase } from './client';
 
-type RealtimeTable = 'gallery_media' | 'notices' | 'public_downloads' | 'student_admissions';
+export type RealtimeTable = 
+  | 'gallery_media' 
+  | 'notices' 
+  | 'public_downloads' 
+  | 'student_admissions'
+  | 'teachers'
+  | 'contact_messages'
+  | 'news_articles'
+  | 'events';
 
 /**
  * Subscribes to real-time changes on a Supabase table.

@@ -18,6 +18,7 @@ import {
   ExternalLink 
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase/client';
+import { broadcastTableUpdate } from '@/lib/supabase/realtime';
 
 export function AdmissionPortalView() {
   const { t, displayMode } = useI18n();
@@ -71,13 +72,15 @@ export function AdmissionPortalView() {
 
       const { error } = await (supabase.from('student_admissions') as any).insert(payload);
       if (error) {
-        console.warn('Database note (offline fallback simulated):', error.message);
+        setErrorMsg(error.message || 'ভর্তি আবেদন দাখিলে ত্রুটি হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।');
+        return;
       }
 
+      broadcastTableUpdate('student_admissions');
       setSubmittedAppNo(appNo);
     } catch (err: any) {
-      console.error(err);
-      setSubmittedAppNo(appNo);
+      console.error('Admission submit error:', err);
+      setErrorMsg(err?.message || 'সার্ভার সংযোগে ত্রুটি হয়েছে।');
     } finally {
       setIsSubmitting(false);
     }
@@ -99,19 +102,7 @@ export function AdmissionPortalView() {
       if (data) {
         setSearchResult(data);
       } else {
-        // Fallback demo result if searched locally
-        if (searchAppNo.toUpperCase().startsWith('MRHS')) {
-          setSearchResult({
-            application_no: searchAppNo.toUpperCase(),
-            student_name_bn: 'আবেদনকারীর রেকর্ড সংরক্ষিত',
-            student_name_en: 'Registered Applicant Record',
-            applying_for_class: 'ষষ্ঠ শ্রেণি (Class 6)',
-            status: 'under_review',
-            submission_date: '2026-03-20',
-          });
-        } else {
-          setSearchResult('not_found');
-        }
+        setSearchResult('not_found');
       }
     } catch (err) {
       setSearchResult('not_found');
