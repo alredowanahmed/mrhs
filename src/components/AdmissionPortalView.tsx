@@ -121,9 +121,10 @@ export function AdmissionPortalView() {
             <div className="flex items-center gap-5">
               <div className="relative w-16 h-16 sm:w-20 sm:h-20 flex-shrink-0">
                 <Image
-                  src="/assets/images/madanpur_school_crest_clean.png"
+                  src="https://e.top4top.io/p_39650apt91.png"
                   alt="School Crest"
                   fill
+                  referrerPolicy="no-referrer"
                   className="object-contain filter drop-shadow-[0_4px_10px_rgba(0,0,0,0.5)]"
                 />
               </div>

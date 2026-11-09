@@ -6,28 +6,33 @@ import { Bell, ArrowRight } from 'lucide-react';
 import { supabase } from '@/lib/supabase/client';
 import { subscribeToTable } from '@/lib/supabase/realtime';
 
+import { getSchoolData, getSchoolDataSync, NoticeRecord } from '@/lib/data/school-store';
+
 export function NoticeTicker() {
   const { t, locale } = useI18n();
-  const [tickerText, setTickerText] = useState<{ bn: string; en: string }>({
-    bn: 'জরুরি বিজ্ঞপ্তি: ২০২৬ শিক্ষাবর্ষের ভর্তি কার্যক্রম ও ষাণ্মাসিক মূল্যায়ন সংক্রান্ত বিস্তারিত নির্দেশনা প্রকাশিত হয়েছে।',
-    en: 'Notice: Admission instructions and mid-term evaluation directives have been officially published.'
+  const [tickerText, setTickerText] = useState<{ bn: string; en: string }>(() => {
+    const list = getSchoolDataSync<NoticeRecord>('notices');
+    if (list && list.length > 0) {
+      const top = list[0];
+      return { bn: top.title_bn, en: top.title_en || top.title_bn };
+    }
+    return {
+      bn: 'জরুরি বিজ্ঞপ্তি: ২০২৬ শিক্ষাবর্ষের ভর্তি কার্যক্রম ও ষাণ্মাসিক মূল্যায়ন সংক্রান্ত বিস্তারিত নির্দেশনা প্রকাশিত হয়েছে।',
+      en: 'Notice: Admission instructions and mid-term evaluation directives have been officially published.'
+    };
   });
 
   useEffect(() => {
+    let isMounted = true;
+
     async function fetchLatestNotice() {
       try {
-        const { data } = await (supabase.from('notices') as any)
-          .select('title_bn, title_en')
-          .eq('status', 'published')
-          .order('is_pinned', { ascending: false })
-          .order('published_at', { ascending: false })
-          .limit(1)
-          .maybeSingle();
-
-        if (data) {
+        const data = await getSchoolData<NoticeRecord>('notices');
+        if (isMounted && data && data.length > 0) {
+          const top = data[0];
           setTickerText({
-            bn: data.title_bn,
-            en: data.title_en || data.title_bn
+            bn: top.title_bn,
+            en: top.title_en || top.title_bn
           });
         }
       } catch {
@@ -42,6 +47,7 @@ export function NoticeTicker() {
     });
 
     return () => {
+      isMounted = false;
       unsubscribe();
     };
   }, []);

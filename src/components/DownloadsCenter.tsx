@@ -50,18 +50,32 @@ const VERIFIED_DOWNLOADS: DownloadItem[] = [
   }
 ];
 
+import { getSchoolData, getSchoolDataSync, DownloadRecord } from '@/lib/data/school-store';
+
 export function DownloadsCenter() {
   const { t, locale } = useI18n();
   const [activeTab, setActiveTab] = useState<string>('all');
-  const [downloads, setDownloads] = useState<DownloadItem[]>(VERIFIED_DOWNLOADS);
+  const [downloads, setDownloads] = useState<DownloadItem[]>(() => {
+    const data = getSchoolDataSync<DownloadRecord>('public_downloads');
+    return data.map((item) => ({
+      id: item.id,
+      title_bn: item.title_bn,
+      title_en: item.title_en || item.title_bn,
+      category: (item.category === 'admission' ? 'forms' : item.category) as any,
+      size: item.file_size_bytes 
+        ? `${(item.file_size_bytes / (1024 * 1024)).toFixed(1)} MB`
+        : 'PDF',
+      file_url: item.file_url || '#'
+    }));
+  });
 
   useEffect(() => {
+    let isMounted = true;
+
     async function loadDownloads() {
       try {
-        const { data } = await (supabase.from('public_downloads') as any)
-          .select('*')
-          .order('created_at', { ascending: false });
-
+        const data = await getSchoolData<DownloadRecord>('public_downloads');
+        if (!isMounted) return;
         if (data && data.length > 0) {
           const mapped: DownloadItem[] = data.map((item: any) => ({
             id: item.id || Math.random().toString(),

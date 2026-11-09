@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     siteName: 'Madanpur Rahmania High School',
     images: [
       {
-        url: '/assets/images/madanpur_school_crest_clean.png',
+        url: 'https://e.top4top.io/p_39650apt91.png',
         width: 600,
         height: 600,
         alt: 'Madanpur Rahmania High School Crest',
@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Madanpur Rahmania High School (EIIN: 112380)',
     description: 'Official institutional platform for Madanpur Rahmania High School, Bandar, Narayanganj. Established 1937.',
-    images: ['/assets/images/madanpur_school_crest_clean.png'],
+    images: ['https://e.top4top.io/p_39650apt91.png'],
   },
 };
 
@@ -35,46 +35,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="bn" className="scroll-smooth">
+    <html lang="bn" className="scroll-smooth" suppressHydrationWarning>
       <body className="antialiased selection:bg-amber-400 selection:text-slate-900" suppressHydrationWarning>
-        {/* Compatibility patch: ensure window.fetch is configurable and writable for browser extensions */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              (function() {
-                try {
-                  var currentFetch = window.fetch;
-                  var setter = function(newFetch) {
-                    currentFetch = newFetch;
-                  };
-                  var getter = function() {
-                    return currentFetch;
-                  };
-
-                  try {
-                    Object.defineProperty(window, 'fetch', {
-                      get: getter,
-                      set: setter,
-                      configurable: true,
-                      enumerable: true
-                    });
-                  } catch(e) {}
-
-                  try {
-                    if (window.Window && window.Window.prototype) {
-                      Object.defineProperty(window.Window.prototype, 'fetch', {
-                        get: getter,
-                        set: setter,
-                        configurable: true,
-                        enumerable: true
-                      });
-                    }
-                  } catch(e) {}
-                } catch(e) {}
-              })();
-            `,
-          }}
-        />
         {/* Structured Data (Schema.org JSON-LD) for EducationalOrganization */}
         <script
           type="application/ld+json"
@@ -100,7 +62,7 @@ export default function RootLayout({
                 longitude: '90.5471',
               },
               url: 'https://madanpur-rahmania.edu.bd',
-              logo: 'https://madanpur-rahmania.edu.bd/assets/images/madanpur_school_crest_clean.png',
+              logo: 'https://e.top4top.io/p_39650apt91.png',
               description:
                 'Official institutional portal of Madanpur Rahmania High School (EIIN 112380), Est. 1937 in Bandar, Narayanganj. Secondary education under Board of Intermediate and Secondary Education, Dhaka.',
             }),

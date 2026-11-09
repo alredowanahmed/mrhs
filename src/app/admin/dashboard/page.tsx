@@ -43,6 +43,13 @@ import { supabase, isSupabaseConfigured } from '@/lib/supabase/client';
 import { broadcastTableUpdate, subscribeToTable } from '@/lib/supabase/realtime';
 import { GALLERY_CATEGORIES, type GalleryMediaItem } from '@/components/GallerySection';
 import type { TeacherItem } from '@/components/TeachersSection';
+import {
+  getSchoolData,
+  getSchoolDataSync,
+  saveSchoolRecord,
+  updateSchoolRecord,
+  deleteSchoolRecord
+} from '@/lib/data/school-store';
 
 export default function AdminDashboardPage() {
   const router = useRouter();
@@ -50,17 +57,17 @@ export default function AdminDashboardPage() {
   const [loading, setLoading] = useState(false);
 
   // 1. Notices state
-  const [notices, setNotices] = useState<any[]>([]);
+  const [notices, setNotices] = useState<any[]>(() => getSchoolDataSync<any>('notices'));
   const [editingNotice, setEditingNotice] = useState<any | null>(null);
   const [deletingNotice, setDeletingNotice] = useState<any | null>(null);
   const [noticeSearch, setNoticeSearch] = useState('');
   const [noticeCategoryFilter, setNoticeCategoryFilter] = useState('all');
 
   // 2. Teachers state
-  const [teachers, setTeachers] = useState<TeacherItem[]>([]);
+  const [teachers, setTeachers] = useState<TeacherItem[]>(() => getSchoolDataSync<TeacherItem>('teachers'));
 
   // 3. Gallery Media state
-  const [galleryItems, setGalleryItems] = useState<GalleryMediaItem[]>([]);
+  const [galleryItems, setGalleryItems] = useState<GalleryMediaItem[]>(() => getSchoolDataSync<GalleryMediaItem>('gallery_media'));
 
   // 4. Online Admissions state
   const [admissions, setAdmissions] = useState<any[]>([]);
@@ -77,7 +84,7 @@ export default function AdminDashboardPage() {
   const [messageStatusFilter, setMessageStatusFilter] = useState('all');
 
   // 6. Public Downloads & Syllabus state
-  const [downloads, setDownloads] = useState<any[]>([]);
+  const [downloads, setDownloads] = useState<any[]>(() => getSchoolDataSync<any>('public_downloads'));
   const [isDownloadModalOpen, setIsDownloadModalOpen] = useState(false);
   const [editingDownload, setEditingDownload] = useState<any | null>(null);
   const [deletingDownload, setDeletingDownload] = useState<any | null>(null);
@@ -93,7 +100,7 @@ export default function AdminDashboardPage() {
   });
 
   // 7. News & Events state
-  const [newsArticles, setNewsArticles] = useState<any[]>([]);
+  const [newsArticles, setNewsArticles] = useState<any[]>(() => getSchoolDataSync<any>('news_articles'));
   const [isNewsModalOpen, setIsNewsModalOpen] = useState(false);
   const [editingNews, setEditingNews] = useState<any | null>(null);
   const [deletingNews, setDeletingNews] = useState<any | null>(null);
@@ -108,7 +115,7 @@ export default function AdminDashboardPage() {
     status: 'published',
   });
 
-  const [eventsList, setEventsList] = useState<any[]>([]);
+  const [eventsList, setEventsList] = useState<any[]>(() => getSchoolDataSync<any>('events'));
   const [isEventModalOpen, setIsEventModalOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<any | null>(null);
   const [deletingEvent, setDeletingEvent] = useState<any | null>(null);
@@ -193,28 +200,37 @@ export default function AdminDashboardPage() {
     router.push('/admin/login');
   };
 
-  // Comprehensive fetcher from Supabase
+  // Comprehensive fetcher using unified school store
   const loadAllDashboardData = async (showLoading = false) => {
     if (showLoading) setLoading(true);
     try {
-      const [gRes, nRes, tRes, aRes, mRes, dRes, newsRes, evRes] = await Promise.all([
-        (supabase.from('gallery_media') as any).select('*').order('uploaded_at', { ascending: false }),
-        (supabase.from('notices') as any).select('*').order('published_at', { ascending: false }),
-        (supabase.from('teachers') as any).select('*').order('display_order', { ascending: true }).order('created_at', { ascending: true }),
-        (supabase.from('student_admissions') as any).select('*').order('submission_date', { ascending: false }),
-        (supabase.from('contact_messages') as any).select('*').order('created_at', { ascending: false }),
-        (supabase.from('public_downloads') as any).select('*').order('created_at', { ascending: false }),
-        (supabase.from('news_articles') as any).select('*').order('published_at', { ascending: false }),
-        (supabase.from('events') as any).select('*').order('start_date', { ascending: false }),
+      const [gData, nData, tData, dData, newsData, evData] = await Promise.all([
+        getSchoolData<GalleryMediaItem>('gallery_media'),
+        getSchoolData<any>('notices'),
+        getSchoolData<TeacherItem>('teachers'),
+        getSchoolData<any>('public_downloads'),
+        getSchoolData<any>('news_articles'),
+        getSchoolData<any>('events'),
       ]);
-      if (gRes.data) setGalleryItems(gRes.data);
-      if (nRes.data) setNotices(nRes.data);
-      if (tRes.data) setTeachers(tRes.data);
-      if (aRes.data) setAdmissions(aRes.data);
-      if (mRes.data) setInquiries(mRes.data);
-      if (dRes.data) setDownloads(dRes.data);
-      if (newsRes.data) setNewsArticles(newsRes.data);
-      if (evRes.data) setEventsList(evRes.data);
+      if (gData && gData.length > 0) setGalleryItems(gData);
+      if (nData && nData.length > 0) setNotices(nData);
+      if (tData && tData.length > 0) setTeachers(tData);
+      if (dData && dData.length > 0) setDownloads(dData);
+      if (newsData && newsData.length > 0) setNewsArticles(newsData);
+      if (evData && evData.length > 0) setEventsList(evData);
+
+      if (isSupabaseConfigured) {
+        try {
+          const [aRes, mRes] = await Promise.all([
+            (supabase.from('student_admissions') as any).select('*').order('submission_date', { ascending: false }),
+            (supabase.from('contact_messages') as any).select('*').order('created_at', { ascending: false }),
+          ]);
+          if (aRes.data) setAdmissions(aRes.data);
+          if (mRes.data) setInquiries(mRes.data);
+        } catch {
+          // ignore
+        }
+      }
     } catch (err) {
       console.warn('Dashboard data fetch note:', err);
     } finally {
@@ -223,35 +239,7 @@ export default function AdminDashboardPage() {
   };
 
   useEffect(() => {
-    let active = true;
-
-    async function initialFetch() {
-      try {
-        const [gRes, nRes, tRes, aRes, mRes, dRes, newsRes, evRes] = await Promise.all([
-          (supabase.from('gallery_media') as any).select('*').order('uploaded_at', { ascending: false }),
-          (supabase.from('notices') as any).select('*').order('published_at', { ascending: false }),
-          (supabase.from('teachers') as any).select('*').order('display_order', { ascending: true }).order('created_at', { ascending: true }),
-          (supabase.from('student_admissions') as any).select('*').order('submission_date', { ascending: false }),
-          (supabase.from('contact_messages') as any).select('*').order('created_at', { ascending: false }),
-          (supabase.from('public_downloads') as any).select('*').order('created_at', { ascending: false }),
-          (supabase.from('news_articles') as any).select('*').order('published_at', { ascending: false }),
-          (supabase.from('events') as any).select('*').order('start_date', { ascending: false }),
-        ]);
-        if (!active) return;
-        if (gRes.data) setGalleryItems(gRes.data);
-        if (nRes.data) setNotices(nRes.data);
-        if (tRes.data) setTeachers(tRes.data);
-        if (aRes.data) setAdmissions(aRes.data);
-        if (mRes.data) setInquiries(mRes.data);
-        if (dRes.data) setDownloads(dRes.data);
-        if (newsRes.data) setNewsArticles(newsRes.data);
-        if (evRes.data) setEventsList(evRes.data);
-      } catch (err) {
-        console.warn('Initial fetch note:', err);
-      }
-    }
-
-    initialFetch();
+    loadAllDashboardData();
 
     // Subscribe to live updates across all tables
     const unsubNotices = subscribeToTable('notices', () => loadAllDashboardData());
@@ -281,7 +269,9 @@ export default function AdminDashboardPage() {
     e.preventDefault();
     if (!teacherForm.name_bn || !teacherForm.designation_bn) return;
 
-    const newTeacher = {
+    const newTeacher: any = {
+      id: `teacher_${Date.now()}`,
+      serial_number: teachers.length + 1,
       name_bn: teacherForm.name_bn,
       name_en: teacherForm.name_en || teacherForm.name_bn,
       designation_bn: teacherForm.designation_bn,
@@ -292,23 +282,19 @@ export default function AdminDashboardPage() {
       photo_url: teacherForm.photo_url || null,
       phone: teacherForm.phone || null,
       email: teacherForm.email || null,
-      display_order: Number(teacherForm.display_order) || 0,
+      display_order: Number(teacherForm.display_order) || teachers.length + 1,
       is_active: teacherForm.is_active,
+      is_published: true,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString()
     };
 
     setIsTeacherModalOpen(false);
+    setTeachers(prev => [newTeacher, ...prev]);
 
     try {
-      const { data, error } = await (supabase.from('teachers') as any)
-        .insert([newTeacher])
-        .select();
-
-      if (error) {
-        console.error('Error inserting teacher:', error);
-      } else {
-        broadcastTableUpdate('teachers');
-        loadAllDashboardData();
-      }
+      await saveSchoolRecord('teachers', newTeacher);
+      showToast('✓ নতুন শিক্ষক সফলভাবে যুক্ত করা হয়েছে!');
     } catch (err) {
       console.error('Teacher create error:', err);
     }
@@ -324,28 +310,19 @@ export default function AdminDashboardPage() {
       photo_url: '',
       phone: '',
       email: '',
-      display_order: teachers.length + 1,
+      display_order: teachers.length + 2,
       is_active: true
     });
   };
 
   const handleToggleTeacherActive = async (teacherId: string, currentActive: boolean) => {
+    const nextActive = !currentActive;
+    setTeachers(prev => prev.map(t => t.id === teacherId ? { ...t, is_active: nextActive } : t));
     try {
-      const nextActive = !currentActive;
-      setTeachers(prev => prev.map(t => t.id === teacherId ? { ...t, is_active: nextActive } : t));
-      const { error } = await (supabase.from('teachers') as any)
-        .update({ is_active: nextActive, updated_at: new Date().toISOString() })
-        .eq('id', teacherId);
-      if (error) {
-        console.error('Toggle active error:', error);
-        loadAllDashboardData();
-      } else {
-        broadcastTableUpdate('teachers');
-        showToast(nextActive ? '✓ শিক্ষক সক্রিয় করা হয়েছে' : '✓ শিক্ষক নিষ্ক্রিয় করা হয়েছে');
-      }
+      await updateSchoolRecord('teachers', teacherId, { is_active: nextActive });
+      showToast(nextActive ? '✓ শিক্ষক সক্রিয় করা হয়েছে' : '✓ শিক্ষক নিষ্ক্রিয় করা হয়েছে');
     } catch (err) {
       console.error('Toggle active error:', err);
-      loadAllDashboardData();
     }
   };
 
@@ -353,38 +330,21 @@ export default function AdminDashboardPage() {
     setTeachers(prev => prev.filter(t => t.id !== teacherId));
     setDeletingTeacher(null);
     try {
-      const { error } = await (supabase.from('teachers') as any).delete().eq('id', teacherId);
-      if (error) {
-        console.error('Teacher delete error:', error);
-        showToast('মুছে ফেলতে সমস্যা হয়েছে: ' + error.message);
-        loadAllDashboardData();
-      } else {
-        broadcastTableUpdate('teachers');
-        showToast('✓ শিক্ষকের প্রোফাইল সফলভাবে মুছে ফেলা হয়েছে');
-      }
+      await deleteSchoolRecord('teachers', teacherId);
+      showToast('✓ শিক্ষকের প্রোফাইল সফলভাবে মুছে ফেলা হয়েছে');
     } catch (err) {
       console.error('Teacher delete error:', err);
-      loadAllDashboardData();
     }
   };
 
   const handleToggleTeacherPublish = async (teacherId: string, currentPublished: boolean) => {
+    const nextPublished = !currentPublished;
+    setTeachers(prev => prev.map(t => t.id === teacherId ? { ...t, is_published: nextPublished } : t));
     try {
-      const nextPublished = !currentPublished;
-      setTeachers(prev => prev.map(t => t.id === teacherId ? { ...t, is_published: nextPublished } : t));
-      const { error } = await (supabase.from('teachers') as any)
-        .update({ is_published: nextPublished, updated_at: new Date().toISOString() })
-        .eq('id', teacherId);
-      if (error) {
-        console.error('Toggle publish error:', error);
-        loadAllDashboardData();
-      } else {
-        broadcastTableUpdate('teachers');
-        showToast(nextPublished ? '✓ শিক্ষকের প্রোফাইল প্রকাশিত হয়েছে' : '✓ শিক্ষকের প্রোফাইল অপ্রকাশিত করা হয়েছে');
-      }
+      await updateSchoolRecord('teachers', teacherId, { is_published: nextPublished });
+      showToast(nextPublished ? '✓ শিক্ষকের প্রোফাইল প্রকাশিত হয়েছে' : '✓ শিক্ষকের প্রোফাইল অপ্রকাশিত করা হয়েছে');
     } catch (err) {
       console.error('Toggle publish error:', err);
-      loadAllDashboardData();
     }
   };
 
@@ -458,35 +418,26 @@ export default function AdminDashboardPage() {
       setTeachers(prev => prev.map(t => t.id === editingTeacher.id ? updatedTeacher : t));
       setEditingTeacher(null);
 
-      const { error } = await (supabase.from('teachers') as any)
-        .update({
-          name_bn: updatedTeacher.name_bn,
-          name_en: updatedTeacher.name_en,
-          designation_bn: updatedTeacher.designation_bn,
-          designation_en: updatedTeacher.designation_en,
-          department: updatedTeacher.department,
-          qualification_bn: updatedTeacher.qualification_bn,
-          photo_url: updatedTeacher.photo_url,
-          phone: updatedTeacher.phone,
-          mobile_number: updatedTeacher.mobile_number,
-          display_order: updatedTeacher.display_order,
-          is_active: updatedTeacher.is_active,
-          is_published: updatedTeacher.is_published,
-          updated_at: updatedTeacher.updated_at
-        })
-        .eq('id', updatedTeacher.id);
+      await updateSchoolRecord('teachers', updatedTeacher.id, {
+        name_bn: updatedTeacher.name_bn,
+        name_en: updatedTeacher.name_en,
+        designation_bn: updatedTeacher.designation_bn,
+        designation_en: updatedTeacher.designation_en,
+        department: updatedTeacher.department,
+        qualification_bn: updatedTeacher.qualification_bn,
+        photo_url: updatedTeacher.photo_url,
+        phone: updatedTeacher.phone,
+        mobile_number: updatedTeacher.mobile_number,
+        display_order: updatedTeacher.display_order,
+        is_active: updatedTeacher.is_active,
+        is_published: updatedTeacher.is_published,
+        updated_at: updatedTeacher.updated_at
+      });
 
-      if (error) {
-        console.error('Teacher update error:', error);
-        showToast('তথ্য সংরক্ষণে সমস্যা হয়েছে: ' + error.message);
-        loadAllDashboardData();
-      } else {
-        broadcastTableUpdate('teachers');
-        showToast('✓ শিক্ষকের তথ্য সফলভাবে আপডেট করা হয়েছে!');
-      }
+      showToast('✓ শিক্ষকের তথ্য ও প্রোফাইল ছবি সফলভাবে আপডেট করা হয়েছে!');
     } catch (err) {
       console.error('Teacher update error:', err);
-      loadAllDashboardData();
+      showToast('তথ্য সংরক্ষণে সমস্যা হয়েছে');
     }
   };
 
@@ -528,7 +479,8 @@ export default function AdminDashboardPage() {
       return;
     }
 
-    const newNotice = {
+    const newNotice: any = {
+      id: `not_${Date.now()}`,
       title_bn: noticeForm.title_bn,
       title_en: noticeForm.title_en || noticeForm.title_bn,
       content_bn: noticeForm.content_bn,
@@ -540,19 +492,14 @@ export default function AdminDashboardPage() {
     };
 
     setIsNoticeModalOpen(false);
+    setNotices(prev => [newNotice, ...prev]);
 
     try {
-      const { error } = await (supabase.from('notices') as any).insert([newNotice]);
-      if (error) {
-        showToast('বিজ্ঞপ্তি প্রকাশে ত্রুটি: ' + error.message);
-      } else {
-        showToast('✓ নতুন বিজ্ঞপ্তি সফলভাবে প্রকাশিত হয়েছে!');
-        broadcastTableUpdate('notices');
-        loadAllDashboardData();
-      }
+      await saveSchoolRecord('notices', newNotice);
+      showToast('✓ নতুন বিজ্ঞপ্তি সফলভাবে প্রকাশিত হয়েছে!');
     } catch (err: any) {
       console.error('Notice insert error:', err);
-      showToast('ত্রুটি: ' + (err?.message || 'বিজ্ঞপ্তি সংরক্ষণ করা যায়নি'));
+      showToast('বিজ্ঞপ্তি সংরক্ষণ ব্যর্থ হয়েছে');
     }
 
     setNoticeForm({
@@ -570,30 +517,26 @@ export default function AdminDashboardPage() {
     if (!editingNotice || !editingNotice.title_bn) return;
 
     try {
-      const { error } = await (supabase.from('notices') as any)
-        .update({
-          title_bn: editingNotice.title_bn,
-          title_en: editingNotice.title_en || editingNotice.title_bn,
-          content_bn: editingNotice.content_bn,
-          content_en: editingNotice.content_en || editingNotice.content_bn,
-          category: editingNotice.category,
-          is_pinned: editingNotice.is_pinned,
-          status: editingNotice.status || 'published',
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', editingNotice.id);
+      const updatedNotice = {
+        ...editingNotice,
+        title_bn: editingNotice.title_bn,
+        title_en: editingNotice.title_en || editingNotice.title_bn,
+        content_bn: editingNotice.content_bn,
+        content_en: editingNotice.content_en || editingNotice.content_bn,
+        category: editingNotice.category,
+        is_pinned: editingNotice.is_pinned,
+        status: editingNotice.status || 'published',
+        updated_at: new Date().toISOString(),
+      };
 
-      if (error) {
-        showToast('বিজ্ঞপ্তি আপডেটে ত্রুটি: ' + error.message);
-      } else {
-        showToast('✓ বিজ্ঞপ্তির তথ্য সফলভাবে আপডেট করা হয়েছে!');
-        setEditingNotice(null);
-        broadcastTableUpdate('notices');
-        loadAllDashboardData();
-      }
+      setNotices(prev => prev.map(n => n.id === editingNotice.id ? updatedNotice : n));
+      setEditingNotice(null);
+
+      await updateSchoolRecord('notices', editingNotice.id, updatedNotice);
+      showToast('✓ বিজ্ঞপ্তির তথ্য সফলভাবে আপডেট করা হয়েছে!');
     } catch (err: any) {
       console.error('Notice update error:', err);
-      showToast('ত্রুটি: ' + (err?.message || 'বিজ্ঞপ্তি আপডেট ব্যর্থ হয়েছে'));
+      showToast('ত্রুটি: বিজ্ঞপ্তি আপডেট ব্যর্থ হয়েছে');
     }
   };
 
@@ -601,19 +544,10 @@ export default function AdminDashboardPage() {
     const nextPinned = !currentPinned;
     setNotices(prev => prev.map(n => n.id === noticeId ? { ...n, is_pinned: nextPinned } : n));
     try {
-      const { error } = await (supabase.from('notices') as any)
-        .update({ is_pinned: nextPinned, updated_at: new Date().toISOString() })
-        .eq('id', noticeId);
-      if (error) {
-        showToast('পিন স্ট্যাটাস পরিবর্তনে ত্রুটি: ' + error.message);
-        loadAllDashboardData();
-      } else {
-        broadcastTableUpdate('notices');
-        showToast(nextPinned ? '✓ বিজ্ঞপ্তি শীর্ষে পিন করা হয়েছে' : '✓ বিজ্ঞপ্তি আনপিন করা হয়েছে');
-      }
+      await updateSchoolRecord('notices', noticeId, { is_pinned: nextPinned });
+      showToast(nextPinned ? '✓ বিজ্ঞপ্তি শীর্ষে পিন করা হয়েছে' : '✓ বিজ্ঞপ্তি আনপিন করা হয়েছে');
     } catch (err: any) {
       console.error('Toggle notice pin error:', err);
-      loadAllDashboardData();
     }
   };
 
@@ -621,19 +555,10 @@ export default function AdminDashboardPage() {
     const nextStatus = currentStatus === 'published' ? 'draft' : 'published';
     setNotices(prev => prev.map(n => n.id === noticeId ? { ...n, status: nextStatus } : n));
     try {
-      const { error } = await (supabase.from('notices') as any)
-        .update({ status: nextStatus, updated_at: new Date().toISOString() })
-        .eq('id', noticeId);
-      if (error) {
-        showToast('স্ট্যাটাস পরিবর্তনে ত্রুটি: ' + error.message);
-        loadAllDashboardData();
-      } else {
-        broadcastTableUpdate('notices');
-        showToast(nextStatus === 'published' ? '✓ বিজ্ঞপ্তি প্রকাশিত হয়েছে' : '✓ বিজ্ঞপ্তি অপ্রকাশিত (Draft) করা হয়েছে');
-      }
+      await updateSchoolRecord('notices', noticeId, { status: nextStatus });
+      showToast(nextStatus === 'published' ? '✓ বিজ্ঞপ্তি প্রকাশিত হয়েছে' : '✓ বিজ্ঞপ্তি অপ্রকাশিত (Draft) করা হয়েছে');
     } catch (err: any) {
       console.error('Toggle notice status error:', err);
-      loadAllDashboardData();
     }
   };
 
@@ -641,18 +566,11 @@ export default function AdminDashboardPage() {
     setNotices(prev => prev.filter(n => n.id !== noticeId));
     setDeletingNotice(null);
     try {
-      const { error } = await (supabase.from('notices') as any).delete().eq('id', noticeId);
-      if (error) {
-        showToast('বিজ্ঞপ্তি মুছে ফেলতে ত্রুটি: ' + error.message);
-        loadAllDashboardData();
-      } else {
-        broadcastTableUpdate('notices');
-        showToast('✓ বিজ্ঞপ্তি স্থায়ীভাবে মুছে ফেলা হয়েছে');
-      }
+      await deleteSchoolRecord('notices', noticeId);
+      showToast('✓ বিজ্ঞপ্তি স্থায়ীভাবে মুছে ফেলা হয়েছে');
     } catch (err: any) {
       console.error('Notice delete error:', err);
-      showToast('ত্রুটি: ' + (err?.message || 'বিজ্ঞপ্তি মুছে ফেলা যায়নি'));
-      loadAllDashboardData();
+      showToast('ত্রুটি: বিজ্ঞপ্তি মুছে ফেলা যায়নি');
     }
   };
 
@@ -697,27 +615,10 @@ export default function AdminDashboardPage() {
     );
 
     try {
-      // Unset previous hero
-      await (supabase.from('gallery_media') as any)
-        .update({ is_hero: false })
-        .neq('image_id', imageId);
-
-      // Set new hero & published
-      const { error } = await (supabase.from('gallery_media') as any)
-        .update({ is_hero: true, is_published: true, updated_at: new Date().toISOString() })
-        .eq('image_id', imageId);
-
-      if (error) {
-        console.error('Hero update error:', error);
-        showToast('হিরো ইমেজ পরিবর্তনে ত্রুটি');
-        loadAllDashboardData();
-      } else {
-        broadcastTableUpdate('gallery_media');
-        showToast('✓ ছবিটি প্রধান হোমপেজ হিরো ব্যানার হিসেবে সক্রিয় করা হয়েছে!');
-      }
+      await updateSchoolRecord('gallery_media', imageId, { is_hero: true, is_published: true });
+      showToast('✓ ছবিটি প্রধান হোমপেজ হিরো ব্যানার হিসেবে সক্রিয় করা হয়েছে!');
     } catch (err: any) {
       console.error('Hero update error:', err);
-      loadAllDashboardData();
     }
   };
 
@@ -727,21 +628,10 @@ export default function AdminDashboardPage() {
     setDeletingGalleryItem(null);
 
     try {
-      const { error } = await (supabase.from('gallery_media') as any)
-        .delete()
-        .eq('image_id', imageId);
-
-      if (error) {
-        console.error('Gallery delete error:', error);
-        showToast('ছবি মুছে ফেলতে সমস্যা হয়েছে: ' + error.message);
-        loadAllDashboardData();
-      } else {
-        broadcastTableUpdate('gallery_media');
-        showToast('✓ ছবিটি গ্যালারি থেকে স্থায়ীভাবে মুছে ফেলা হয়েছে');
-      }
+      await deleteSchoolRecord('gallery_media', imageId);
+      showToast('✓ ছবিটি গ্যালারি থেকে স্থায়ীভাবে মুছে ফেলা হয়েছে');
     } catch (err: any) {
       console.error('Gallery delete error:', err);
-      loadAllDashboardData();
     }
   };
 
@@ -796,10 +686,10 @@ export default function AdminDashboardPage() {
       return;
     }
 
-    const newImageId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : undefined;
+    const newImageId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `img_${Date.now()}`;
 
     const newPhotoItem: any = {
-      ...(newImageId ? { image_id: newImageId } : {}),
+      image_id: newImageId,
       title_bn: photoForm.title_bn,
       title_en: photoForm.title_en || photoForm.title_bn,
       description_bn: photoForm.description_bn || '',
@@ -818,49 +708,31 @@ export default function AdminDashboardPage() {
     };
 
     setIsPhotoModalOpen(false);
+    setGalleryItems(prev => [newPhotoItem, ...prev]);
 
     try {
-      if (newPhotoItem.is_hero) {
-        await (supabase.from('gallery_media') as any)
-          .update({ is_hero: false })
-          .neq('image_id', '00000000-0000-0000-0000-000000000000');
-      }
-
-      const { data, error } = await (supabase.from('gallery_media') as any)
-        .insert([newPhotoItem])
-        .select();
-
-      if (error) {
-        console.error('Supabase photo insert error:', error);
-        showToast('ছবি সংরক্ষণে ত্রুটি: ' + error.message);
-        loadAllDashboardData();
-      } else {
-        const inserted = data?.[0] || newPhotoItem;
-        setGalleryItems(prev => [inserted, ...prev]);
-        broadcastTableUpdate('gallery_media');
-        showToast('✓ নতুন ছবি সফলভাবে গ্যালারিতে প্রকাশিত হয়েছে!');
-        // Reset form
-        setPhotoForm({
-          title_bn: '',
-          title_en: '',
-          description_bn: '',
-          description_en: '',
-          category: 'School Campus',
-          storage_path: '',
-          source_url: '',
-          copyright_owner: 'Madanpur Rahmania High School',
-          attribution: 'Verified Institutional Archive',
-          rights_status: 'owned_by_school',
-          consent_status: 'no_identifiable_minors',
-          approval_status: 'approved',
-          is_published: true,
-          is_hero: false,
-        });
-      }
+      await saveSchoolRecord('gallery_media', newPhotoItem);
+      showToast('✓ নতুন ছবি সফলভাবে গ্যালারিতে প্রকাশিত হয়েছে!');
+      // Reset form
+      setPhotoForm({
+        title_bn: '',
+        title_en: '',
+        description_bn: '',
+        description_en: '',
+        category: 'School Campus',
+        storage_path: '',
+        source_url: '',
+        copyright_owner: 'Madanpur Rahmania High School',
+        attribution: 'Verified Institutional Archive',
+        rights_status: 'owned_by_school',
+        consent_status: 'no_identifiable_minors',
+        approval_status: 'approved',
+        is_published: true,
+        is_hero: false,
+      });
     } catch (err: any) {
-      console.error('Supabase photo insert error:', err);
+      console.error('Photo insert error:', err);
       showToast('ছবি সংরক্ষণে সমস্যা হয়েছে');
-      loadAllDashboardData();
     }
   };
 
@@ -869,37 +741,13 @@ export default function AdminDashboardPage() {
     if (!editingGalleryItem) return;
 
     try {
-      if (editingGalleryItem.is_hero) {
-        await (supabase.from('gallery_media') as any)
-          .update({ is_hero: false })
-          .neq('image_id', editingGalleryItem.image_id);
-      }
+      setGalleryItems(prev =>
+        prev.map(i => (i.image_id === editingGalleryItem.image_id ? editingGalleryItem : (editingGalleryItem.is_hero ? { ...i, is_hero: false } : i)))
+      );
+      setEditingGalleryItem(null);
 
-      const { error } = await (supabase.from('gallery_media') as any)
-        .update({
-          title_bn: editingGalleryItem.title_bn,
-          title_en: editingGalleryItem.title_en,
-          category: editingGalleryItem.category,
-          description_bn: editingGalleryItem.description_bn,
-          description_en: editingGalleryItem.description_en,
-          storage_path: editingGalleryItem.storage_path,
-          is_hero: editingGalleryItem.is_hero,
-          is_published: editingGalleryItem.is_published,
-          updated_at: new Date().toISOString()
-        })
-        .eq('image_id', editingGalleryItem.image_id);
-
-      if (error) {
-        console.error('Update photo error:', error);
-        showToast('আপডেট করতে সমস্যা হয়েছে: ' + error.message);
-      } else {
-        setGalleryItems(prev =>
-          prev.map(i => (i.image_id === editingGalleryItem.image_id ? editingGalleryItem : (editingGalleryItem.is_hero ? { ...i, is_hero: false } : i)))
-        );
-        broadcastTableUpdate('gallery_media');
-        showToast('✓ ছবির তথ্য সফলভাবে আপডেট করা হয়েছে!');
-        setEditingGalleryItem(null);
-      }
+      await updateSchoolRecord('gallery_media', editingGalleryItem.image_id, editingGalleryItem);
+      showToast('✓ ছবির তথ্য সফলভাবে আপডেট করা হয়েছে!');
     } catch (err: any) {
       console.error('Update photo error:', err);
       showToast('আপডেটে সমস্যা হয়েছে');
@@ -1072,14 +920,9 @@ export default function AdminDashboardPage() {
     setIsDownloadModalOpen(false);
 
     try {
-      const { error } = await (supabase.from('public_downloads') as any).insert([newDownload]);
-      if (error) {
-        showToast('ডাউনলোড সংযোজনে ত্রুটি: ' + error.message);
-      } else {
-        showToast('✓ শিক্ষামূলক ফাইল সফলভাবে যুক্ত করা হয়েছে!');
-        broadcastTableUpdate('public_downloads');
-        loadAllDashboardData();
-      }
+      await saveSchoolRecord('public_downloads', newDownload);
+      showToast('✓ শিক্ষামূলক ফাইল সফলভাবে যুক্ত করা হয়েছে!');
+      loadAllDashboardData();
     } catch (err: any) {
       console.error('Download insert error:', err);
       showToast('ত্রুটি: ' + (err?.message || 'ফাইল সংরক্ষণ ব্যর্থ হয়েছে'));
@@ -1100,26 +943,18 @@ export default function AdminDashboardPage() {
     if (!editingDownload || !editingDownload.title_bn) return;
 
     try {
-      const { error } = await (supabase.from('public_downloads') as any)
-        .update({
-          title_bn: editingDownload.title_bn,
-          title_en: editingDownload.title_en || editingDownload.title_bn,
-          category: editingDownload.category,
-          file_url: editingDownload.file_url,
-          file_size_bytes: Number(editingDownload.file_size_bytes) || 1024000,
-          file_type: editingDownload.file_type || 'application/pdf',
-          updated_at: new Date().toISOString()
-        })
-        .eq('id', editingDownload.id);
-
-      if (error) {
-        showToast('ডাউনলোড আপডেটে ত্রুটি: ' + error.message);
-      } else {
-        showToast('✓ ফাইলের তথ্য সফলভাবে আপডেট করা হয়েছে!');
-        setEditingDownload(null);
-        broadcastTableUpdate('public_downloads');
-        loadAllDashboardData();
-      }
+      await updateSchoolRecord('public_downloads', editingDownload.id, {
+        title_bn: editingDownload.title_bn,
+        title_en: editingDownload.title_en || editingDownload.title_bn,
+        category: editingDownload.category,
+        file_url: editingDownload.file_url,
+        file_size_bytes: Number(editingDownload.file_size_bytes) || 1024000,
+        file_type: editingDownload.file_type || 'application/pdf',
+        updated_at: new Date().toISOString()
+      });
+      showToast('✓ ফাইলের তথ্য সফলভাবে আপডেট করা হয়েছে!');
+      setEditingDownload(null);
+      loadAllDashboardData();
     } catch (err: any) {
       console.error('Download update error:', err);
       showToast('ত্রুটি: ' + (err?.message || 'আপডেট ব্যর্থ হয়েছে'));
@@ -1130,14 +965,9 @@ export default function AdminDashboardPage() {
     setDownloads(prev => prev.filter(d => d.id !== downloadId));
     setDeletingDownload(null);
     try {
-      const { error } = await (supabase.from('public_downloads') as any).delete().eq('id', downloadId);
-      if (error) {
-        showToast('ডাউনলোড ফাইল মুছতে ত্রুটি: ' + error.message);
-        loadAllDashboardData();
-      } else {
-        broadcastTableUpdate('public_downloads');
-        showToast('✓ শিক্ষামূলক ফাইল সফলভাবে মুছে ফেলা হয়েছে');
-      }
+      await deleteSchoolRecord('public_downloads', downloadId);
+      showToast('✓ শিক্ষামূলক ফাইল সফলভাবে মুছে ফেলা হয়েছে');
+      loadAllDashboardData();
     } catch (err: any) {
       console.error('Download delete error:', err);
       showToast('ত্রুটি: ' + (err?.message || 'ফাইল মোছা যায়নি'));
@@ -1165,14 +995,9 @@ export default function AdminDashboardPage() {
     };
     setIsNewsModalOpen(false);
     try {
-      const { error } = await (supabase.from('news_articles') as any).insert([newArticle]);
-      if (error) {
-        showToast('সংবাদ প্রকাশে ত্রুটি: ' + error.message);
-      } else {
-        showToast('✓ নতুন সংবাদ সফলভাবে প্রকাশিত হয়েছে!');
-        broadcastTableUpdate('news_articles');
-        loadAllDashboardData();
-      }
+      await saveSchoolRecord('news_articles', newArticle);
+      showToast('✓ নতুন সংবাদ সফলভাবে প্রকাশিত হয়েছে!');
+      loadAllDashboardData();
     } catch (err: any) {
       showToast('ত্রুটি: ' + (err?.message || 'সংবাদ সংরক্ষণ ব্যর্থ হয়েছে'));
     }
@@ -1192,26 +1017,19 @@ export default function AdminDashboardPage() {
     e.preventDefault();
     if (!editingNews || !editingNews.title_bn) return;
     try {
-      const { error } = await (supabase.from('news_articles') as any)
-        .update({
-          title_bn: editingNews.title_bn,
-          title_en: editingNews.title_en,
-          summary_bn: editingNews.summary_bn,
-          summary_en: editingNews.summary_en,
-          content_bn: editingNews.content_bn,
-          content_en: editingNews.content_en,
-          cover_image_url: editingNews.cover_image_url || null,
-          status: editingNews.status || 'published'
-        })
-        .eq('id', editingNews.id);
-      if (error) {
-        showToast('সংবাদ আপডেটে ত্রুটি: ' + error.message);
-      } else {
-        showToast('✓ সংবাদের তথ্য আপডেট করা হয়েছে!');
-        setEditingNews(null);
-        broadcastTableUpdate('news_articles');
-        loadAllDashboardData();
-      }
+      await updateSchoolRecord('news_articles', editingNews.id, {
+        title_bn: editingNews.title_bn,
+        title_en: editingNews.title_en,
+        summary_bn: editingNews.summary_bn,
+        summary_en: editingNews.summary_en,
+        content_bn: editingNews.content_bn,
+        content_en: editingNews.content_en,
+        cover_image_url: editingNews.cover_image_url || null,
+        status: editingNews.status || 'published'
+      });
+      showToast('✓ সংবাদের তথ্য আপডেট করা হয়েছে!');
+      setEditingNews(null);
+      loadAllDashboardData();
     } catch (err: any) {
       showToast('ত্রুটি: ' + (err?.message || 'সংবাদ আপডেট ব্যর্থ'));
     }
@@ -1221,14 +1039,9 @@ export default function AdminDashboardPage() {
     setNewsArticles(prev => prev.filter(n => n.id !== id));
     setDeletingNews(null);
     try {
-      const { error } = await (supabase.from('news_articles') as any).delete().eq('id', id);
-      if (error) {
-        showToast('সংবাদ মুছতে ত্রুটি: ' + error.message);
-        loadAllDashboardData();
-      } else {
-        broadcastTableUpdate('news_articles');
-        showToast('✓ সংবাদ স্থায়ীভাবে মুছে ফেলা হয়েছে');
-      }
+      await deleteSchoolRecord('news_articles', id);
+      showToast('✓ সংবাদ স্থায়ীভাবে মুছে ফেলা হয়েছে');
+      loadAllDashboardData();
     } catch (err: any) {
       showToast('ত্রুটি: ' + (err?.message || 'সংবাদ মোছা যায়নি'));
       loadAllDashboardData();
@@ -1254,14 +1067,9 @@ export default function AdminDashboardPage() {
     };
     setIsEventModalOpen(false);
     try {
-      const { error } = await (supabase.from('events') as any).insert([newEvent]);
-      if (error) {
-        showToast('ইভেন্ট তৈরিতে ত্রুটি: ' + error.message);
-      } else {
-        showToast('✓ নতুন ইভেন্ট সফলভাবে তালিকাভুক্ত হয়েছে!');
-        broadcastTableUpdate('events');
-        loadAllDashboardData();
-      }
+      await saveSchoolRecord('events', newEvent);
+      showToast('✓ নতুন ইভেন্ট সফলভাবে তালিকাভুক্ত হয়েছে!');
+      loadAllDashboardData();
     } catch (err: any) {
       showToast('ত্রুটি: ' + (err?.message || 'ইভেন্ট সংরক্ষণ ব্যর্থ'));
     }
@@ -1281,26 +1089,19 @@ export default function AdminDashboardPage() {
     e.preventDefault();
     if (!editingEvent || !editingEvent.title_bn) return;
     try {
-      const { error } = await (supabase.from('events') as any)
-        .update({
-          title_bn: editingEvent.title_bn,
-          title_en: editingEvent.title_en,
-          description_bn: editingEvent.description_bn || null,
-          description_en: editingEvent.description_en || null,
-          start_date: editingEvent.start_date,
-          end_date: editingEvent.end_date || null,
-          location: editingEvent.location || 'বিদ্যালয় প্রাঙ্গণ',
-          status: editingEvent.status || 'scheduled'
-        })
-        .eq('id', editingEvent.id);
-      if (error) {
-        showToast('ইভেন্ট আপডেটে ত্রুটি: ' + error.message);
-      } else {
-        showToast('✓ ইভেন্টের তথ্য আপডেট করা হয়েছে!');
-        setEditingEvent(null);
-        broadcastTableUpdate('events');
-        loadAllDashboardData();
-      }
+      await updateSchoolRecord('events', editingEvent.id, {
+        title_bn: editingEvent.title_bn,
+        title_en: editingEvent.title_en,
+        description_bn: editingEvent.description_bn || null,
+        description_en: editingEvent.description_en || null,
+        start_date: editingEvent.start_date,
+        end_date: editingEvent.end_date || null,
+        location: editingEvent.location || 'বিদ্যালয় প্রাঙ্গণ',
+        status: editingEvent.status || 'scheduled'
+      });
+      showToast('✓ ইভেন্টের তথ্য আপডেট করা হয়েছে!');
+      setEditingEvent(null);
+      loadAllDashboardData();
     } catch (err: any) {
       showToast('ত্রুটি: ' + (err?.message || 'ইভেন্ট আপডেট ব্যর্থ'));
     }
@@ -1310,14 +1111,9 @@ export default function AdminDashboardPage() {
     setEventsList(prev => prev.filter(e => e.id !== id));
     setDeletingEvent(null);
     try {
-      const { error } = await (supabase.from('events') as any).delete().eq('id', id);
-      if (error) {
-        showToast('ইভেন্ট মুছতে ত্রুটি: ' + error.message);
-        loadAllDashboardData();
-      } else {
-        broadcastTableUpdate('events');
-        showToast('✓ ইভেন্ট সফলভাবে মুছে ফেলা হয়েছে');
-      }
+      await deleteSchoolRecord('events', id);
+      showToast('✓ ইভেন্ট সফলভাবে মুছে ফেলা হয়েছে');
+      loadAllDashboardData();
     } catch (err: any) {
       showToast('ত্রুটি: ' + (err?.message || 'ইভেন্ট মোছা যায়নি'));
       loadAllDashboardData();
@@ -1333,10 +1129,11 @@ export default function AdminDashboardPage() {
           <div className="flex items-center gap-3">
             <div className="relative w-9 h-9">
               <Image
-                src="/assets/images/madanpur_school_crest_clean.png"
+                src="https://e.top4top.io/p_39650apt91.png"
                 alt="Logo"
                 width={36}
                 height={36}
+                referrerPolicy="no-referrer"
                 className="w-full h-full object-contain filter drop-shadow"
               />
             </div>
@@ -1739,6 +1536,7 @@ export default function AdminDashboardPage() {
                                   alt={teacher.name_bn}
                                   width={36}
                                   height={36}
+                                  referrerPolicy="no-referrer"
                                   className="w-full h-full object-cover"
                                 />
                               ) : (
@@ -2016,6 +1814,7 @@ export default function AdminDashboardPage() {
                         src={item.storage_path}
                         alt={item.title_bn}
                         fill
+                        referrerPolicy="no-referrer"
                         className="object-cover"
                       />
 
@@ -2795,7 +2594,7 @@ export default function AdminDashboardPage() {
                 <div className="flex items-center gap-3">
                   {teacherForm.photo_url && (
                     <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-slate-900 border border-slate-700 flex-shrink-0">
-                      <Image src={teacherForm.photo_url} alt="Teacher Preview" fill className="object-cover" />
+                      <Image src={teacherForm.photo_url} alt="Teacher Preview" fill referrerPolicy="no-referrer" className="object-cover" />
                     </div>
                   )}
                   <div className="flex-1 space-y-2">
@@ -2992,7 +2791,7 @@ export default function AdminDashboardPage() {
                 <div className="flex items-center gap-3">
                   {editingTeacher.photo_url && (
                     <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-slate-900 border border-slate-700 flex-shrink-0">
-                      <Image src={editingTeacher.photo_url} alt="Teacher Preview" fill className="object-cover" />
+                      <Image src={editingTeacher.photo_url} alt="Teacher Preview" fill referrerPolicy="no-referrer" className="object-cover" />
                     </div>
                   )}
                   <div className="flex-1 space-y-2">
@@ -3212,6 +3011,7 @@ export default function AdminDashboardPage() {
                       src={photoForm.storage_path}
                       alt="Preview"
                       fill
+                      referrerPolicy="no-referrer"
                       className="object-cover"
                     />
                   </div>
@@ -3349,7 +3149,7 @@ export default function AdminDashboardPage() {
             <form onSubmit={handleUpdatePhotoSubmit} className="space-y-4 text-xs">
               <div className="flex items-center gap-3 p-3 bg-slate-900 rounded-xl border border-slate-700">
                 <div className="relative w-16 h-16 rounded-lg overflow-hidden bg-slate-950 flex-shrink-0">
-                  <Image src={editingGalleryItem.storage_path} alt={editingGalleryItem.title_bn} fill className="object-cover" />
+                  <Image src={editingGalleryItem.storage_path} alt={editingGalleryItem.title_bn} fill referrerPolicy="no-referrer" className="object-cover" />
                 </div>
                 <div className="flex-1">
                   <label className="block text-slate-400 text-[10px] mb-1">ছবির পাথ বা URL</label>
@@ -3464,7 +3264,7 @@ export default function AdminDashboardPage() {
 
             <div className="p-3 bg-slate-900 rounded-xl border border-slate-750 flex items-center gap-3">
               <div className="relative w-12 h-12 rounded-lg overflow-hidden bg-slate-950 flex-shrink-0">
-                <Image src={deletingGalleryItem.storage_path} alt={deletingGalleryItem.title_bn} fill className="object-cover" />
+                <Image src={deletingGalleryItem.storage_path} alt={deletingGalleryItem.title_bn} fill referrerPolicy="no-referrer" className="object-cover" />
               </div>
               <div className="overflow-hidden">
                 <div className="text-xs font-bold text-white truncate">{deletingGalleryItem.title_bn}</div>

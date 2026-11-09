@@ -28,33 +28,37 @@ export interface HeroImageData {
   attribution: string;
 }
 
+import { getSchoolData, getSchoolDataSync, GalleryRecord } from '@/lib/data/school-store';
+
 export function Hero() {
   const { t, displayMode } = useI18n();
 
-  // Active verified hero image loaded from Supabase or default verified school campus asset
-  const [heroImage, setHeroImage] = useState<HeroImageData>({
-    image_id: 'historic-building-hero',
-    title_bn: 'মদনপুর রহমানিয়া উচ্চ বিদ্যালয় মূল ঐতিহ্যবাহী ভবন ও প্রাঙ্গণ (স্থাপিত ১৯৩৭ ইং)',
-    title_en: 'Madanpur Rahmania High School Historic Main Building & Courtyard (Est. 1937)',
-    storage_path: '/assets/images/madanpur_hero_primary.jpg',
-    source_url: 'https://maps.app.goo.gl/G63D7mgewmSemDea6',
-    copyright_owner: 'Madanpur Rahmania High School',
-    attribution: 'Verified Authentic Campus Photograph · Google Maps Official Listing'
+  // Active verified hero image loaded from school store
+  const [heroImage, setHeroImage] = useState<HeroImageData>(() => {
+    const list = getSchoolDataSync<GalleryRecord>('gallery_media');
+    const hero = list.find(item => item.is_hero && item.is_published !== false);
+    if (hero) return hero;
+    return {
+      image_id: 'historic-building-hero',
+      title_bn: 'মদনপুর রহমানিয়া উচ্চ বিদ্যালয় মূল ঐতিহ্যবাহী ভবন ও প্রাঙ্গণ (স্থাপিত ১৯৩৭ ইং)',
+      title_en: 'Madanpur Rahmania High School Historic Main Building & Courtyard (Est. 1937)',
+      storage_path: '/assets/images/madanpur_hero_primary.jpg',
+      source_url: 'https://maps.app.goo.gl/G63D7mgewmSemDea6',
+      copyright_owner: 'Madanpur Rahmania High School',
+      attribution: 'Verified Authentic Campus Photograph · Google Maps Official Listing'
+    };
   });
 
   useEffect(() => {
+    let isMounted = true;
+
     async function fetchHeroImage() {
       try {
-        const { data } = await (supabase.from('gallery_media') as any)
-          .select('*')
-          .eq('is_hero', true)
-          .eq('is_published', true)
-          .eq('approval_status', 'approved')
-          .limit(1)
-          .maybeSingle();
-
-        if (data && data.storage_path) {
-          setHeroImage(data);
+        const list = await getSchoolData<GalleryRecord>('gallery_media');
+        if (!isMounted) return;
+        const hero = list.find(item => item.is_hero && item.is_published !== false);
+        if (hero && hero.storage_path) {
+          setHeroImage(hero);
         }
       } catch (e) {
         // Fallback to initial verified campus image
@@ -83,6 +87,7 @@ export function Hero() {
           fill
           priority
           sizes="100vw"
+          referrerPolicy="no-referrer"
           className="object-cover object-center filter brightness-[0.34] contrast-[1.12]"
         />
         
@@ -208,11 +213,12 @@ export function Hero() {
 
               <div className="relative w-56 h-56 sm:w-64 sm:h-64 flex-shrink-0">
                 <Image
-                  src="/assets/images/madanpur_school_crest_clean.png"
+                  src="https://e.top4top.io/p_39650apt91.png"
                   alt="Madanpur Rahmania High School Crest"
                   fill
                   sizes="(max-width: 768px) 224px, 256px"
                   priority
+                  referrerPolicy="no-referrer"
                   className="object-contain filter drop-shadow-[0_12px_24px_rgba(0,0,0,0.7)] transition-transform duration-300 group-hover:scale-105"
                 />
               </div>

@@ -84,11 +84,12 @@ export function Navbar() {
             {/* Pure Clean School Crest - No box artifact or white background */}
             <div className="relative w-10 h-10 sm:w-12 sm:h-12 md:w-14 md:h-14 flex-shrink-0 flex items-center justify-center transition-transform duration-300 group-hover:scale-105">
               <Image
-                src="/assets/images/madanpur_school_crest_clean.png"
+                src="https://e.top4top.io/p_39650apt91.png"
                 alt="Madanpur Rahmania High School Crest"
                 width={56}
                 height={56}
                 priority
+                referrerPolicy="no-referrer"
                 className="w-full h-full object-contain filter drop-shadow-[0_4px_10px_rgba(0,0,0,0.5)] transition-transform duration-300"
               />
             </div>

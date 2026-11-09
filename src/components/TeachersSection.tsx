@@ -23,6 +23,8 @@ import {
   Users
 } from 'lucide-react';
 
+import { getSchoolData, getSchoolDataSync } from '@/lib/data/school-store';
+
 export interface TeacherItem {
   id: string;
   serial_number?: number | null;
@@ -51,8 +53,11 @@ interface TeachersSectionProps {
 
 export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
   const { t, locale } = useI18n();
-  const [teachers, setTeachers] = useState<TeacherItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [teachers, setTeachers] = useState<TeacherItem[]>(() => {
+    const initial = getSchoolDataSync<TeacherItem>('teachers');
+    return initial.filter(t => t.is_active !== false);
+  });
+  const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [designationFilter, setDesignationFilter] = useState<'all' | 'head' | 'assistant'>('all');
 
@@ -61,28 +66,18 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
 
     async function loadTeachers() {
       try {
-        const { data, error } = await (supabase.from('teachers') as any)
-          .select('*')
-          .eq('is_active', true)
-          .order('display_order', { ascending: true })
-          .order('serial_number', { ascending: true });
-
+        const data = await getSchoolData<TeacherItem>('teachers');
         if (!isMounted) return;
-        if (error) {
-          console.error('Error fetching teachers from Supabase:', error);
-          setTeachers([]);
-        } else {
-          setTeachers(data || []);
+        if (data && data.length > 0) {
+          const sorted = [...data]
+            .filter(t => t.is_active !== false)
+            .sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0) || (a.serial_number ?? 0) - (b.serial_number ?? 0));
+          setTeachers(sorted);
         }
       } catch (err) {
-        if (isMounted) {
-          console.error('Unexpected error fetching teachers:', err);
-          setTeachers([]);
-        }
+        console.warn('Teachers fetch note:', err);
       } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
+        if (isMounted) setLoading(false);
       }
     }
 
@@ -244,6 +239,7 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
                         src={headTeacher.photo_url}
                         alt={headTeacher.name_bn}
                         fill
+                        referrerPolicy="no-referrer"
                         className="object-cover"
                       />
                     ) : (
@@ -345,6 +341,7 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
                                   src={teacher.photo_url}
                                   alt={teacher.name_bn}
                                   fill
+                                  referrerPolicy="no-referrer"
                                   className="object-cover"
                                 />
                               ) : (

@@ -20,10 +20,11 @@ export function Footer() {
             <div className="flex items-center gap-3">
               <div className="relative w-12 h-12 flex-shrink-0 flex items-center justify-center">
                 <Image
-                  src="/assets/images/madanpur_school_crest_clean.png"
+                  src="https://e.top4top.io/p_39650apt91.png"
                   alt="Madanpur Rahmania High School Crest"
                   width={48}
                   height={48}
+                  referrerPolicy="no-referrer"
                   className="w-full h-full object-contain filter drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)]"
                 />
               </div>

@@ -71,26 +71,29 @@ const VERIFIED_NOTICES: NoticeItem[] = [
   }
 ];
 
+import { getSchoolData, getSchoolDataSync, NoticeRecord } from '@/lib/data/school-store';
+
+export type NoticeItem = NoticeRecord;
+
 export function Noticeboard() {
   const { t, locale } = useI18n();
   const [activeCategory, setActiveCategory] = useState<string>('all');
   const [expandedNoticeId, setExpandedNoticeId] = useState<string | null>(null);
-  const [notices, setNotices] = useState<NoticeItem[]>(VERIFIED_NOTICES);
+  const [notices, setNotices] = useState<NoticeItem[]>(() => {
+    return getSchoolDataSync<NoticeItem>('notices');
+  });
 
   useEffect(() => {
+    let isMounted = true;
+
     async function loadNotices() {
       try {
-        const { data } = await (supabase.from('notices') as any)
-          .select('*')
-          .eq('status', 'published')
-          .order('is_pinned', { ascending: false })
-          .order('published_at', { ascending: false });
-
-        if (data && data.length > 0) {
+        const data = await getSchoolData<NoticeItem>('notices');
+        if (isMounted && data) {
           setNotices(data);
         }
       } catch (err) {
-        // Fallback to verified records
+        console.warn('Noticeboard fetch note:', err);
       }
     }
 
@@ -101,6 +104,7 @@ export function Noticeboard() {
     });
 
     return () => {
+      isMounted = false;
       unsubscribe();
     };
   }, []);

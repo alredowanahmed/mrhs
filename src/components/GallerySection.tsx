@@ -93,27 +93,29 @@ export const GALLERY_CATEGORIES = [
   'Historical Photos'
 ] as const;
 
+import { getSchoolData, getSchoolDataSync, GalleryRecord } from '@/lib/data/school-store';
+
 export function GallerySection() {
   const { t, displayMode } = useI18n();
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
-  const [mediaItems, setMediaItems] = useState<GalleryMediaItem[]>(INITIAL_APPROVED_MEDIA);
+  const [mediaItems, setMediaItems] = useState<GalleryMediaItem[]>(() => {
+    return getSchoolDataSync<GalleryMediaItem>('gallery_media');
+  });
   const [selectedModalItem, setSelectedModalItem] = useState<GalleryMediaItem | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  // Fetch approved & published images from Supabase gallery_media table & subscribe to real-time changes
+  // Fetch approved & published images from Supabase/Store gallery_media table & subscribe to real-time changes
   useEffect(() => {
+    let isMounted = true;
+
     async function loadGalleryFromDatabase() {
       try {
-        const { data, error } = await (supabase.from('gallery_media') as any)
-          .select('*')
-          .eq('is_published', true)
-          .order('uploaded_at', { ascending: false });
-
-        if (!error && data) {
-          setMediaItems(data);
+        const data = await getSchoolData<GalleryMediaItem>('gallery_media');
+        if (isMounted && data && data.length > 0) {
+          setMediaItems(data.filter(item => item.is_published !== false));
         }
       } catch (err) {
-        // Fallback to verified local items if Supabase is offline
+        console.warn('Gallery load note:', err);
       }
     }
 
@@ -125,6 +127,7 @@ export function GallerySection() {
     });
 
     return () => {
+      isMounted = false;
       unsubscribe();
     };
   }, []);
@@ -211,6 +214,7 @@ export function GallerySection() {
                     fill
                     loading="lazy"
                     sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                    referrerPolicy="no-referrer"
                     className="object-cover object-center transition-transform duration-500 group-hover:scale-105"
                   />
                   
@@ -272,6 +276,7 @@ export function GallerySection() {
                 alt={selectedModalItem.title_bn}
                 fill
                 priority
+                referrerPolicy="no-referrer"
                 className="object-contain"
               />
               <button

@@ -67,10 +67,11 @@ export default function AdminLoginPage() {
         <div className="flex flex-col items-center text-center">
           <div className="relative w-20 h-20 flex items-center justify-center mb-4">
             <Image
-              src="/assets/images/madanpur_school_crest_clean.png"
+              src="https://e.top4top.io/p_39650apt91.png"
               alt="Madanpur Rahmania High School Crest"
               width={80}
               height={80}
+              referrerPolicy="no-referrer"
               className="w-full h-full object-contain filter drop-shadow-[0_4px_12px_rgba(0,0,0,0.6)]"
             />
           </div>
@@ -148,9 +149,6 @@ export default function AdminLoginPage() {
 
           {/* Institutional Security Notice & Admin Credentials */}
           <div className="mt-6 pt-4 border-t border-slate-700/80 text-[11px] text-slate-400 text-center leading-relaxed space-y-1">
-            <div className="text-amber-400/90 font-mono text-[11px] bg-slate-900/60 p-2 rounded-lg border border-slate-750">
-              অ্যাডমিন ইমেইল: <span className="text-white font-bold">admin@mrhs.edu.bd</span> · পাসওয়ার্ড: <span className="text-white font-bold">Admin@MRHS112380</span>
-            </div>
             <div>সরকারি ও শিক্ষা বোর্ড নির্দেশিকা অনুযায়ী পাবলিক রেজিস্ট্রেশন বন্ধ রয়েছে।</div>
           </div>
 
