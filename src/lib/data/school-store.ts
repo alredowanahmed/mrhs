@@ -32,10 +32,10 @@ export interface NoticeRecord {
   content_bn: string;
   content_en: string;
   category: 'academic' | 'exam' | 'admission' | 'administrative' | 'emergency';
-  is_pinned: boolean;
+  is_pinned?: boolean;
   file_url?: string;
   file_name?: string;
-  status: 'draft' | 'published' | 'archived';
+  status?: 'draft' | 'published' | 'archived';
   published_at: string;
   created_at?: string;
   updated_at?: string;
@@ -722,7 +722,7 @@ export async function getSchoolData<T>(table: string): Promise<T[]> {
  * Saves/Inserts a new item into the unified store.
  * Persists immediately to local storage, triggers broadcast, and optionally syncs with Supabase.
  */
-export async function saveSchoolRecord<T extends { id?: string; image_id?: string }>(
+export async function saveSchoolRecord<T extends Record<string, any>>(
   table: RealtimeTable,
   record: T
 ): Promise<T> {
@@ -731,7 +731,7 @@ export async function saveSchoolRecord<T extends { id?: string; image_id?: strin
   // Ensure record has an identifier
   const recordWithId = {
     ...record,
-    id: record.id || (record.image_id ? undefined : `gen_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`),
+    id: (record as any).id || ((record as any).image_id ? undefined : `gen_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`),
     created_at: (record as any).created_at || new Date().toISOString(),
     updated_at: new Date().toISOString()
   };
@@ -766,10 +766,10 @@ export async function saveSchoolRecord<T extends { id?: string; image_id?: strin
  * Updates an existing item in the unified store.
  * Persists immediately to local storage, triggers broadcast, and syncs with Supabase.
  */
-export async function updateSchoolRecord<T extends { id?: string; image_id?: string }>(
+export async function updateSchoolRecord<T extends Record<string, any> = Record<string, any>>(
   table: RealtimeTable,
   id: string,
-  updates: Partial<T>
+  updates: Partial<T> | Record<string, any>
 ): Promise<T | null> {
   const current = getSchoolDataSync<T>(table);
   let updatedRecord: T | null = null;

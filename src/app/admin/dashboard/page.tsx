@@ -239,20 +239,28 @@ export default function AdminDashboardPage() {
   };
 
   useEffect(() => {
-    loadAllDashboardData();
+    let isMounted = true;
+
+    // Asynchronous background revalidation
+    const timer = setTimeout(() => {
+      if (isMounted) {
+        loadAllDashboardData();
+      }
+    }, 0);
 
     // Subscribe to live updates across all tables
-    const unsubNotices = subscribeToTable('notices', () => loadAllDashboardData());
-    const unsubGallery = subscribeToTable('gallery_media', () => loadAllDashboardData());
-    const unsubTeachers = subscribeToTable('teachers', () => loadAllDashboardData());
-    const unsubAdmissions = subscribeToTable('student_admissions', () => loadAllDashboardData());
-    const unsubMessages = subscribeToTable('contact_messages', () => loadAllDashboardData());
-    const unsubDownloads = subscribeToTable('public_downloads', () => loadAllDashboardData());
-    const unsubNews = subscribeToTable('news_articles', () => loadAllDashboardData());
-    const unsubEvents = subscribeToTable('events', () => loadAllDashboardData());
+    const unsubNotices = subscribeToTable('notices', () => { if (isMounted) loadAllDashboardData(); });
+    const unsubGallery = subscribeToTable('gallery_media', () => { if (isMounted) loadAllDashboardData(); });
+    const unsubTeachers = subscribeToTable('teachers', () => { if (isMounted) loadAllDashboardData(); });
+    const unsubAdmissions = subscribeToTable('student_admissions', () => { if (isMounted) loadAllDashboardData(); });
+    const unsubMessages = subscribeToTable('contact_messages', () => { if (isMounted) loadAllDashboardData(); });
+    const unsubDownloads = subscribeToTable('public_downloads', () => { if (isMounted) loadAllDashboardData(); });
+    const unsubNews = subscribeToTable('news_articles', () => { if (isMounted) loadAllDashboardData(); });
+    const unsubEvents = subscribeToTable('events', () => { if (isMounted) loadAllDashboardData(); });
 
     return () => {
-      active = false;
+      isMounted = false;
+      clearTimeout(timer);
       unsubNotices();
       unsubGallery();
       unsubTeachers();

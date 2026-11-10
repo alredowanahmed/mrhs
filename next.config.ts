@@ -8,6 +8,12 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: false,
   },
+  allowedDevOrigins: [
+    '*.run.app',
+    'ais-dev-s2dawl5g46dvc6rl6v3veh-597419380028.asia-southeast1.run.app',
+    'ais-pre-s2dawl5g46dvc6rl6v3veh-597419380028.asia-southeast1.run.app',
+    'localhost:3000',
+  ],
   // Allow access to remote image placeholder.
   images: {
     remotePatterns: [

@@ -8,18 +8,9 @@ import type { NoticeCategory } from '@/types/database';
 import { supabase } from '@/lib/supabase/client';
 import { subscribeToTable } from '@/lib/supabase/realtime';
 
-interface NoticeItem {
-  id: string;
-  title_bn: string;
-  title_en: string;
-  content_bn: string;
-  content_en: string;
-  category: NoticeCategory;
-  is_pinned: boolean;
-  published_at: string;
-  file_url?: string;
-  file_name?: string;
-}
+import { getSchoolData, getSchoolDataSync, NoticeRecord } from '@/lib/data/school-store';
+
+export type NoticeItem = NoticeRecord;
 
 // Verified institutional notices drawn from official research documents (zero fabricated data)
 const VERIFIED_NOTICES: NoticeItem[] = [
@@ -71,9 +62,7 @@ const VERIFIED_NOTICES: NoticeItem[] = [
   }
 ];
 
-import { getSchoolData, getSchoolDataSync, NoticeRecord } from '@/lib/data/school-store';
 
-export type NoticeItem = NoticeRecord;
 
 export function Noticeboard() {
   const { t, locale } = useI18n();

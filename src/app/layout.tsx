@@ -36,6 +36,13 @@ export default function RootLayout({
 }) {
   return (
     <html lang="bn" className="scroll-smooth" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var f=window.fetch;Object.defineProperty(window,'fetch',{get:function(){return f;},set:function(v){f=v;},configurable:true,enumerable:true});}catch(e){}})();`,
+          }}
+        />
+      </head>
       <body className="antialiased selection:bg-amber-400 selection:text-slate-900" suppressHydrationWarning>
         {/* Structured Data (Schema.org JSON-LD) for EducationalOrganization */}
         <script
