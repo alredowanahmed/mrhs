@@ -55,8 +55,8 @@ export function Facilities() {
           <div className="text-xs font-bold text-sky-800 uppercase tracking-wider mb-1">
             {t.institution.campusAreaValue} আয়তনের সবুজ প্রাঙ্গণ
           </div>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-            {t.facilities.sectionTitle}
+          <h2 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
+            ক্যাম্পাস ও আধুনিক <span className="font-serif italic font-normal text-amber-800">সুবিধাসমূহ</span>
           </h2>
           <p className="mt-2 text-base text-slate-600 leading-relaxed">
             {t.facilities.sectionSubtitle}

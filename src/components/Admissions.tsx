@@ -16,8 +16,8 @@ export function Admissions() {
           <div className="text-xs font-bold text-emerald-800 uppercase tracking-wider mb-1">
             {t.admissions.noticeHeader}
           </div>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-            {t.admissions.sectionTitle}
+          <h2 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
+            ভর্তি তথ্য ও <span className="font-serif italic font-normal text-amber-800">আবেদন প্রক্রিয়া</span>
           </h2>
           <p className="mt-2 text-base text-slate-600 leading-relaxed">
             {t.admissions.sectionSubtitle}

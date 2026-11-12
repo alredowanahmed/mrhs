@@ -16,8 +16,8 @@ export function Administration() {
           <div className="text-xs font-bold text-sky-800 uppercase tracking-wider mb-1">
             {t.institution.boardValue}
           </div>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-            {t.administration.sectionTitle}
+          <h2 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
+            বিদ্যালয় প্রশাসন ও <span className="font-serif italic font-normal text-amber-800">পরিচালনা পর্ষদ</span>
           </h2>
           <p className="mt-2 text-base text-slate-600 leading-relaxed">
             {t.administration.sectionSubtitle}

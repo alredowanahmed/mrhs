@@ -658,34 +658,33 @@ function getSeedDataForTable(table: string): any[] {
 }
 
 /**
- * Returns the current table data synchronously from LocalStorage (or seed data on SSR/initial load).
- * Guarantees instantaneous render with zero empty flashes or layout shifts.
+ * Returns stored table data from LocalStorage if available on the client, else seed data.
+ * Used for mutations, background revalidation, and post-hydration data retrieval.
+ */
+export function getStoredSchoolData<T>(table: string): T[] {
+  if (typeof window !== 'undefined') {
+    try {
+      const raw = localStorage.getItem(`${STORAGE_PREFIX}${table}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed as T[];
+        }
+      }
+    } catch (err) {
+      console.warn(`LocalStorage read error for table ${table}:`, err);
+    }
+  }
+  return getSeedDataForTable(table) as T[];
+}
+
+/**
+ * Returns deterministic seed data synchronously for SSR and initial client hydration.
+ * Guarantees 100% hydration matching between server and client without mismatch errors.
+ * Dynamic updates from LocalStorage / Supabase occur safely in useEffect.
  */
 export function getSchoolDataSync<T>(table: string): T[] {
-  if (typeof window === 'undefined') {
-    return getSeedDataForTable(table) as T[];
-  }
-
-  try {
-    const raw = localStorage.getItem(`${STORAGE_PREFIX}${table}`);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed as T[];
-      }
-    }
-  } catch (err) {
-    console.warn(`LocalStorage read error for table ${table}:`, err);
-  }
-
-  // If no stored data exists yet, initialize with seed
-  const initial = getSeedDataForTable(table);
-  try {
-    localStorage.setItem(`${STORAGE_PREFIX}${table}`, JSON.stringify(initial));
-  } catch (e) {
-    // Ignore storage quota warnings
-  }
-  return initial as T[];
+  return getSeedDataForTable(table) as T[];
 }
 
 /**
@@ -693,7 +692,7 @@ export function getSchoolDataSync<T>(table: string): T[] {
  * Reads instantly from local storage, then pulls from Supabase if online and updates local storage.
  */
 export async function getSchoolData<T>(table: string): Promise<T[]> {
-  const localData = getSchoolDataSync<T>(table);
+  const localData = getStoredSchoolData<T>(table);
 
   // If Supabase is configured with real credentials, sync in background
   if (isSupabaseConfigured) {
@@ -726,7 +725,7 @@ export async function saveSchoolRecord<T extends Record<string, any>>(
   table: RealtimeTable,
   record: T
 ): Promise<T> {
-  const current = getSchoolDataSync<T>(table);
+  const current = getStoredSchoolData<T>(table);
   
   // Ensure record has an identifier
   const recordWithId = {
@@ -771,7 +770,7 @@ export async function updateSchoolRecord<T extends Record<string, any> = Record<
   id: string,
   updates: Partial<T> | Record<string, any>
 ): Promise<T | null> {
-  const current = getSchoolDataSync<T>(table);
+  const current = getStoredSchoolData<T>(table);
   let updatedRecord: T | null = null;
 
   const updatedList = current.map((item) => {
@@ -826,7 +825,7 @@ export async function deleteSchoolRecord(
   table: RealtimeTable,
   id: string
 ): Promise<boolean> {
-  const current = getSchoolDataSync<any>(table);
+  const current = getStoredSchoolData<any>(table);
   const filtered = current.filter((item) => {
     const itemId = item.id || item.image_id;
     return itemId !== id;

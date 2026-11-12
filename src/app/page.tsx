@@ -4,6 +4,7 @@ import React from 'react';
 import { AccessibilityBar } from '@/components/AccessibilityBar';
 import { Navbar } from '@/components/Navbar';
 import { Hero } from '@/components/Hero';
+import { AccreditationRail } from '@/components/AccreditationRail';
 import { NoticeTicker } from '@/components/NoticeTicker';
 import { Noticeboard } from '@/components/Noticeboard';
 import { AboutHeritage } from '@/components/AboutHeritage';
@@ -15,6 +16,8 @@ import { TeachersSection } from '@/components/TeachersSection';
 import { GallerySection } from '@/components/GallerySection';
 import { DownloadsCenter } from '@/components/DownloadsCenter';
 import { ContactSection } from '@/components/ContactSection';
+import { TestimonialsSection } from '@/components/TestimonialsSection';
+import { CallToAction } from '@/components/CallToAction';
 import { Footer } from '@/components/Footer';
 
 export default function HomePage() {
@@ -42,6 +45,9 @@ export default function HomePage() {
         {/* Hero Section with Official Monogram */}
         <Hero />
 
+        {/* Institutional Accreditation & Affiliation Rail */}
+        <AccreditationRail />
+
         {/* Live Filterable Noticeboard */}
         <Noticeboard />
 
@@ -68,6 +74,12 @@ export default function HomePage() {
 
         {/* Public Downloads (Syllabi, Routines, Forms) */}
         <DownloadsCenter />
+
+        {/* Community Trust & Alumni Testimonials */}
+        <TestimonialsSection />
+
+        {/* Admissions 2026 Call to Action */}
+        <CallToAction />
 
         {/* Contact Coordinates & Feedback Form */}
         <ContactSection />

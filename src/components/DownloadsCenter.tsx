@@ -77,8 +77,8 @@ export function DownloadsCenter() {
         const data = await getSchoolData<DownloadRecord>('public_downloads');
         if (!isMounted) return;
         if (data && data.length > 0) {
-          const mapped: DownloadItem[] = data.map((item: any) => ({
-            id: item.id || Math.random().toString(),
+          const mapped: DownloadItem[] = data.map((item: any, idx: number) => ({
+            id: item.id || `dl-${idx}-${item.title_en || item.title_bn || 'item'}`,
             title_bn: item.title_bn,
             title_en: item.title_en || item.title_bn,
             category: (item.category === 'admission' ? 'forms' : item.category) as any,
@@ -127,8 +127,8 @@ export function DownloadsCenter() {
             <div className="text-xs font-bold text-sky-800 uppercase tracking-wider mb-1">
               {t.institution.name}
             </div>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-              {t.downloads.sectionTitle}
+            <h2 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
+              সিলেবাস ও পাবলিক <span className="font-serif italic font-normal text-amber-800">ডাউনলোড কর্নার</span>
             </h2>
             <p className="mt-2 text-base text-slate-600 leading-relaxed">
               {t.downloads.sectionSubtitle}

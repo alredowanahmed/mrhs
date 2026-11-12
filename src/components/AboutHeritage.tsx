@@ -17,8 +17,8 @@ export function AboutHeritage() {
             <History className="w-4 h-4 text-amber-600" />
             <span>{t.about.heritageBadge}</span>
           </div>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight">
-            {t.about.sectionTitle}
+          <h2 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight leading-tight">
+            প্রতিষ্ঠা ও ঐতিহ্যের <span className="font-serif italic font-normal text-amber-800">৯ দশক</span>
           </h2>
           <p className="mt-3 text-base sm:text-lg text-slate-600 leading-relaxed">
             {t.about.sectionSubtitle}

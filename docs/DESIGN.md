@@ -1,0 +1,88 @@
+# DESIGN.md - Design System, Typography & UI Guidelines
+
+This document specifies the exact visual language, color tokens, typography rules, layout hierarchy, and component conventions verified in this project.
+
+---
+
+## 1. Design DNA & Visual Hierarchy
+
+- **Aesthetic**: Premium, editorial-academic, minimalist, high-contrast, and respectful of an 89-year historic institution.
+- **Atmosphere**: Deep institutional navy foundations paired with warm champagne gold accents and crisp slate-50/100 content surfaces.
+- **Zero AI-Slop Discipline**:
+  - No generic purple/blue gradients or random floating neon orbs.
+  - No text inside tiny pill tags when clean typography or badges work better.
+  - Authentic, verified campus photography instead of stock models.
+  - Generous whitespace and restrained component density.
+
+---
+
+## 2. Color Palette & Tokens
+
+| Token / Usage | Hex / Tailwind | Purpose |
+|---|---|---|
+| **Primary Navy** | `#061426` / `#07172F` / `#0A1F3E` | Hero background, sticky navbar, footer, primary institutional identity |
+| **Accent Gold** | `#EAB308` / `#F59E0B` (`amber-400` / `amber-300`) | Honors, Est. 1937 badges, key highlights, active states |
+| **Secondary Teal / Emerald** | `emerald-500` / `teal-600` | Admissions CTA buttons, success indicators, verified status |
+| **Sky Blue** | `sky-400` / `sky-300` / `sky-700` | Academic links, secondary metadata tags, information callouts |
+| **Light Content Surface** | `#F8FAFC` (`slate-50`) / `#FFFFFF` | Core reading sections, tables, cards, public downloads |
+| **Dark Contrast Text** | `#0F172A` (`slate-900`) / `#334155` (`slate-700`) | High-contrast readable body copy |
+| **Muted Meta Text** | `#64748B` (`slate-500`) / `#94A3B8` (`slate-400`) | Timestamps, subtitles, captions |
+
+---
+
+## 3. Typography System
+
+### 3.1 Font Pairing
+- **Primary Sans**: System geometric sans (`ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`).
+- **Accent Editorial Serif**: `font-serif italic font-normal`. Used intentionally for one contrast word/phrase in major section titles (e.g., `মদনপুর রহমানিয়া <span className="font-serif italic font-normal text-amber-300">উচ্চ বিদ্যালয়</span>`).
+- **Bengali Primary**: Clean rendering using default system Bengali fonts (`Kalpurush`, `SolaimanLipi`, `Noto Sans Bengali`, `Hind Siliguri`, `sans-serif`).
+- **Code / Identifiers**: `font-mono font-bold` for EIIN (112380), Center Code (848), phone numbers, and application IDs.
+
+### 3.2 Heading Hierarchy
+- **Hero Title**: `text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.14]`
+- **Section Heading**: `text-3xl sm:text-4xl font-black tracking-tight text-slate-900`
+- **Sub-section / Card Title**: `text-lg sm:text-xl font-bold text-slate-900`
+- **Eyebrow Tag**: `text-xs font-bold uppercase tracking-wider`
+
+---
+
+## 4. Glassmorphism System (`globals.css`)
+
+```css
+.glass-panel {
+  background: rgba(10, 29, 56, 0.78);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.glass-card-light {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(226, 232, 240, 0.8);
+}
+```
+
+---
+
+## 5. Animation Conventions
+
+- **Marquee**: Continuous 32s linear loop (`@keyframes marquee`) for institutional accreditations and partners with soft gradient side masks. Pauses on hover.
+- **Card Hover**: Subtle `hover:-translate-y-0.5` or `hover:-translate-y-1` with shadow elevation. No jarring bounces.
+- **Transitions**: Smooth `transition-all duration-200` or `duration-300`.
+- **Motion Reduction**: Respects native CSS preferences; animations are decorative and never block user interaction.
+
+---
+
+## 6. Accessibility & Responsiveness (WCAG 2.2 AA)
+
+- **Skip to Content**: Top-level hidden link `#main-content`, revealed on keyboard focus.
+- **High-Contrast Mode**: Built-in toggle in `AccessibilityBar.tsx` activating `.contrast-high` overrides (black background `#000000`, white text `#FFFFFF`, yellow links `#FFFF00`).
+- **Font Scaler**: Dynamic root font scaler (`normal`, `large`, `extra-large`).
+- **Focus Rings**: `:focus-visible { outline: 2px solid #38BDF8 !important; outline-offset: 2px !important; }`.
+- **Responsive Breakpoints**:
+  - `sm` (640px): Mobile phone view, stacked buttons, hamburger menu.
+  - `md` (768px): Tablet view, 2-column grids.
+  - `lg` (1024px): Desktop view, full multi-column layouts, sticky navbar.
+  - `xl` (1280px): Expanded widescreen desktop, complete horizontal navigation.

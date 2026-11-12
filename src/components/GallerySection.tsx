@@ -147,8 +147,12 @@ export function GallerySection() {
               <Sparkles className="w-4 h-4 text-amber-500" />
               <span>ডিজিটাল ফটো গ্যালারি ও প্রাতিষ্ঠানিক আর্কাইভ</span>
             </div>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-              {displayMode === 'en' ? 'Editorial School Photo Gallery & Archives' : 'অনুমোদিত চিত্রশালা ও প্রাতিষ্ঠানিক আলোকচিত্র'}
+            <h2 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
+              {displayMode === 'en' ? (
+                <>Editorial Campus <span className="font-serif italic font-normal text-amber-800">Gallery & Archives</span></>
+              ) : (
+                <>অনুমোদিত চিত্রশালা ও <span className="font-serif italic font-normal text-amber-800">ক্যাম্পাস আলোকচিত্র</span></>
+              )}
             </h2>
             <p className="mt-2 text-sm sm:text-base text-slate-600 max-w-2xl leading-relaxed">
               বিদ্যালয় কর্তৃপক্ষ কর্তৃক যাচাইকৃত ও কপিরাইট অনুমোদিত আলোকচিত্র ভাণ্ডার। গুগল ম্যাপস ও প্রাতিষ্ঠানিক আর্কাইভের সাথে সংগতিপূর্ণ।

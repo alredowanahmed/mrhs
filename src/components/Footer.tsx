@@ -148,7 +148,7 @@ export function Footer() {
         {/* Bottom Credits & Copyright */}
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
           <div>
-            © {new Date().getFullYear()} {t.institution.name} (EIIN: {t.institution.eiinValue}). সর্বস্বত্ব সংরক্ষিত।
+            © 2026 {t.institution.name} (EIIN: {t.institution.eiinValue}). সর্বস্বত্ব সংরক্ষিত।
           </div>
           <div className="flex items-center gap-4 text-slate-400">
             <span>মাধ্যমিক ও উচ্চ মাধ্যমিক শিক্ষা বোর্ড, ঢাকা অনুমোদিত</span>

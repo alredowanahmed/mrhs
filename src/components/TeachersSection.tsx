@@ -137,10 +137,15 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
               <span>{locale === 'en' ? 'Faculty & Academic Staff' : 'শিক্ষক ও কর্মচারী পরিষদ'}</span>
               <span className="text-sky-700 font-mono font-bold">({teachers.length} জন)</span>
             </div>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight">
+            <h2 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight leading-tight">
               {isHighlight 
-                ? (locale === 'en' ? 'Distinguished Faculty Highlights' : 'শিক্ষক মণ্ডলীর পরিচিতি ও নেতৃত্ব')
-                : (locale === 'en' ? 'Teachers & Academic Staff' : 'শ্রদ্ধেয় শিক্ষক পরিষদ ও কর্মকর্তা')}
+                ? (locale === 'en' ? 'Faculty & Academic ' : 'শ্রদ্ধেয় শিক্ষক পরিষদ ও ')
+                : (locale === 'en' ? 'Teachers & Academic ' : 'শ্রদ্ধেয় শিক্ষক ও ')}
+              <span className="font-serif italic font-normal text-amber-800">
+                {isHighlight 
+                  ? (locale === 'en' ? 'Leadership' : 'নেতৃত্ব')
+                  : (locale === 'en' ? 'Faculty' : 'কর্মকর্তাবৃন্দ')}
+              </span>
             </h2>
             <p className="mt-2 text-base text-slate-600 leading-relaxed">
               {locale === 'en' 

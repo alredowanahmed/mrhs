@@ -124,8 +124,8 @@ export function Noticeboard() {
             <div className="text-xs sm:text-sm font-semibold uppercase tracking-wider text-sky-800 mb-1">
               {t.institution.name} · {t.institution.eiinLabel}: {t.institution.eiinValue}
             </div>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-              {t.notices.sectionTitle}
+            <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+              দাপ্তরিক প্রজ্ঞাপন ও <span className="font-serif italic font-normal text-amber-800">বিজ্ঞপ্তি ফলক</span>
             </h2>
             <p className="text-slate-600 text-sm sm:text-base mt-1">
               {t.notices.sectionSubtitle}

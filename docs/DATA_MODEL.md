@@ -1,0 +1,124 @@
+# DATA_MODEL.md - Database Schema, Entities & Access Policies
+
+This document details the database architecture verified against Supabase SQL migrations (`/supabase/migrations/*.sql`) and TypeScript definitions (`/src/types/database.ts`).
+
+---
+
+## 1. Entity Relationship Overview
+
+```
+          ┌────────────────┐
+          │  auth.users    │
+          └───────┬────────┘
+                  │ 1:1
+          ┌───────▼────────┐       1:N      ┌───────────────┐
+          │    profiles    ├───────────────►│  user_roles   │
+          └───────┬────────┘                └───────────────┘
+                  │
+     ┌────────────┼───────────────────────────┬──────────────┐
+     ▼            ▼                           ▼              ▼
+┌─────────┐ ┌───────────┐               ┌───────────┐ ┌──────────────┐
+│ notices │ │ teachers  │               │  gallery  │ │ student_     │
+│         │ │           │               │  _media   │ │ admissions   │
+└─────────┘ └───────────┘               └───────────┘ └──────────────┘
+```
+
+---
+
+## 2. Table Specifications
+
+### 2.1 `teachers` (`004_teachers_staff.sql` & `005_teachers_master_import.sql`)
+Contains complete academic staff records for all 33 verified faculty members.
+
+| Column | Type | Constraints | Description |
+|---|---|---|---|
+| `id` | UUID | PRIMARY KEY, DEFAULT `gen_random_uuid()` | Unique teacher identifier |
+| `serial_number` | INTEGER | UNIQUE, NOT NULL | Official gazette roster serial (1 to 33) |
+| `name_bn` | TEXT | NOT NULL | Teacher full name in Bengali |
+| `name_en` | TEXT | NOT NULL | Teacher full name in English |
+| `designation_bn` | TEXT | NOT NULL | Bengali designation (e.g., প্রধান শিক্ষক) |
+| `designation_en` | TEXT | NOT NULL | English designation (e.g., Headmaster) |
+| `department` | TEXT | NOT NULL | Academic stream / department |
+| `subject` | TEXT | NULLABLE | Primary teaching subject |
+| `qualification_bn` | TEXT | NULLABLE | Bengali academic degrees (e.g., এম.এসসি, বি.এড) |
+| `qualification_en` | TEXT | NULLABLE | English academic degrees |
+| `photo_url` | TEXT | NULLABLE | Portrait image URL or storage path |
+| `mobile_number` | TEXT | NULLABLE | Verified contact telephone number |
+| `display_order` | INTEGER | DEFAULT 0 | Ordering index for directory rendering |
+| `is_active` | BOOLEAN | DEFAULT TRUE | Active staff status |
+| `is_published` | BOOLEAN | DEFAULT TRUE | Visibility in public directory |
+| `created_at` | TIMESTAMPTZ | DEFAULT `NOW()` | Creation timestamp |
+| `updated_at` | TIMESTAMPTZ | DEFAULT `NOW()` | Last modification timestamp |
+
+### 2.2 `notices` (`001_initial_schema.sql`)
+Official administrative circulars, exam schedules, and board gazettes.
+
+| Column | Type | Constraints | Description |
+|---|---|---|---|
+| `id` | UUID | PRIMARY KEY, DEFAULT `gen_random_uuid()` | Notice ID |
+| `title_bn` | TEXT | NOT NULL | Notice headline in Bengali |
+| `title_en` | TEXT | NOT NULL | Notice headline in English |
+| `content_bn` | TEXT | NOT NULL | Notice body in Bengali |
+| `content_en` | TEXT | NOT NULL | Notice body in English |
+| `category` | TEXT | CHECK IN (`academic`, `exam`, `admission`, `administrative`, `emergency`) | Category tag |
+| `status` | TEXT | CHECK IN (`draft`, `published`, `archived`) | Publication status |
+| `is_pinned` | BOOLEAN | DEFAULT FALSE | Highlight flag for top noticeboard priority |
+| `file_url` | TEXT | NULLABLE | URL of attached PDF document |
+| `file_name` | TEXT | NULLABLE | File name of attachment |
+| `published_at` | TIMESTAMPTZ | DEFAULT `NOW()` | Publication date |
+
+### 2.3 `gallery_media` (`003_gallery_media.sql` & `006_gallery_media_management.sql`)
+Verified campus photography and media archives.
+
+| Column | Type | Constraints | Description |
+|---|---|---|---|
+| `id` | UUID | PRIMARY KEY, DEFAULT `gen_random_uuid()` | Image record ID |
+| `image_id` | TEXT | UNIQUE | Human-readable asset ID |
+| `title_bn` | TEXT | NOT NULL | Title in Bengali |
+| `title_en` | TEXT | NOT NULL | Title in English |
+| `category` | TEXT | NOT NULL | Category (e.g., `Campus`, `Academic`, `Events`) |
+| `storage_path` | TEXT | NOT NULL | Asset file path or public image URL |
+| `source_url` | TEXT | NULLABLE | Verified external citation (e.g., Google Maps listing) |
+| `copyright_owner` | TEXT | NOT NULL | Legal copyright holder |
+| `attribution` | TEXT | NOT NULL | Photographic credit line |
+| `is_hero` | BOOLEAN | DEFAULT FALSE | Set to TRUE if chosen as primary homepage hero |
+| `is_published` | BOOLEAN | DEFAULT TRUE | Visibility toggle |
+
+### 2.4 `student_admissions` (`002_student_admissions.sql`)
+Incoming student admission portal applications.
+
+| Column | Type | Constraints | Description |
+|---|---|---|---|
+| `id` | UUID | PRIMARY KEY, DEFAULT `gen_random_uuid()` | Application ID |
+| `application_no` | TEXT | UNIQUE, NOT NULL | Tracking code (e.g., `MRHS-2026-XXXX`) |
+| `student_name_bn` | TEXT | NOT NULL | Student name in Bengali |
+| `student_name_en` | TEXT | NOT NULL | Student name in English |
+| `gender` | TEXT | NOT NULL | Gender |
+| `date_of_birth` | DATE | NOT NULL | Birth date |
+| `birth_reg_no` | TEXT | NOT NULL | Digital birth certificate number |
+| `applying_for_class`| TEXT | NOT NULL | Target class (Class 6, 7, 8, 9) |
+| `desired_stream` | TEXT | NOT NULL | Preferred stream |
+| `guardian_phone` | TEXT | NOT NULL | Guardian phone number |
+| `status` | TEXT | CHECK IN (`submitted`, `reviewing`, `approved`, `rejected`) | Processing status |
+| `submitted_at` | TIMESTAMPTZ | DEFAULT `NOW()` | Submission timestamp |
+
+### 2.5 Supporting Tables
+- **`public_downloads`**: Academic files, class routines, and forms (`category`, `file_url`, `downloads_count`).
+- **`contact_messages`**: Inbound inquiry submissions (`sender_name`, `sender_email`, `subject`, `message`, `status`).
+- **`profiles`** & **`user_roles`**: Administrative user profiles linked to Supabase Auth (`super_admin`, `admin`, `editor`).
+- **`audit_logs`**: System event tracking for administrative actions.
+
+---
+
+## 3. Row Level Security (RLS) Policies
+
+All tables in `public` schema have Row Level Security enabled:
+
+| Table | Public Access (Anonymous) | Authenticated Admin Access |
+|---|---|---|
+| `teachers` | SELECT (where `is_published = true`) | SELECT, INSERT, UPDATE, DELETE (Full CRUD) |
+| `notices` | SELECT (where `status = 'published'`) | Full CRUD |
+| `gallery_media` | SELECT (where `is_published = true`) | Full CRUD |
+| `public_downloads` | SELECT (where `is_published = true`) | Full CRUD |
+| `student_admissions`| INSERT (any visitor can submit), SELECT (own application by number) | SELECT all, UPDATE status |
+| `contact_messages` | INSERT (with honeypot check) | SELECT all, UPDATE status |

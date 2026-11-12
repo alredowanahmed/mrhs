@@ -72,7 +72,7 @@ export function Navbar() {
       );
 
   return (
-    <header className="sticky top-0 z-50 bg-[#0A1F3E] text-white shadow-xl border-b border-white/10">
+    <header className="sticky top-0 z-50 bg-[#07162C]/92 backdrop-blur-xl text-white shadow-xl border-b border-white/10 transition-colors">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 min-h-[5rem] h-20 flex items-center justify-between gap-2 md:gap-4 w-full">
         
         {/* Brand: Authentic Clean Transparent Crest & Bilingual University Title with Search Cue */}
