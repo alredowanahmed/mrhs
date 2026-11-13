@@ -26,25 +26,30 @@ This document records mission-critical architectural decisions, bug fixes, and s
 - **Rationale**: Cloud Run preview domains (`ais-dev-*.run.app`) trigger Next.js 15 cross-origin resource warnings and intermittent request drops if not registered in `allowedDevOrigins`.
 - **Constraint**: Always ensure `*.run.app` is included in `allowedDevOrigins`.
 
-### DEC-005: Dual-Layer Persistence (`src/lib/data/school-store.ts`)
-- **Decision**: Public pages read synchronously and asynchronously from `school-store.ts`, which persists to `localStorage` and replicates via `BroadcastChannel` and `CustomEvent` alongside Supabase.
-- **Rationale**: If Supabase credentials are missing or the connection is intermittent, the website continues to function with 100% data integrity and real-time responsiveness between the Admin Dashboard and public pages.
-- **Constraint**: Never bypass `school-store.ts` to make purely raw un-cached Supabase queries on public components.
+### DEC-005: Unified Store Adapter (`src/lib/data/school-store.ts`) + Next.js Revalidation
+- **Decision**: Public and admin components read and mutate through `school-store.ts`, which queries Supabase PostgreSQL directly, broadcasts cross-tab updates via `BroadcastChannel`/`CustomEvent`, and calls `POST /api/revalidate`.
+- **Rationale**: Centralizes schema-consistent queries, UUID hygiene, single-hero enforcement, storage cleanup on delete, and instant Next.js cache invalidation.
+- **Constraint**: Do not add hardcoded `SEED_*` arrays or `localStorage` data fallbacks back into `school-store.ts` or public components.
 
 ### DEC-006: Strict Institutional Truth & Anti-Fabrication Boundary
-- **Decision**: The roster of 33 teachers, EIIN 112380, Center Code 848, and dual-founder narratives (Alhaj Abdur Rahman & community founders) must remain strictly intact.
+- **Decision**: Official institutional identifiers (EIIN 112380, Center Code 848, Est. 1937) and dual-founder narratives (Alhaj Abdur Rahman & community founders) must remain strictly intact.
 - **Rationale**: The website represents an authentic 1937 educational institution. Introducing placeholder names, fake staff, or fabricated credentials breaches institutional trust.
-- **Constraint**: Never replace real teacher records with lorem ipsum or AI-generated dummy profiles.
+- **Constraint**: Never replace real database records with lorem ipsum or AI-generated dummy profiles.
 
 ### DEC-007: Transparent Crest Presentation
 - **Decision**: The official monogram (`https://e.top4top.io/p_39650apt91.png`) is rendered directly as a transparent PNG with subtle drop shadow.
 - **Rationale**: Early iterations placed the crest inside arbitrary white rectangular boxes or mismatched circular frames that ruined visual harmony.
 - **Constraint**: Do not wrap the crest in opaque white boxes or clipped circular borders.
 
-### DEC-008: Hydration Mismatch Prevention in Unified Store (`src/lib/data/school-store.ts`)
-- **Decision**: `getSchoolDataSync` returns deterministic seed data during initial synchronous component rendering, while `getStoredSchoolData` and `getSchoolData` read from `localStorage` and Supabase in asynchronous operations and `useEffect`.
-- **Rationale**: Direct reads from `localStorage` during initial client render cause client-side HTML to diverge from server-side rendered HTML whenever local storage contains cached or updated values. This triggers Minified React Error #418 (hydration mismatch). Returning deterministic seed data synchronously guarantees 100% hydration matching, while `useEffect` cleanly revalidates and refreshes with the latest stored data without visual flicker or hydration warnings.
-- **Constraint**: Never read `localStorage` directly in component render bodies or synchronous initializers. Always defer client-side storage reads to `useEffect`.
+### DEC-008: Hydration Mismatch Prevention
+- **Decision**: Public and admin components initialize dynamic database state as `[]` or `null` during SSR/initial hydration and load live Supabase data inside `useEffect`.
+- **Rationale**: Reading `localStorage` or browser-only values synchronously during initial render causes React Error #418 hydration mismatches. Initializing deterministically and loading asynchronously inside `useEffect` guarantees zero hydration divergence.
+- **Constraint**: Never read `localStorage` or browser-only APIs directly in component render bodies or synchronous initializers.
+
+### DEC-009: Supabase-Only Source of Truth, Storage Pipeline & Supervisor Full CMS Access
+- **Decision**: Supabase PostgreSQL and the `gallery` Storage bucket (`gallery/`, `teachers/`, `admissions/`) are the sole source of truth for all public and CMS content. Both `admin` and `supervisor` roles (via `public.is_school_admin()` and `src/lib/supabase/auth.ts`) share full CMS CRUD permissions across all sections, without exposing `SUPABASE_SERVICE_ROLE_KEY`.
+- **Rationale**: Eliminates stale seed artifacts, ensures deleted records vanish immediately across all pages, fixes broken base64 fallbacks, and empowers Supervisors to manage teachers, notices, multi-image gallery uploads, admissions, downloads, news, and events.
+- **Constraint**: Never simulate login without Supabase Auth, never fall back to base64 `FileReader` on storage failure, and never expose `service_role` keys to the browser.
 
 ---
 
@@ -56,4 +61,4 @@ This document records mission-critical architectural decisions, bug fixes, and s
 | `Cannot find module './611.js'` | Webpack chunk overwritten while dev server was reloading | Run `rm -rf .next` then `compile_applet` |
 | `Cannot set property fetch of #<Window>` | Chrome extension attempting to overwrite read-only fetch | Verify defensive script exists in `src/app/layout.tsx` |
 | `Missing module: segment-explorer-node.js#SegmentViewNode` / `__webpack_modules__[id] is not a function` | `next build` overwrote `.next` with production manifests while `next dev` was running | Run `rm -rf .next` and restart dev server via `restart_dev_server` |
-| `Minified React error #418` (hydration mismatch) | Synchronous `localStorage` or non-deterministic initial values (`Math.random()`, dynamic `Date`) during render | Use deterministic initial render data (via `getSchoolDataSync`) and defer dynamic reads to `useEffect` |
+| `Minified React error #418` (hydration mismatch) | Synchronous `localStorage` or non-deterministic initial values (`Math.random()`, dynamic `Date`) during render | Initialize state deterministically (`[]`/`null`) and defer dynamic reads to `useEffect` |

@@ -1,13 +1,10 @@
 {
   "/page": "app/page.js",
-  "/about/page": "app/about/page.js",
-  "/academics/page": "app/academics/page.js",
-  "/notices/page": "app/notices/page.js",
   "/teachers/page": "app/teachers/page.js",
-  "/facilities/page": "app/facilities/page.js",
   "/gallery/page": "app/gallery/page.js",
+  "/notices/page": "app/notices/page.js",
   "/downloads/page": "app/downloads/page.js",
   "/admission-portal/page": "app/admission-portal/page.js",
-  "/contact/page": "app/contact/page.js",
-  "/admin/login/page": "app/admin/login/page.js"
+  "/admin/login/page": "app/admin/login/page.js",
+  "/admin/dashboard/page": "app/admin/dashboard/page.js"
 }

@@ -46,17 +46,17 @@ export interface Database {
         Row: {
           id: string;
           user_id: string;
-          role: 'super_admin' | 'admin' | 'editor';
+          role: 'super_admin' | 'admin' | 'supervisor' | 'editor';
           created_at: string;
         };
         Insert: {
           id?: string;
           user_id: string;
-          role: 'super_admin' | 'admin' | 'editor';
+          role: 'super_admin' | 'admin' | 'supervisor' | 'editor';
           created_at?: string;
         };
         Update: {
-          role?: 'super_admin' | 'admin' | 'editor';
+          role?: 'super_admin' | 'admin' | 'supervisor' | 'editor';
         };
       };
       notices: {
@@ -421,6 +421,115 @@ export interface Database {
           is_active?: boolean;
           is_published?: boolean;
           needs_verification?: boolean;
+          updated_at?: string;
+        };
+      };
+      student_admissions: {
+        Row: {
+          id: string;
+          application_no: string;
+          student_name_bn: string;
+          student_name_en: string;
+          gender: 'male' | 'female' | 'other';
+          date_of_birth: string;
+          birth_registration_no: string;
+          applying_for_class: string;
+          desired_stream: string | null;
+          father_name: string;
+          father_nid: string | null;
+          mother_name: string;
+          mother_nid: string | null;
+          guardian_phone: string;
+          guardian_email: string | null;
+          present_address: string;
+          previous_school_name: string | null;
+          previous_exam_gpa: string | null;
+          student_photo_url: string | null;
+          status: 'submitted' | 'under_review' | 'verified' | 'approved' | 'rejected';
+          submission_date: string;
+          reviewed_by: string | null;
+          review_notes: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          application_no: string;
+          student_name_bn: string;
+          student_name_en: string;
+          gender: 'male' | 'female' | 'other';
+          date_of_birth: string;
+          birth_registration_no: string;
+          applying_for_class: string;
+          desired_stream?: string | null;
+          father_name: string;
+          father_nid?: string | null;
+          mother_name: string;
+          mother_nid?: string | null;
+          guardian_phone: string;
+          guardian_email?: string | null;
+          present_address: string;
+          previous_school_name?: string | null;
+          previous_exam_gpa?: string | null;
+          student_photo_url?: string | null;
+          status?: 'submitted' | 'under_review' | 'verified' | 'approved' | 'rejected';
+          submission_date?: string;
+          reviewed_by?: string | null;
+          review_notes?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          status?: 'submitted' | 'under_review' | 'verified' | 'approved' | 'rejected';
+          student_photo_url?: string | null;
+          reviewed_by?: string | null;
+          review_notes?: string | null;
+        };
+      };
+      school_settings: {
+        Row: {
+          id: string;
+          school_name_bn: string;
+          school_name_en: string;
+          eiin: string | null;
+          exam_center_code: string | null;
+          exam_center_name_bn: string | null;
+          exam_center_name_en: string | null;
+          established_year: string | null;
+          contact_phone: string | null;
+          contact_email: string | null;
+          address_bn: string | null;
+          address_en: string | null;
+          logo_url: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          school_name_bn: string;
+          school_name_en: string;
+          eiin?: string | null;
+          exam_center_code?: string | null;
+          exam_center_name_bn?: string | null;
+          exam_center_name_en?: string | null;
+          established_year?: string | null;
+          contact_phone?: string | null;
+          contact_email?: string | null;
+          address_bn?: string | null;
+          address_en?: string | null;
+          logo_url?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          school_name_bn?: string;
+          school_name_en?: string;
+          eiin?: string | null;
+          exam_center_code?: string | null;
+          exam_center_name_bn?: string | null;
+          exam_center_name_en?: string | null;
+          established_year?: string | null;
+          contact_phone?: string | null;
+          contact_email?: string | null;
+          address_bn?: string | null;
+          address_en?: string | null;
+          logo_url?: string | null;
           updated_at?: string;
         };
       };

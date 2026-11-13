@@ -28,6 +28,7 @@ export interface SchoolDictionary {
     academics: string;
     admissions: string;
     facilities: string;
+    teachers: string;
     administration: string;
     notices: string;
     gallery: string;
@@ -260,14 +261,15 @@ export const dictionaries: Record<Language, SchoolDictionary> = {
       about: 'পরিচিতি ও ইতিহাস',
       history: 'ঐতিহ্য ও দলিল',
       academics: 'শিক্ষা কার্যক্রম',
-      admissions: 'ভর্তি তথ্য',
-      facilities: 'অবকাঠামো',
+      admissions: 'ভর্তি আবেদন',
+      facilities: 'ক্যাম্পাস ও সুবিধা',
+      teachers: 'শিক্ষক মণ্ডলী',
       administration: 'প্রশাসন ও পর্ষদ',
-      notices: 'বিজ্ঞপ্তি ফলক',
-      gallery: 'ফটোগ্যালারি',
+      notices: 'নোটিশ বোর্ড',
+      gallery: 'ফটোগ্যালারি ও ভিডিও',
       downloads: 'ডাউনলোড কর্নার',
       contact: 'যোগাযোগ',
-      adminPortal: 'প্রশাসনিক পোর্টাল',
+      adminPortal: 'অ্যাডমিন পোর্টাল',
       skipToContent: 'সরাসরি মূল অংশে যান'
     },
     hero: {
@@ -494,6 +496,7 @@ export const dictionaries: Record<Language, SchoolDictionary> = {
       academics: 'Academics',
       admissions: 'Admissions',
       facilities: 'Facilities',
+      teachers: 'Teachers',
       administration: 'Administration',
       notices: 'Noticeboard',
       gallery: 'Gallery',

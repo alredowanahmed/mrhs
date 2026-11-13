@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -37,37 +37,73 @@ import {
   Image as ImageIcon,
   X,
   Newspaper,
-  Calendar
+  Calendar,
+  Settings,
+  Building2,
+  Globe
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase/client';
-import { broadcastTableUpdate, subscribeToTable } from '@/lib/supabase/realtime';
+import { subscribeToTable } from '@/lib/supabase/realtime';
+import {
+  getCurrentCmsSession,
+  CMS_ROLE_LABELS,
+  hasFullCmsAccess,
+  type CmsSession,
+} from '@/lib/supabase/auth';
+import {
+  uploadImageToStorage,
+  resolveStorageUrl,
+} from '@/lib/supabase/storage';
 import { GALLERY_CATEGORIES, type GalleryMediaItem } from '@/components/GallerySection';
 import type { TeacherItem } from '@/components/TeachersSection';
 import {
   getSchoolData,
-  getSchoolDataSync,
   saveSchoolRecord,
   updateSchoolRecord,
-  deleteSchoolRecord
+  deleteSchoolRecord,
+  upsertSchoolSettings,
+  DEFAULT_SETTINGS_ID,
+  type SchoolSettingsRecord,
 } from '@/lib/data/school-store';
 
 export default function AdminDashboardPage() {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<'overview' | 'teachers' | 'notices' | 'gallery' | 'admissions' | 'messages' | 'downloads' | 'news_events' | 'database'>('overview');
+  const [authChecking, setAuthChecking] = useState(true);
+  const [cmsSession, setCmsSession] = useState<CmsSession | null>(null);
+  const [activeTab, setActiveTab] = useState<'overview' | 'teachers' | 'notices' | 'gallery' | 'admissions' | 'messages' | 'downloads' | 'news_events' | 'settings' | 'database'>('overview');
   const [loading, setLoading] = useState(false);
 
-  // 1. Notices state
-  const [notices, setNotices] = useState<any[]>(() => getSchoolDataSync<any>('notices'));
+  // 0. Institutional Header & Settings state
+  const [schoolSettingsForm, setSchoolSettingsForm] = useState<Partial<SchoolSettingsRecord>>({
+    id: DEFAULT_SETTINGS_ID,
+    school_name_bn: '',
+    school_name_en: '',
+    eiin: '',
+    exam_center_code: '',
+    exam_center_name_bn: '',
+    exam_center_name_en: '',
+    established_year: '',
+    contact_phone: '',
+    contact_email: '',
+    address_bn: '',
+    address_en: '',
+    logo_url: '',
+  });
+  const [isSavingSettings, setIsSavingSettings] = useState(false);
+  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
+
+  // 1. Notices state (live Supabase only)
+  const [notices, setNotices] = useState<any[]>([]);
   const [editingNotice, setEditingNotice] = useState<any | null>(null);
   const [deletingNotice, setDeletingNotice] = useState<any | null>(null);
   const [noticeSearch, setNoticeSearch] = useState('');
   const [noticeCategoryFilter, setNoticeCategoryFilter] = useState('all');
 
-  // 2. Teachers state
-  const [teachers, setTeachers] = useState<TeacherItem[]>(() => getSchoolDataSync<TeacherItem>('teachers'));
+  // 2. Teachers state (live Supabase only)
+  const [teachers, setTeachers] = useState<TeacherItem[]>([]);
 
-  // 3. Gallery Media state
-  const [galleryItems, setGalleryItems] = useState<GalleryMediaItem[]>(() => getSchoolDataSync<GalleryMediaItem>('gallery_media'));
+  // 3. Gallery Media state (live Supabase only)
+  const [galleryItems, setGalleryItems] = useState<GalleryMediaItem[]>([]);
 
   // 4. Online Admissions state
   const [admissions, setAdmissions] = useState<any[]>([]);
@@ -83,8 +119,8 @@ export default function AdminDashboardPage() {
   const [messageSearch, setMessageSearch] = useState('');
   const [messageStatusFilter, setMessageStatusFilter] = useState('all');
 
-  // 6. Public Downloads & Syllabus state
-  const [downloads, setDownloads] = useState<any[]>(() => getSchoolDataSync<any>('public_downloads'));
+  // 6. Public Downloads & Syllabus state (live Supabase only)
+  const [downloads, setDownloads] = useState<any[]>([]);
   const [isDownloadModalOpen, setIsDownloadModalOpen] = useState(false);
   const [editingDownload, setEditingDownload] = useState<any | null>(null);
   const [deletingDownload, setDeletingDownload] = useState<any | null>(null);
@@ -99,8 +135,8 @@ export default function AdminDashboardPage() {
     file_type: 'application/pdf',
   });
 
-  // 7. News & Events state
-  const [newsArticles, setNewsArticles] = useState<any[]>(() => getSchoolDataSync<any>('news_articles'));
+  // 7. News & Events state (live Supabase only)
+  const [newsArticles, setNewsArticles] = useState<any[]>([]);
   const [isNewsModalOpen, setIsNewsModalOpen] = useState(false);
   const [editingNews, setEditingNews] = useState<any | null>(null);
   const [deletingNews, setDeletingNews] = useState<any | null>(null);
@@ -115,7 +151,7 @@ export default function AdminDashboardPage() {
     status: 'published',
   });
 
-  const [eventsList, setEventsList] = useState<any[]>(() => getSchoolDataSync<any>('events'));
+  const [eventsList, setEventsList] = useState<any[]>([]);
   const [isEventModalOpen, setIsEventModalOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<any | null>(null);
   const [deletingEvent, setDeletingEvent] = useState<any | null>(null);
@@ -135,13 +171,15 @@ export default function AdminDashboardPage() {
   const [deletingGalleryItem, setDeletingGalleryItem] = useState<GalleryMediaItem | null>(null);
   const [editingGalleryItem, setEditingGalleryItem] = useState<GalleryMediaItem | null>(null);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [isReplacingGalleryPhoto, setIsReplacingGalleryPhoto] = useState(false);
+  const [uploadedGalleryFiles, setUploadedGalleryFiles] = useState<Array<{ url: string; name: string }>>([]);
   const [uploadPhotoTab, setUploadPhotoTab] = useState<'upload' | 'url'>('upload');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const showToast = (msg: string) => {
+  const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
-  };
+    setTimeout(() => setToastMessage(null), 4000);
+  }, []);
 
   const [photoForm, setPhotoForm] = useState({
     title_bn: '',
@@ -200,86 +238,111 @@ export default function AdminDashboardPage() {
     router.push('/admin/login');
   };
 
-  // Comprehensive fetcher using unified school store
-  const loadAllDashboardData = async (showLoading = false) => {
+  // Comprehensive fetcher querying live Supabase tables (always reflects 0 rows if deleted)
+  const loadAllDashboardData = useCallback(async (showLoading = false) => {
     if (showLoading) setLoading(true);
     try {
-      const [gData, nData, tData, dData, newsData, evData] = await Promise.all([
+      const [gData, nData, tData, dData, newsData, evData, aData, mData, sData] = await Promise.all([
         getSchoolData<GalleryMediaItem>('gallery_media'),
         getSchoolData<any>('notices'),
         getSchoolData<TeacherItem>('teachers'),
         getSchoolData<any>('public_downloads'),
         getSchoolData<any>('news_articles'),
         getSchoolData<any>('events'),
+        getSchoolData<any>('student_admissions'),
+        getSchoolData<any>('contact_messages'),
+        getSchoolData<SchoolSettingsRecord>('school_settings'),
       ]);
-      if (gData && gData.length > 0) setGalleryItems(gData);
-      if (nData && nData.length > 0) setNotices(nData);
-      if (tData && tData.length > 0) setTeachers(tData);
-      if (dData && dData.length > 0) setDownloads(dData);
-      if (newsData && newsData.length > 0) setNewsArticles(newsData);
-      if (evData && evData.length > 0) setEventsList(evData);
 
-      if (isSupabaseConfigured) {
-        try {
-          const [aRes, mRes] = await Promise.all([
-            (supabase.from('student_admissions') as any).select('*').order('submission_date', { ascending: false }),
-            (supabase.from('contact_messages') as any).select('*').order('created_at', { ascending: false }),
-          ]);
-          if (aRes.data) setAdmissions(aRes.data);
-          if (mRes.data) setInquiries(mRes.data);
-        } catch {
-          // ignore
-        }
+      setGalleryItems(
+        gData.map((item) => ({
+          ...item,
+          storage_path: resolveStorageUrl(item.storage_path) || item.storage_path,
+        }))
+      );
+      setNotices(nData);
+      setTeachers(
+        tData.map((t) => ({
+          ...t,
+          photo_url: resolveStorageUrl(t.photo_url),
+        }))
+      );
+      setDownloads(dData);
+      setNewsArticles(newsData);
+      setEventsList(evData);
+      setAdmissions(
+        aData.map((a) => ({
+          ...a,
+          student_photo_url: resolveStorageUrl(a.student_photo_url),
+        }))
+      );
+      setInquiries(mData);
+
+      if (sData[0]) {
+        setSchoolSettingsForm({
+          ...sData[0],
+          logo_url: resolveStorageUrl(sData[0].logo_url) || sData[0].logo_url || '',
+        });
       }
-    } catch (err) {
-      console.warn('Dashboard data fetch note:', err);
+    } catch (err: any) {
+      console.error('Dashboard data fetch error:', err);
+      showToast('ডাটাবেজ থেকে তথ্য আনতে সমস্যা হয়েছে: ' + (err?.message || ''));
     } finally {
       if (showLoading) setLoading(false);
     }
-  };
+  }, [showToast]);
 
   useEffect(() => {
     let isMounted = true;
+    const unsubs: Array<() => void> = [];
 
-    // Asynchronous background revalidation
-    const timer = setTimeout(() => {
-      if (isMounted) {
-        loadAllDashboardData();
+    const initAuthAndData = async () => {
+      try {
+        const session = await getCurrentCmsSession();
+        if (!isMounted) return;
+
+        if (!session || !hasFullCmsAccess(session.role)) {
+          router.replace('/admin/login');
+          return;
+        }
+
+        setCmsSession(session);
+        setAuthChecking(false);
+        await loadAllDashboardData(true);
+
+        if (!isMounted) return;
+        unsubs.push(
+          subscribeToTable('notices', () => { if (isMounted) loadAllDashboardData(); }),
+          subscribeToTable('gallery_media', () => { if (isMounted) loadAllDashboardData(); }),
+          subscribeToTable('teachers', () => { if (isMounted) loadAllDashboardData(); }),
+          subscribeToTable('student_admissions', () => { if (isMounted) loadAllDashboardData(); }),
+          subscribeToTable('contact_messages', () => { if (isMounted) loadAllDashboardData(); }),
+          subscribeToTable('public_downloads', () => { if (isMounted) loadAllDashboardData(); }),
+          subscribeToTable('news_articles', () => { if (isMounted) loadAllDashboardData(); }),
+          subscribeToTable('events', () => { if (isMounted) loadAllDashboardData(); }),
+          subscribeToTable('school_settings', () => { if (isMounted) loadAllDashboardData(); })
+        );
+      } catch {
+        if (isMounted) router.replace('/admin/login');
       }
-    }, 0);
+    };
 
-    // Subscribe to live updates across all tables
-    const unsubNotices = subscribeToTable('notices', () => { if (isMounted) loadAllDashboardData(); });
-    const unsubGallery = subscribeToTable('gallery_media', () => { if (isMounted) loadAllDashboardData(); });
-    const unsubTeachers = subscribeToTable('teachers', () => { if (isMounted) loadAllDashboardData(); });
-    const unsubAdmissions = subscribeToTable('student_admissions', () => { if (isMounted) loadAllDashboardData(); });
-    const unsubMessages = subscribeToTable('contact_messages', () => { if (isMounted) loadAllDashboardData(); });
-    const unsubDownloads = subscribeToTable('public_downloads', () => { if (isMounted) loadAllDashboardData(); });
-    const unsubNews = subscribeToTable('news_articles', () => { if (isMounted) loadAllDashboardData(); });
-    const unsubEvents = subscribeToTable('events', () => { if (isMounted) loadAllDashboardData(); });
+    initAuthAndData();
 
     return () => {
       isMounted = false;
-      clearTimeout(timer);
-      unsubNotices();
-      unsubGallery();
-      unsubTeachers();
-      unsubAdmissions();
-      unsubMessages();
-      unsubDownloads();
-      unsubNews();
-      unsubEvents();
+      unsubs.forEach((unsub) => unsub());
     };
-  }, []);
+  }, [router, loadAllDashboardData]);
 
   // --- TEACHER CRUD HANDLERS ---
   const handleCreateTeacher = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!teacherForm.name_bn || !teacherForm.designation_bn) return;
 
-    const newTeacher: any = {
-      id: `teacher_${Date.now()}`,
-      serial_number: teachers.length + 1,
+    const maxSerial = teachers.reduce((max, t) => Math.max(max, Number(t.serial_number || 0)), 0);
+    const newTeacherPayload: any = {
+      serial_number: maxSerial + 1,
       name_bn: teacherForm.name_bn,
       name_en: teacherForm.name_en || teacherForm.name_bn,
       designation_bn: teacherForm.designation_bn,
@@ -289,59 +352,68 @@ export default function AdminDashboardPage() {
       qualification_en: teacherForm.qualification_en || null,
       photo_url: teacherForm.photo_url || null,
       phone: teacherForm.phone || null,
+      mobile_number: teacherForm.phone || null,
       email: teacherForm.email || null,
       display_order: Number(teacherForm.display_order) || teachers.length + 1,
       is_active: teacherForm.is_active,
       is_published: true,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString()
     };
 
-    setIsTeacherModalOpen(false);
-    setTeachers(prev => [newTeacher, ...prev]);
-
     try {
-      await saveSchoolRecord('teachers', newTeacher);
-      showToast('✓ নতুন শিক্ষক সফলভাবে যুক্ত করা হয়েছে!');
-    } catch (err) {
+      const saved = await saveSchoolRecord('teachers', newTeacherPayload);
+      setIsTeacherModalOpen(false);
+      setTeachers((prev) => [
+        { ...saved, photo_url: resolveStorageUrl(saved.photo_url) } as TeacherItem,
+        ...prev,
+      ]);
+      showToast('✓ নতুন শিক্ষক সফলভাবে ডাটাবেজে যুক্ত করা হয়েছে!');
+      setTeacherForm({
+        name_bn: '',
+        name_en: '',
+        designation_bn: '',
+        designation_en: '',
+        department: 'বিজ্ঞান (Science)',
+        qualification_bn: '',
+        qualification_en: '',
+        photo_url: '',
+        phone: '',
+        email: '',
+        display_order: teachers.length + 2,
+        is_active: true,
+      });
+    } catch (err: any) {
       console.error('Teacher create error:', err);
+      showToast('ত্রুটি: ' + (err?.message || 'শিক্ষক সংরক্ষণ ব্যর্থ হয়েছে'));
     }
-
-    setTeacherForm({
-      name_bn: '',
-      name_en: '',
-      designation_bn: '',
-      designation_en: '',
-      department: 'বিজ্ঞান (Science)',
-      qualification_bn: '',
-      qualification_en: '',
-      photo_url: '',
-      phone: '',
-      email: '',
-      display_order: teachers.length + 2,
-      is_active: true
-    });
   };
 
   const handleToggleTeacherActive = async (teacherId: string, currentActive: boolean) => {
     const nextActive = !currentActive;
     setTeachers(prev => prev.map(t => t.id === teacherId ? { ...t, is_active: nextActive } : t));
     try {
-      await updateSchoolRecord('teachers', teacherId, { is_active: nextActive });
+      await updateSchoolRecord('teachers', teacherId, {
+        is_active: nextActive,
+        updated_at: new Date().toISOString(),
+      });
       showToast(nextActive ? '✓ শিক্ষক সক্রিয় করা হয়েছে' : '✓ শিক্ষক নিষ্ক্রিয় করা হয়েছে');
-    } catch (err) {
+    } catch (err: any) {
       console.error('Toggle active error:', err);
+      showToast('ত্রুটি: ' + (err?.message || 'স্ট্যাটাস পরিবর্তন করা যায়নি'));
+      loadAllDashboardData();
     }
   };
 
   const handleExecuteDeleteTeacher = async (teacherId: string) => {
+    const targetTeacher = teachers.find(t => t.id === teacherId);
     setTeachers(prev => prev.filter(t => t.id !== teacherId));
     setDeletingTeacher(null);
     try {
-      await deleteSchoolRecord('teachers', teacherId);
-      showToast('✓ শিক্ষকের প্রোফাইল সফলভাবে মুছে ফেলা হয়েছে');
-    } catch (err) {
+      await deleteSchoolRecord('teachers', teacherId, targetTeacher?.photo_url);
+      showToast('✓ শিক্ষকের প্রোফাইল স্থায়ীভাবে মুছে ফেলা হয়েছে');
+    } catch (err: any) {
       console.error('Teacher delete error:', err);
+      showToast('ত্রুটি: ' + (err?.message || 'শিক্ষক মুছে ফেলা যায়নি'));
+      loadAllDashboardData();
     }
   };
 
@@ -349,10 +421,15 @@ export default function AdminDashboardPage() {
     const nextPublished = !currentPublished;
     setTeachers(prev => prev.map(t => t.id === teacherId ? { ...t, is_published: nextPublished } : t));
     try {
-      await updateSchoolRecord('teachers', teacherId, { is_published: nextPublished });
+      await updateSchoolRecord('teachers', teacherId, {
+        is_published: nextPublished,
+        updated_at: new Date().toISOString(),
+      });
       showToast(nextPublished ? '✓ শিক্ষকের প্রোফাইল প্রকাশিত হয়েছে' : '✓ শিক্ষকের প্রোফাইল অপ্রকাশিত করা হয়েছে');
-    } catch (err) {
+    } catch (err: any) {
       console.error('Toggle publish error:', err);
+      showToast('ত্রুটি: ' + (err?.message || 'প্রকাশ স্ট্যাটাস পরিবর্তন ব্যর্থ'));
+      loadAllDashboardData();
     }
   };
 
@@ -362,48 +439,19 @@ export default function AdminDashboardPage() {
 
     setIsUploadingTeacherPhoto(true);
     try {
-      if (file.size > 5 * 1024 * 1024) {
-        showToast('ছবির ফাইল সাইজ সর্বোচ্চ ৫ মেগাবাইট হতে পারবে।');
-        setIsUploadingTeacherPhoto(false);
-        return;
-      }
-
-      const ext = file.name.split('.').pop() || 'jpg';
-      const safeFileName = `teacher_${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${ext}`;
-
-      const { error: uploadErr } = await supabase.storage
-        .from('gallery')
-        .upload(safeFileName, file, { upsert: true, cacheControl: '3600' });
-
-      if (uploadErr) {
-        console.warn('Storage upload note:', uploadErr);
-        const reader = new FileReader();
-        reader.onload = (re) => {
-          const result = re.target?.result as string;
-          if (isEditing) {
-            setEditingTeacher(prev => prev ? { ...prev, photo_url: result } : null);
-          } else {
-            setTeacherForm(prev => ({ ...prev, photo_url: result }));
-          }
-          setIsUploadingTeacherPhoto(false);
-          showToast('✓ শিক্ষকের ছবি যুক্ত করা হয়েছে');
-        };
-        reader.readAsDataURL(file);
-        return;
-      }
-
-      const { data: urlData } = supabase.storage.from('gallery').getPublicUrl(safeFileName);
+      const { publicUrl } = await uploadImageToStorage(file, 'teachers', { maxSizeMb: 5 });
       if (isEditing) {
-        setEditingTeacher(prev => prev ? { ...prev, photo_url: urlData.publicUrl } : null);
+        setEditingTeacher(prev => prev ? { ...prev, photo_url: publicUrl } : null);
       } else {
-        setTeacherForm(prev => ({ ...prev, photo_url: urlData.publicUrl }));
+        setTeacherForm(prev => ({ ...prev, photo_url: publicUrl }));
       }
-      showToast('✓ ছবি সফলভাবে স্টোরেজে আপলোড হয়েছে');
-    } catch (err) {
+      showToast('✓ শিক্ষকের ছবি Supabase স্টোরেজে আপলোড হয়েছে');
+    } catch (err: any) {
       console.error('Teacher photo upload error:', err);
-      showToast('ছবি আপলোডে সমস্যা হয়েছে।');
+      showToast('ছবি আপলোড ব্যর্থ: ' + (err?.message || 'স্টোরেজ অনুমতি পরীক্ষা করুন'));
     } finally {
       setIsUploadingTeacherPhoto(false);
+      e.target.value = '';
     }
   };
 
@@ -443,9 +491,10 @@ export default function AdminDashboardPage() {
       });
 
       showToast('✓ শিক্ষকের তথ্য ও প্রোফাইল ছবি সফলভাবে আপডেট করা হয়েছে!');
-    } catch (err) {
+    } catch (err: any) {
       console.error('Teacher update error:', err);
-      showToast('তথ্য সংরক্ষণে সমস্যা হয়েছে');
+      showToast('তথ্য সংরক্ষণে সমস্যা হয়েছে: ' + (err?.message || ''));
+      loadAllDashboardData();
     }
   };
 
@@ -487,8 +536,7 @@ export default function AdminDashboardPage() {
       return;
     }
 
-    const newNotice: any = {
-      id: `not_${Date.now()}`,
+    const newNoticePayload: any = {
       title_bn: noticeForm.title_bn,
       title_en: noticeForm.title_en || noticeForm.title_bn,
       content_bn: noticeForm.content_bn,
@@ -499,25 +547,23 @@ export default function AdminDashboardPage() {
       status: 'published'
     };
 
-    setIsNoticeModalOpen(false);
-    setNotices(prev => [newNotice, ...prev]);
-
     try {
-      await saveSchoolRecord('notices', newNotice);
+      const saved = await saveSchoolRecord('notices', newNoticePayload);
+      setIsNoticeModalOpen(false);
+      setNotices(prev => [saved, ...prev]);
       showToast('✓ নতুন বিজ্ঞপ্তি সফলভাবে প্রকাশিত হয়েছে!');
+      setNoticeForm({
+        title_bn: '',
+        title_en: '',
+        content_bn: '',
+        content_en: '',
+        category: 'academic',
+        is_pinned: false,
+      });
     } catch (err: any) {
       console.error('Notice insert error:', err);
-      showToast('বিজ্ঞপ্তি সংরক্ষণ ব্যর্থ হয়েছে');
+      showToast('বিজ্ঞপ্তি সংরক্ষণ ব্যর্থ হয়েছে: ' + (err?.message || ''));
     }
-
-    setNoticeForm({
-      title_bn: '',
-      title_en: '',
-      content_bn: '',
-      content_en: '',
-      category: 'academic',
-      is_pinned: false,
-    });
   };
 
   const handleUpdateNotice = async (e: React.FormEvent) => {
@@ -545,6 +591,7 @@ export default function AdminDashboardPage() {
     } catch (err: any) {
       console.error('Notice update error:', err);
       showToast('ত্রুটি: বিজ্ঞপ্তি আপডেট ব্যর্থ হয়েছে');
+      loadAllDashboardData();
     }
   };
 
@@ -556,6 +603,8 @@ export default function AdminDashboardPage() {
       showToast(nextPinned ? '✓ বিজ্ঞপ্তি শীর্ষে পিন করা হয়েছে' : '✓ বিজ্ঞপ্তি আনপিন করা হয়েছে');
     } catch (err: any) {
       console.error('Toggle notice pin error:', err);
+      showToast('ত্রুটি: ' + (err?.message || 'পিন পরিবর্তন ব্যর্থ'));
+      loadAllDashboardData();
     }
   };
 
@@ -567,6 +616,8 @@ export default function AdminDashboardPage() {
       showToast(nextStatus === 'published' ? '✓ বিজ্ঞপ্তি প্রকাশিত হয়েছে' : '✓ বিজ্ঞপ্তি অপ্রকাশিত (Draft) করা হয়েছে');
     } catch (err: any) {
       console.error('Toggle notice status error:', err);
+      showToast('ত্রুটি: ' + (err?.message || 'স্ট্যাটাস পরিবর্তন ব্যর্থ'));
+      loadAllDashboardData();
     }
   };
 
@@ -579,6 +630,7 @@ export default function AdminDashboardPage() {
     } catch (err: any) {
       console.error('Notice delete error:', err);
       showToast('ত্রুটি: বিজ্ঞপ্তি মুছে ফেলা যায়নি');
+      loadAllDashboardData();
     }
   };
 
@@ -588,32 +640,24 @@ export default function AdminDashboardPage() {
     if (!targetItem) return;
     const nextPublished = !targetItem.is_published;
 
-    // 1. Optimistic UI update
     setGalleryItems(prev =>
       prev.map(i => (i.image_id === imageId ? { ...i, is_published: nextPublished } : i))
     );
 
     try {
-      const { error } = await (supabase.from('gallery_media') as any)
-        .update({ is_published: nextPublished, updated_at: new Date().toISOString() })
-        .eq('image_id', imageId);
-
-      if (error) {
-        console.error('Gallery publish update error:', error);
-        showToast('স্ট্যাটাস পরিবর্তনে ত্রুটি: ' + error.message);
-        loadAllDashboardData();
-      } else {
-        broadcastTableUpdate('gallery_media');
-        showToast(nextPublished ? '✓ ছবিটি ওয়েবসাইটে প্রকাশিত হয়েছে' : '✓ ছবিটি অপ্রকাশিত করা হয়েছে');
-      }
+      await updateSchoolRecord('gallery_media', imageId, {
+        is_published: nextPublished,
+        updated_at: new Date().toISOString(),
+      });
+      showToast(nextPublished ? '✓ ছবিটি ওয়েবসাইটে প্রকাশিত হয়েছে' : '✓ ছবিটি অপ্রকাশিত করা হয়েছে');
     } catch (err: any) {
       console.error('Gallery publish update error:', err);
+      showToast('স্ট্যাটাস পরিবর্তনে ত্রুটি: ' + (err?.message || ''));
       loadAllDashboardData();
     }
   };
 
   const handleSetHeroImage = async (imageId: string) => {
-    // 1. Optimistic UI update
     setGalleryItems(prev =>
       prev.map(i => ({
         ...i,
@@ -627,101 +671,199 @@ export default function AdminDashboardPage() {
       showToast('✓ ছবিটি প্রধান হোমপেজ হিরো ব্যানার হিসেবে সক্রিয় করা হয়েছে!');
     } catch (err: any) {
       console.error('Hero update error:', err);
+      showToast('হিরো ব্যানার নির্ধারণে ত্রুটি: ' + (err?.message || ''));
+      loadAllDashboardData();
+    }
+  };
+
+  const handleSetAsHeaderLogo = async (item: GalleryMediaItem) => {
+    try {
+      const resolvedUrl = resolveStorageUrl(item.storage_path) || item.storage_path;
+      const previousLogos = galleryItems.filter(
+        (g) => g.image_id !== item.image_id && g.attribution?.trim().toUpperCase() === 'SITE_LOGO'
+      );
+      for (const prevLogo of previousLogos) {
+        await updateSchoolRecord('gallery_media', prevLogo.image_id, {
+          attribution: 'Official Institutional Archive',
+        });
+      }
+      await updateSchoolRecord('gallery_media', item.image_id, {
+        attribution: 'SITE_LOGO',
+        is_published: true,
+        approval_status: 'approved',
+      });
+
+      setSchoolSettingsForm((prev) => ({ ...prev, logo_url: resolvedUrl }));
+      try {
+        if (schoolSettingsForm.school_name_bn || schoolSettingsForm.school_name_en) {
+          await upsertSchoolSettings({ ...schoolSettingsForm, logo_url: resolvedUrl });
+        }
+      } catch {
+        // school_settings table optional fallback via gallery_media attribution
+      }
+
+      showToast('✓ নির্বাচিত ছবিটি ওয়েবসাইটের হেডার লোগো হিসেবে সেট করা হয়েছে!');
+      loadAllDashboardData();
+    } catch (err: any) {
+      showToast('লোগো নির্ধারণে ত্রুটি: ' + (err?.message || ''));
+    }
+  };
+
+  const handleLogoFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploadingLogo(true);
+    try {
+      const { publicUrl } = await uploadImageToStorage(file, 'branding', { maxSizeMb: 5 });
+      setSchoolSettingsForm((prev) => ({ ...prev, logo_url: publicUrl }));
+      showToast('✓ লোগো Supabase স্টোরেজে আপলোড হয়েছে — সংরক্ষণ করুন');
+    } catch (err: any) {
+      showToast('লোগো আপলোড ব্যর্থ: ' + (err?.message || ''));
+    } finally {
+      setIsUploadingLogo(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleSaveSchoolSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!schoolSettingsForm.school_name_bn?.trim() && !schoolSettingsForm.school_name_en?.trim()) {
+      showToast('অন্তত বাংলা অথবা ইংরেজি বিদ্যালয়ের নাম দিন');
+      return;
+    }
+    setIsSavingSettings(true);
+    try {
+      const saved = await upsertSchoolSettings(schoolSettingsForm);
+      setSchoolSettingsForm(saved);
+      showToast('✓ প্রতিষ্ঠানের তথ্য ও হেডার সেটিংস সফলভাবে সংরক্ষিত হয়েছে!');
+    } catch (err: any) {
+      showToast('সেটিংস সংরক্ষণ ব্যর্থ: ' + (err?.message || 'Migration 008 পরীক্ষা করুন'));
+    } finally {
+      setIsSavingSettings(false);
     }
   };
 
   const handleExecuteDeleteGalleryItem = async (imageId: string) => {
-    // 1. Optimistic UI update
+    const targetItem = galleryItems.find(i => i.image_id === imageId);
     setGalleryItems(prev => prev.filter(i => i.image_id !== imageId));
     setDeletingGalleryItem(null);
 
     try {
-      await deleteSchoolRecord('gallery_media', imageId);
-      showToast('✓ ছবিটি গ্যালারি থেকে স্থায়ীভাবে মুছে ফেলা হয়েছে');
+      await deleteSchoolRecord('gallery_media', imageId, targetItem?.storage_path);
+      showToast('✓ ছবিটি গ্যালারি ও স্টোরেজ থেকে স্থায়ীভাবে মুছে ফেলা হয়েছে');
     } catch (err: any) {
       console.error('Gallery delete error:', err);
+      showToast('ছবি মুছে ফেলা যায়নি: ' + (err?.message || ''));
+      loadAllDashboardData();
     }
   };
 
   const handlePhotoFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const fileList = e.target.files;
+    if (!fileList || fileList.length === 0) return;
 
+    const files = Array.from(fileList);
     setIsUploadingPhoto(true);
     try {
-      if (file.size > 10 * 1024 * 1024) {
-        showToast('ছবির ফাইল সাইজ সর্বোচ্চ ১০ মেগাবাইট হতে পারবে।');
-        setIsUploadingPhoto(false);
-        return;
+      const results = await Promise.all(
+        files.map(async (file) => {
+          const { publicUrl } = await uploadImageToStorage(file, 'gallery', { maxSizeMb: 10 });
+          return { url: publicUrl, name: file.name };
+        })
+      );
+
+      setUploadedGalleryFiles((prev) => [...prev, ...results]);
+      if (results[0]) {
+        setPhotoForm((prev) => ({
+          ...prev,
+          storage_path: prev.storage_path || results[0].url,
+        }));
       }
-
-      const ext = file.name.split('.').pop() || 'jpg';
-      const safeFileName = `gallery_${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${ext}`;
-
-      const { error: uploadErr } = await supabase.storage
-        .from('gallery')
-        .upload(safeFileName, file, { upsert: true, cacheControl: '3600' });
-
-      if (uploadErr) {
-        console.warn('Supabase storage upload note:', uploadErr);
-        // Fallback to FileReader DataURL for local preview & persistence
-        const reader = new FileReader();
-        reader.onload = (re) => {
-          const result = re.target?.result as string;
-          setPhotoForm(prev => ({ ...prev, storage_path: result }));
-          setIsUploadingPhoto(false);
-          showToast('✓ ছবি সিলেক্ট ও প্রসেস করা হয়েছে');
-        };
-        reader.readAsDataURL(file);
-        return;
-      }
-
-      const { data: urlData } = supabase.storage.from('gallery').getPublicUrl(safeFileName);
-      setPhotoForm(prev => ({ ...prev, storage_path: urlData.publicUrl }));
-      showToast('✓ ছবি সফলভাবে স্টোরেজে আপলোড হয়েছে');
+      showToast(`✓ ${results.length}টি ছবি সফলভাবে Supabase স্টোরেজে আপলোড হয়েছে`);
     } catch (err: any) {
       console.error('File upload error:', err);
-      showToast('ছবি আপলোডে সমস্যা হয়েছে।');
+      showToast('ছবি আপলোড ব্যর্থ: ' + (err?.message || 'স্টোরেজ অনুমতি পরীক্ষা করুন'));
     } finally {
       setIsUploadingPhoto(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleEditGalleryPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !editingGalleryItem) return;
+
+    setIsReplacingGalleryPhoto(true);
+    try {
+      const { publicUrl } = await uploadImageToStorage(file, 'gallery', { maxSizeMb: 10 });
+      setEditingGalleryItem((prev) => (prev ? { ...prev, storage_path: publicUrl } : null));
+      showToast('✓ নতুন ছবি স্টোরেজে আপলোড হয়েছে — এখন আপডেট সংরক্ষণ করুন');
+    } catch (err: any) {
+      console.error('Replace gallery photo error:', err);
+      showToast('ছবি পরিবর্তন ব্যর্থ: ' + (err?.message || ''));
+    } finally {
+      setIsReplacingGalleryPhoto(false);
+      e.target.value = '';
     }
   };
 
   const handleAddPhotoSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!photoForm.title_bn || !photoForm.storage_path) {
-      showToast('দয়া করে ছবির শিরোনাম ও ছবি নির্বাচন করুন');
+
+    const filesToSave =
+      uploadPhotoTab === 'upload'
+        ? uploadedGalleryFiles.length > 0
+          ? uploadedGalleryFiles.map((f) => f.url)
+          : photoForm.storage_path
+            ? [photoForm.storage_path]
+            : []
+        : photoForm.storage_path
+          ? [photoForm.storage_path.trim()]
+          : [];
+
+    if (!photoForm.title_bn || filesToSave.length === 0) {
+      showToast('দয়া করে ছবির শিরোনাম এবং অন্তত একটি ছবি নির্বাচন করুন');
       return;
     }
 
-    const newImageId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `img_${Date.now()}`;
-
-    const newPhotoItem: any = {
-      image_id: newImageId,
-      title_bn: photoForm.title_bn,
-      title_en: photoForm.title_en || photoForm.title_bn,
-      description_bn: photoForm.description_bn || '',
-      description_en: photoForm.description_en || photoForm.description_bn || '',
-      category: photoForm.category || 'School Campus',
-      storage_path: photoForm.storage_path,
-      source_url: photoForm.source_url || '',
-      copyright_owner: photoForm.copyright_owner || 'Madanpur Rahmania High School',
-      attribution: photoForm.attribution || 'Verified Campus Photograph',
-      rights_status: photoForm.rights_status || 'owned_by_school',
-      consent_status: photoForm.consent_status || 'no_identifiable_minors',
-      approval_status: 'approved',
-      is_published: photoForm.is_published,
-      is_hero: photoForm.is_hero,
-      uploaded_at: new Date().toISOString()
-    };
-
-    setIsPhotoModalOpen(false);
-    setGalleryItems(prev => [newPhotoItem, ...prev]);
-
     try {
-      await saveSchoolRecord('gallery_media', newPhotoItem);
-      showToast('✓ নতুন ছবি সফলভাবে গ্যালারিতে প্রকাশিত হয়েছে!');
-      // Reset form
+      const createdItems: GalleryMediaItem[] = [];
+      for (let idx = 0; idx < filesToSave.length; idx++) {
+        const suffix = filesToSave.length > 1 ? ` (${idx + 1}/${filesToSave.length})` : '';
+        const newImageId =
+          typeof crypto !== 'undefined' && crypto.randomUUID
+            ? crypto.randomUUID()
+            : `img_${Date.now()}_${idx}`;
+
+        const newPhotoItem: any = {
+          image_id: newImageId,
+          title_bn: `${photoForm.title_bn}${suffix}`,
+          title_en: `${photoForm.title_en || photoForm.title_bn}${suffix}`,
+          description_bn: photoForm.description_bn || '',
+          description_en: photoForm.description_en || photoForm.description_bn || '',
+          category: photoForm.category || 'School Campus',
+          storage_path: filesToSave[idx],
+          source_url: photoForm.source_url || '',
+          copyright_owner: photoForm.copyright_owner || 'Madanpur Rahmania High School',
+          attribution: photoForm.attribution || 'Verified Campus Photograph',
+          rights_status: photoForm.rights_status || 'owned_by_school',
+          consent_status: photoForm.consent_status || 'no_identifiable_minors',
+          approval_status: 'approved',
+          is_published: photoForm.is_published,
+          is_hero: photoForm.is_hero && idx === 0,
+          uploaded_at: new Date().toISOString(),
+        };
+
+        const saved = await saveSchoolRecord('gallery_media', newPhotoItem);
+        createdItems.push({
+          ...saved,
+          storage_path: resolveStorageUrl(saved.storage_path) || saved.storage_path,
+        } as GalleryMediaItem);
+      }
+
+      setIsPhotoModalOpen(false);
+      setGalleryItems((prev) => [...createdItems.reverse(), ...prev]);
+      setUploadedGalleryFiles([]);
       setPhotoForm({
         title_bn: '',
         title_en: '',
@@ -738,9 +880,10 @@ export default function AdminDashboardPage() {
         is_published: true,
         is_hero: false,
       });
+      showToast(`✓ ${createdItems.length}টি ছবি সফলভাবে গ্যালারিতে প্রকাশিত হয়েছে!`);
     } catch (err: any) {
       console.error('Photo insert error:', err);
-      showToast('ছবি সংরক্ষণে সমস্যা হয়েছে');
+      showToast('ছবি সংরক্ষণে সমস্যা হয়েছে: ' + (err?.message || ''));
     }
   };
 
@@ -752,13 +895,25 @@ export default function AdminDashboardPage() {
       setGalleryItems(prev =>
         prev.map(i => (i.image_id === editingGalleryItem.image_id ? editingGalleryItem : (editingGalleryItem.is_hero ? { ...i, is_hero: false } : i)))
       );
+      const target = { ...editingGalleryItem };
       setEditingGalleryItem(null);
 
-      await updateSchoolRecord('gallery_media', editingGalleryItem.image_id, editingGalleryItem);
+      await updateSchoolRecord('gallery_media', target.image_id, {
+        title_bn: target.title_bn,
+        title_en: target.title_en,
+        description_bn: target.description_bn || '',
+        description_en: target.description_en || '',
+        category: target.category,
+        storage_path: target.storage_path,
+        is_published: target.is_published,
+        is_hero: target.is_hero,
+        updated_at: new Date().toISOString(),
+      });
       showToast('✓ ছবির তথ্য সফলভাবে আপডেট করা হয়েছে!');
     } catch (err: any) {
       console.error('Update photo error:', err);
-      showToast('আপডেটে সমস্যা হয়েছে');
+      showToast('আপডেটে সমস্যা হয়েছে: ' + (err?.message || ''));
+      loadAllDashboardData();
     }
   };
 
@@ -790,45 +945,31 @@ export default function AdminDashboardPage() {
       const updateData: any = { status: nextStatus };
       if (reviewNotes !== undefined) updateData.review_notes = reviewNotes;
 
-      const { error } = await (supabase.from('student_admissions') as any)
-        .update(updateData)
-        .eq('id', appId);
-
-      if (error) {
-        console.error('Admission status update error:', error);
-        showToast('স্ট্যাটাস সংরক্ষণে ত্রুটি: ' + error.message);
-        loadAllDashboardData();
-      } else {
-        broadcastTableUpdate('student_admissions');
-        showToast('✓ ভর্তি আবেদনের স্ট্যাটাস আপডেট হয়েছে (' + nextStatus + ')');
-        if (viewingAdmission && viewingAdmission.id === appId) {
-          setViewingAdmission((prev: any) => (prev ? { ...prev, ...updateData } : null));
-        }
+      await updateSchoolRecord('student_admissions', appId, updateData);
+      showToast('✓ ভর্তি আবেদনের স্ট্যাটাস আপডেট হয়েছে (' + nextStatus + ')');
+      if (viewingAdmission && viewingAdmission.id === appId) {
+        setViewingAdmission((prev: any) => (prev ? { ...prev, ...updateData } : null));
       }
     } catch (err: any) {
       console.error('Admission status update error:', err);
+      showToast('স্ট্যাটাস সংরক্ষণে ত্রুটি: ' + (err?.message || ''));
       loadAllDashboardData();
     }
   };
 
   const handleExecuteDeleteAdmission = async (appId: string) => {
+    const targetApp = admissions.find(a => a.id === appId);
     setAdmissions(prev => prev.filter(a => a.id !== appId));
     setDeletingAdmission(null);
     if (viewingAdmission && viewingAdmission.id === appId) {
       setViewingAdmission(null);
     }
     try {
-      const { error } = await (supabase.from('student_admissions') as any).delete().eq('id', appId);
-      if (error) {
-        showToast('ভর্তি আবেদন মুছতে ত্রুটি: ' + error.message);
-        loadAllDashboardData();
-      } else {
-        broadcastTableUpdate('student_admissions');
-        showToast('✓ ভর্তি আবেদন স্থায়ীভাবে মুছে ফেলা হয়েছে');
-      }
+      await deleteSchoolRecord('student_admissions', appId, targetApp?.student_photo_url);
+      showToast('✓ ভর্তি আবেদন স্থায়ীভাবে মুছে ফেলা হয়েছে');
     } catch (err: any) {
       console.error('Admission delete error:', err);
-      showToast('ত্রুটি: ' + (err?.message || 'আবেদন মোছা যায়নি'));
+      showToast('ভর্তি আবেদন মুছতে ত্রুটি: ' + (err?.message || ''));
       loadAllDashboardData();
     }
   };
@@ -853,21 +994,14 @@ export default function AdminDashboardPage() {
     const nextStatus = currentStatus === 'unread' ? 'read' : 'unread';
     setInquiries(prev => prev.map(m => (m.id === msgId ? { ...m, status: nextStatus } : m)));
     try {
-      const { error } = await (supabase.from('contact_messages') as any)
-        .update({ status: nextStatus })
-        .eq('id', msgId);
-      if (error) {
-        showToast('বার্তা স্ট্যাটাস পরিবর্তনে ত্রুটি: ' + error.message);
-        loadAllDashboardData();
-      } else {
-        broadcastTableUpdate('contact_messages');
-        showToast(nextStatus === 'read' ? '✓ বার্তা পঠিত (Read) হিসেবে চিহ্নিত হয়েছে' : '✓ বার্তা অপঠিত (Unread) চিহ্নিত হয়েছে');
-        if (viewingMessage && viewingMessage.id === msgId) {
-          setViewingMessage((prev: any) => (prev ? { ...prev, status: nextStatus } : null));
-        }
+      await updateSchoolRecord('contact_messages', msgId, { status: nextStatus });
+      showToast(nextStatus === 'read' ? '✓ বার্তা পঠিত (Read) হিসেবে চিহ্নিত হয়েছে' : '✓ বার্তা অপঠিত (Unread) চিহ্নিত হয়েছে');
+      if (viewingMessage && viewingMessage.id === msgId) {
+        setViewingMessage((prev: any) => (prev ? { ...prev, status: nextStatus } : null));
       }
     } catch (err: any) {
       console.error('Message status update error:', err);
+      showToast('বার্তা স্ট্যাটাস পরিবর্তনে ত্রুটি: ' + (err?.message || ''));
       loadAllDashboardData();
     }
   };
@@ -879,17 +1013,11 @@ export default function AdminDashboardPage() {
       setViewingMessage(null);
     }
     try {
-      const { error } = await (supabase.from('contact_messages') as any).delete().eq('id', msgId);
-      if (error) {
-        showToast('বার্তা মুছতে ত্রুটি: ' + error.message);
-        loadAllDashboardData();
-      } else {
-        broadcastTableUpdate('contact_messages');
-        showToast('✓ বার্তা সফলভাবে মুছে ফেলা হয়েছে');
-      }
+      await deleteSchoolRecord('contact_messages', msgId);
+      showToast('✓ বার্তা সফলভাবে মুছে ফেলা হয়েছে');
     } catch (err: any) {
       console.error('Message delete error:', err);
-      showToast('ত্রুটি: ' + (err?.message || 'বার্তা মোছা যায়নি'));
+      showToast('বার্তা মুছতে ত্রুটি: ' + (err?.message || ''));
       loadAllDashboardData();
     }
   };
@@ -1128,6 +1256,15 @@ export default function AdminDashboardPage() {
     }
   };
 
+  if (authChecking) {
+    return (
+      <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col items-center justify-center gap-3">
+        <RefreshCw className="w-8 h-8 text-amber-400 animate-spin" />
+        <p className="text-sm font-semibold text-slate-300">অ্যাডমিন ও সুপারভাইজার সেশন যাচাই করা হচ্ছে...</p>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col font-sans">
       
@@ -1135,24 +1272,37 @@ export default function AdminDashboardPage() {
       <header className="bg-slate-950 border-b border-slate-800 sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="relative w-9 h-9">
-              <Image
-                src="https://e.top4top.io/p_39650apt91.png"
-                alt="Logo"
-                width={36}
-                height={36}
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-contain filter drop-shadow"
-              />
+            <div className="relative w-9 h-9 flex items-center justify-center">
+              {schoolSettingsForm.logo_url ? (
+                <Image
+                  src={resolveStorageUrl(schoolSettingsForm.logo_url) || schoolSettingsForm.logo_url}
+                  alt="Logo"
+                  width={36}
+                  height={36}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-contain filter drop-shadow"
+                />
+              ) : (
+                <GraduationCap className="w-6 h-6 text-amber-400" />
+              )}
             </div>
             <div>
               <div className="font-bold text-sm text-white flex items-center gap-2">
-                <span>মদনপুর রহমানিয়া উচ্চ বিদ্যালয়</span>
-                <span className="text-[11px] font-mono text-amber-400 bg-amber-950/60 border border-amber-800/60 px-1.5 py-0.2 rounded">
-                  EIIN 112380
-                </span>
+                <span>{schoolSettingsForm.school_name_bn || 'অ্যাডমিন ও CMS কনসোল'}</span>
+                {schoolSettingsForm.eiin && (
+                  <span className="text-[11px] font-mono text-amber-400 bg-amber-950/60 border border-amber-800/60 px-1.5 py-0.2 rounded">
+                    EIIN {schoolSettingsForm.eiin}
+                  </span>
+                )}
               </div>
-              <div className="text-[11px] text-slate-400">সেন্ট্রালাইজড স্কুল ম্যানেজমেন্ট ও অ্যাডমিন CMS</div>
+              <div className="text-[11px] text-slate-400 flex items-center gap-2">
+                <span>সেন্ট্রালাইজড স্কুল ম্যানেজমেন্ট ও CMS</span>
+                {cmsSession && (
+                  <span className="text-[10px] font-bold text-emerald-300 bg-emerald-950/60 border border-emerald-800/60 px-1.5 py-0.2 rounded">
+                    {CMS_ROLE_LABELS[cmsSession.role]} ({cmsSession.user.email})
+                  </span>
+                )}
+              </div>
             </div>
           </div>
 
@@ -1278,6 +1428,17 @@ export default function AdminDashboardPage() {
           >
             <Newspaper className="w-3.5 h-3.5" />
             <span>সংবাদ ও ইভেন্টস ({newsArticles.length + eventsList.length})</span>
+          </button>
+          <button
+            onClick={() => setActiveTab('settings')}
+            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+              activeTab === 'settings'
+                ? 'bg-amber-500 text-slate-950 shadow-md'
+                : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+            }`}
+          >
+            <Settings className="w-3.5 h-3.5" />
+            <span>হেডার ও প্রতিষ্ঠানের তথ্য</span>
           </button>
           <button
             onClick={() => setActiveTab('database')}
@@ -1492,7 +1653,7 @@ export default function AdminDashboardPage() {
                       : 'bg-slate-700 text-slate-300 hover:bg-slate-650'
                   }`}
                 >
-                  প্রধান শিক্ষক (১)
+                  প্রধান শিক্ষক ({teachers.filter(t => t.designation_bn.includes('প্রধান শিক্ষক') && !t.designation_bn.includes('সহকারী')).length})
                 </button>
                 <button
                   onClick={() => setTeacherDesignationFilter('assistant')}
@@ -1538,9 +1699,9 @@ export default function AdminDashboardPage() {
                         <td className="px-6 py-4 font-semibold text-white">
                           <div className="flex items-center gap-3">
                             <div className="w-9 h-9 rounded-full bg-slate-700 flex items-center justify-center overflow-hidden flex-shrink-0 border border-slate-600">
-                              {teacher.photo_url ? (
+                              {resolveStorageUrl(teacher.photo_url) ? (
                                 <Image
-                                  src={teacher.photo_url}
+                                  src={resolveStorageUrl(teacher.photo_url) || ''}
                                   alt={teacher.name_bn}
                                   width={36}
                                   height={36}
@@ -1819,7 +1980,7 @@ export default function AdminDashboardPage() {
                   >
                     <div className="relative h-48 bg-slate-950">
                       <Image
-                        src={item.storage_path}
+                        src={resolveStorageUrl(item.storage_path) || item.storage_path}
                         alt={item.title_bn}
                         fill
                         referrerPolicy="no-referrer"
@@ -1850,20 +2011,36 @@ export default function AdminDashboardPage() {
                       </div>
 
                       <div className="pt-2 border-t border-slate-700/80 flex flex-wrap items-center justify-between gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleSetHeroImage(item.image_id)}
-                          disabled={item.is_hero}
-                          className={`text-xs px-2.5 py-1.5 rounded-lg font-semibold flex items-center gap-1 transition-colors ${
-                            item.is_hero
-                              ? 'bg-amber-500/20 text-amber-400 cursor-default'
-                              : 'bg-slate-700 hover:bg-slate-600 text-white'
-                          }`}
-                          title="এই ছবিটিকে ওয়েবসাইটের প্রধান হিরো ব্যানার বানান"
-                        >
-                          <Star className="w-3 h-3" />
-                          <span>{item.is_hero ? 'হিরো সক্রিয়' : 'হিরো ব্যানার'}</span>
-                        </button>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleSetHeroImage(item.image_id)}
+                            disabled={item.is_hero}
+                            className={`text-xs px-2.5 py-1.5 rounded-lg font-semibold flex items-center gap-1 transition-colors ${
+                              item.is_hero
+                                ? 'bg-amber-500/20 text-amber-400 cursor-default'
+                                : 'bg-slate-700 hover:bg-slate-600 text-white'
+                            }`}
+                            title="এই ছবিটিকে ওয়েবসাইটের প্রধান হিরো ব্যানার বানান"
+                          >
+                            <Star className="w-3 h-3" />
+                            <span>{item.is_hero ? 'হিরো সক্রিয়' : 'হিরো ব্যানার'}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleSetAsHeaderLogo(item)}
+                            className={`text-xs px-2.5 py-1.5 rounded-lg font-semibold flex items-center gap-1 transition-colors ${
+                              item.attribution?.trim().toUpperCase() === 'SITE_LOGO'
+                                ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
+                                : 'bg-slate-700 hover:bg-slate-600 text-slate-200'
+                            }`}
+                            title="এই ছবিটিকে ওয়েবসাইটের হেডার লোগো হিসেবে সেট করুন"
+                          >
+                            <Globe className="w-3 h-3" />
+                            <span>{item.attribution?.trim().toUpperCase() === 'SITE_LOGO' ? 'হেডার লোগো' : 'লোগো বানান'}</span>
+                          </button>
+                        </div>
 
                         <div className="flex items-center gap-1.5">
                           <button
@@ -1978,8 +2155,26 @@ export default function AdminDashboardPage() {
                           {app.application_no}
                         </td>
                         <td className="px-6 py-4 font-semibold text-white">
-                          <div>{app.student_name_bn}</div>
-                          <div className="text-[10px] text-slate-400">{app.student_name_en}</div>
+                          <div className="flex items-center gap-3">
+                            <div className="w-9 h-9 rounded-lg bg-slate-700 flex items-center justify-center overflow-hidden flex-shrink-0 border border-slate-600">
+                              {resolveStorageUrl(app.student_photo_url) ? (
+                                <Image
+                                  src={resolveStorageUrl(app.student_photo_url) || ''}
+                                  alt={app.student_name_bn}
+                                  width={36}
+                                  height={36}
+                                  referrerPolicy="no-referrer"
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <GraduationCap className="w-4 h-4 text-emerald-400" />
+                              )}
+                            </div>
+                            <div>
+                              <div>{app.student_name_bn}</div>
+                              <div className="text-[10px] text-slate-400">{app.student_name_en}</div>
+                            </div>
+                          </div>
                         </td>
                         <td className="px-6 py-4 font-bold text-sky-300">
                           {app.applying_for_class} {app.desired_stream ? `(${app.desired_stream})` : ''}
@@ -2433,6 +2628,205 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
+        {/* Tab: School Info & Header Settings */}
+        {activeTab === 'settings' && (
+          <div className="space-y-6">
+            <div className="bg-slate-800 border border-slate-700 rounded-2xl p-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 border-b border-slate-700 pb-4">
+                <div>
+                  <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                    <Building2 className="w-5 h-5 text-amber-400" />
+                    <span>প্রতিষ্ঠানের তথ্য, হেডার ও লোগো কনফিগারেশন</span>
+                  </h3>
+                  <p className="text-xs text-slate-400 mt-1">
+                    এখানে সংরক্ষিত বিদ্যালয়ের নাম, EIIN, পরীক্ষা কেন্দ্র, প্রতিষ্ঠাকাল, যোগাযোগ ও লোগো তাৎক্ষণিকভাবে ওয়েবসাইটের হেডারে প্রদর্শিত হয়।
+                  </p>
+                </div>
+              </div>
+
+              <form onSubmit={handleSaveSchoolSettings} className="space-y-5 text-xs">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1.5">বিদ্যালয়ের নাম (বাংলায়) *</label>
+                    <input
+                      type="text"
+                      required
+                      value={schoolSettingsForm.school_name_bn || ''}
+                      onChange={(e) => setSchoolSettingsForm({ ...schoolSettingsForm, school_name_bn: e.target.value })}
+                      placeholder="মদনপুর রহমানিয়া উচ্চ বিদ্যালয়"
+                      className="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1.5">School Name (English) *</label>
+                    <input
+                      type="text"
+                      required
+                      value={schoolSettingsForm.school_name_en || ''}
+                      onChange={(e) => setSchoolSettingsForm({ ...schoolSettingsForm, school_name_en: e.target.value })}
+                      placeholder="Madanpur Rahmania High School"
+                      className="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1.5">EIIN নম্বর</label>
+                    <input
+                      type="text"
+                      value={schoolSettingsForm.eiin || ''}
+                      onChange={(e) => setSchoolSettingsForm({ ...schoolSettingsForm, eiin: e.target.value })}
+                      placeholder="112380"
+                      className="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-amber-300 font-mono focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1.5">পরীক্ষা কেন্দ্র কোড</label>
+                    <input
+                      type="text"
+                      value={schoolSettingsForm.exam_center_code || ''}
+                      onChange={(e) => setSchoolSettingsForm({ ...schoolSettingsForm, exam_center_code: e.target.value })}
+                      placeholder="848"
+                      className="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-sky-300 font-mono focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1.5">কেন্দ্রের নাম (বাংলা/EN)</label>
+                    <input
+                      type="text"
+                      value={schoolSettingsForm.exam_center_name_en || ''}
+                      onChange={(e) =>
+                        setSchoolSettingsForm({
+                          ...schoolSettingsForm,
+                          exam_center_name_en: e.target.value,
+                          exam_center_name_bn: schoolSettingsForm.exam_center_name_bn || e.target.value,
+                        })
+                      }
+                      placeholder="Bandar"
+                      className="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1.5">প্রতিষ্ঠাকাল (Est. Year)</label>
+                    <input
+                      type="text"
+                      value={schoolSettingsForm.established_year || ''}
+                      onChange={(e) => setSchoolSettingsForm({ ...schoolSettingsForm, established_year: e.target.value })}
+                      placeholder="1937"
+                      className="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-emerald-300 font-mono focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1.5">অফিসিয়াল ফোন নম্বর</label>
+                    <input
+                      type="text"
+                      value={schoolSettingsForm.contact_phone || ''}
+                      onChange={(e) => setSchoolSettingsForm({ ...schoolSettingsForm, contact_phone: e.target.value })}
+                      placeholder="01855-908201"
+                      className="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white font-mono focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1.5">অফিসিয়াল ইমেইল</label>
+                    <input
+                      type="email"
+                      value={schoolSettingsForm.contact_email || ''}
+                      onChange={(e) => setSchoolSettingsForm({ ...schoolSettingsForm, contact_email: e.target.value })}
+                      placeholder="mrhs1123800@gmail.com"
+                      className="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white font-mono focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1.5">ঠিকানা (বাংলায়)</label>
+                    <input
+                      type="text"
+                      value={schoolSettingsForm.address_bn || ''}
+                      onChange={(e) => setSchoolSettingsForm({ ...schoolSettingsForm, address_bn: e.target.value })}
+                      className="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1.5">Address (English)</label>
+                    <input
+                      type="text"
+                      value={schoolSettingsForm.address_en || ''}
+                      onChange={(e) => setSchoolSettingsForm({ ...schoolSettingsForm, address_en: e.target.value })}
+                      className="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+                </div>
+
+                <div className="bg-slate-900/80 border border-slate-700 rounded-2xl p-4 space-y-3">
+                  <label className="block text-slate-300 font-semibold">বিদ্যালয়ের লোগো / মনোগ্রাম (Header Crest Logo)</label>
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                    <div className="w-16 h-16 rounded-xl bg-slate-950 border border-slate-700 flex items-center justify-center overflow-hidden shrink-0 p-1.5">
+                      {schoolSettingsForm.logo_url ? (
+                        <Image
+                          src={resolveStorageUrl(schoolSettingsForm.logo_url) || schoolSettingsForm.logo_url}
+                          alt="School Logo Preview"
+                          width={56}
+                          height={56}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-contain"
+                        />
+                      ) : (
+                        <GraduationCap className="w-7 h-7 text-slate-500" />
+                      )}
+                    </div>
+                    <div className="flex-1 w-full space-y-2">
+                      <input
+                        type="text"
+                        value={schoolSettingsForm.logo_url || ''}
+                        onChange={(e) => setSchoolSettingsForm({ ...schoolSettingsForm, logo_url: e.target.value })}
+                        placeholder="Supabase Storage লোগো URL অথবা নিচে থেকে আপলোড করুন..."
+                        className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-slate-200 font-mono text-[11px]"
+                      />
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          type="file"
+                          id="schoolLogoUploadInput"
+                          accept="image/png,image/jpeg,image/webp,image/gif"
+                          onChange={handleLogoFileUpload}
+                          className="hidden"
+                        />
+                        <label
+                          htmlFor="schoolLogoUploadInput"
+                          className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-600 rounded-lg font-semibold transition-colors"
+                        >
+                          {isUploadingLogo ? (
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Upload className="w-3.5 h-3.5" />
+                          )}
+                          <span>{isUploadingLogo ? 'আপলোড হচ্ছে...' : 'নতুন লোগো আপলোড (Supabase Storage)'}</span>
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-3 border-t border-slate-700">
+                  <button
+                    type="submit"
+                    disabled={isSavingSettings}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-slate-950 font-bold rounded-xl shadow transition-colors"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>{isSavingSettings ? 'সংরক্ষণ হচ্ছে...' : 'হেডার ও প্রতিষ্ঠানের তথ্য সংরক্ষণ করুন'}</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
         {/* Tab 7: Database & Security Status */}
         {activeTab === 'database' && (
           <div className="space-y-6">
@@ -2447,7 +2841,8 @@ export default function AdminDashboardPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-mono">
                 <div className="bg-slate-900 p-4 rounded-xl border border-slate-700 space-y-2">
-                  <div className="text-slate-400 font-sans font-bold">তৈরি ও সংযুক্ত ১৩টি লাইভ টেবিল:</div>
+                  <div className="text-slate-400 font-sans font-bold">তৈরি ও সংযুক্ত লাইভ টেবিলসমূহ:</div>
+                  <div className="text-emerald-400">✓ school_settings (প্রতিষ্ঠানের তথ্য, হেডার ও লোগো)</div>
                   <div className="text-emerald-400">✓ teachers (শিক্ষক ও কর্মচারী পরিষদ)</div>
                   <div className="text-emerald-400">✓ notices (বিজ্ঞপ্তি ও সার্কুলার)</div>
                   <div className="text-emerald-400">✓ student_admissions (অনলাইন ভর্তি)</div>
@@ -2463,12 +2858,12 @@ export default function AdminDashboardPage() {
 
                 <div className="bg-slate-900 p-4 rounded-xl border border-slate-700 space-y-2">
                   <div className="text-slate-400 font-sans font-bold">নিরাপত্তা ও রিয়েলটাইম সংযোগ:</div>
-                  <div className="text-slate-300">লাইভ ডাটাবেজ URL: <span className="text-amber-300">utsthbhcioreztqxvnza.supabase.co</span></div>
-                  <div className="text-slate-300">RLS Status: <span className="text-emerald-400">সক্রিয় (ENABLED on all tables)</span></div>
-                  <div className="text-slate-300">Minor Privacy: <span className="text-emerald-400">সুরক্ষিত ও নিয়ন্ত্রিত</span></div>
-                  <div className="text-slate-300">Anon Role: <span className="text-sky-400">SELECT (শুধুমাত্র অনুমোদিত ডেটা)</span></div>
+                  <div className="text-slate-300">ডাটাবেজ সংযোগ: <span className="text-amber-300">{isSupabaseConfigured ? 'Supabase PostgreSQL (Live)' : 'অসংযুক্ত (Env অনুপস্থিত)'}</span></div>
+                  <div className="text-slate-300">RLS Status: <span className="text-emerald-400">সক্রিয় (Admin &amp; Supervisor Full CMS)</span></div>
+                  <div className="text-slate-300">Storage Bucket: <span className="text-emerald-400">gallery (Public Read, CMS Write)</span></div>
+                  <div className="text-slate-300">Anon Role: <span className="text-sky-400">SELECT (শুধুমাত্র প্রকাশিত ডেটা)</span></div>
                   <div className="text-slate-300">Realtime WebSockets: <span className="text-emerald-400">সক্রিয় (Live Broadcast enabled)</span></div>
-                  <div className="text-slate-300">অ্যাডমিন ব্যবহারকারী: <span className="text-amber-400">admin@mrhs.edu.bd</span></div>
+                  <div className="text-slate-300">বর্তমান ব্যবহারকারী: <span className="text-amber-400">{cmsSession?.user.email || '—'} ({cmsSession ? CMS_ROLE_LABELS[cmsSession.role] : '—'})</span></div>
                 </div>
               </div>
             </div>
@@ -2975,11 +3370,12 @@ export default function AdminDashboardPage() {
 
               {uploadPhotoTab === 'upload' ? (
                 <div className="space-y-2">
-                  <label className="block text-slate-300 font-semibold">আপনার কম্পিউটার বা ফোন থেকে ছবি নির্বাচন করুন</label>
+                  <label className="block text-slate-300 font-semibold">আপনার কম্পিউটার বা ফোন থেকে এক বা একাধিক ছবি নির্বাচন করুন</label>
                   <div className="border-2 border-dashed border-slate-650 hover:border-amber-400/60 rounded-2xl p-4 text-center bg-slate-900/60 transition-colors">
                     <input
                       type="file"
                       id="photoFileInput"
+                      multiple
                       accept="image/jpeg,image/png,image/webp,image/gif"
                       onChange={handlePhotoFileUpload}
                       className="hidden"
@@ -2989,10 +3385,10 @@ export default function AdminDashboardPage() {
                         {isUploadingPhoto ? <RefreshCw className="w-5 h-5 animate-spin" /> : <Upload className="w-5 h-5" />}
                       </div>
                       <div className="text-white font-bold text-xs">
-                        {isUploadingPhoto ? 'ছবি আপলোড হচ্ছে...' : 'ছবি বেছে নিন (Click to browse)'}
+                        {isUploadingPhoto ? 'Supabase স্টোরেজে আপলোড হচ্ছে...' : 'একাধিক ছবি বেছে নিন (Click to browse multiple images)'}
                       </div>
                       <div className="text-[10px] text-slate-400 mt-1">
-                        সাপোর্টেড ফরম্যাট: JPG, PNG, WEBP (সর্বোচ্চ ১০ মেগাবাইট)
+                        সাপোর্টেড ফরম্যাট: JPG, PNG, WEBP, GIF (প্রতি ছবি সর্বোচ্চ ১০ মেগাবাইট)
                       </div>
                     </label>
                   </div>
@@ -3002,7 +3398,7 @@ export default function AdminDashboardPage() {
                   <label className="block text-slate-300 font-semibold mb-1">ছবির লিংক বা পাথ (Storage Path / Image URL) *</label>
                   <input
                     type="text"
-                    required
+                    required={uploadPhotoTab === 'url'}
                     value={photoForm.storage_path}
                     onChange={(e) => setPhotoForm({ ...photoForm, storage_path: e.target.value })}
                     placeholder="https://... বা /assets/images/campus.jpg"
@@ -3011,12 +3407,59 @@ export default function AdminDashboardPage() {
                 </div>
               )}
 
-              {/* Photo Preview if storage_path exists */}
-              {photoForm.storage_path && (
+              {/* Multi-image preview grid when files uploaded */}
+              {uploadPhotoTab === 'upload' && uploadedGalleryFiles.length > 0 && (
+                <div className="p-3 bg-slate-900 rounded-xl border border-slate-700 space-y-2">
+                  <div className="text-[11px] text-emerald-400 font-semibold flex items-center justify-between">
+                    <span className="flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>{uploadedGalleryFiles.length}টি ছবি স্টোরেজে আপলোড হয়েছে</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUploadedGalleryFiles([]);
+                        setPhotoForm(prev => ({ ...prev, storage_path: '' }));
+                      }}
+                      className="text-rose-400 hover:text-rose-300 text-[10px]"
+                    >
+                      সব সরান
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                    {uploadedGalleryFiles.map((fileItem, idx) => (
+                      <div key={fileItem.url + idx} className="relative aspect-square rounded-lg overflow-hidden bg-slate-950 border border-slate-700">
+                        <Image
+                          src={fileItem.url}
+                          alt={fileItem.name}
+                          fill
+                          referrerPolicy="no-referrer"
+                          className="object-cover"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = uploadedGalleryFiles.filter((_, i) => i !== idx);
+                            setUploadedGalleryFiles(next);
+                            setPhotoForm(prev => ({ ...prev, storage_path: next[0]?.url || '' }));
+                          }}
+                          className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/75 text-white flex items-center justify-center text-[10px] hover:bg-rose-600"
+                          title="ছবি সরান"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Single URL preview */}
+              {uploadPhotoTab === 'url' && photoForm.storage_path && (
                 <div className="p-3 bg-slate-900 rounded-xl border border-slate-700 flex items-center gap-3">
                   <div className="relative w-16 h-16 rounded-lg overflow-hidden bg-slate-950 flex-shrink-0">
                     <Image
-                      src={photoForm.storage_path}
+                      src={resolveStorageUrl(photoForm.storage_path) || photoForm.storage_path}
                       alt="Preview"
                       fill
                       referrerPolicy="no-referrer"
@@ -3125,7 +3568,12 @@ export default function AdminDashboardPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={!photoForm.storage_path || isUploadingPhoto}
+                  disabled={
+                    isUploadingPhoto ||
+                    (uploadPhotoTab === 'upload'
+                      ? uploadedGalleryFiles.length === 0 && !photoForm.storage_path
+                      : !photoForm.storage_path)
+                  }
                   className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-lg shadow disabled:opacity-50"
                 >
                   ছবি সংরক্ষণ ও প্রকাশ করুন
@@ -3157,10 +3605,27 @@ export default function AdminDashboardPage() {
             <form onSubmit={handleUpdatePhotoSubmit} className="space-y-4 text-xs">
               <div className="flex items-center gap-3 p-3 bg-slate-900 rounded-xl border border-slate-700">
                 <div className="relative w-16 h-16 rounded-lg overflow-hidden bg-slate-950 flex-shrink-0">
-                  <Image src={editingGalleryItem.storage_path} alt={editingGalleryItem.title_bn} fill referrerPolicy="no-referrer" className="object-cover" />
+                  <Image
+                    src={resolveStorageUrl(editingGalleryItem.storage_path) || editingGalleryItem.storage_path}
+                    alt={editingGalleryItem.title_bn}
+                    fill
+                    referrerPolicy="no-referrer"
+                    className="object-cover"
+                  />
                 </div>
-                <div className="flex-1">
-                  <label className="block text-slate-400 text-[10px] mb-1">ছবির পাথ বা URL</label>
+                <div className="flex-1 space-y-2">
+                  <div className="flex items-center gap-2">
+                    <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-700 hover:bg-slate-600 rounded-lg text-white font-medium text-[11px] transition-colors">
+                      {isReplacingGalleryPhoto ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                      <span>{isReplacingGalleryPhoto ? 'আপলোড হচ্ছে...' : 'নতুন ছবি আপলোড করুন'}</span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/gif"
+                        className="hidden"
+                        onChange={handleEditGalleryPhotoUpload}
+                      />
+                    </label>
+                  </div>
                   <input
                     type="text"
                     value={editingGalleryItem.storage_path}
@@ -3549,6 +4014,33 @@ export default function AdminDashboardPage() {
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {resolveStorageUrl(viewingAdmission.student_photo_url) && (
+              <div className="flex items-center gap-4 bg-slate-900 p-4 rounded-xl border border-slate-750">
+                <div className="relative w-20 h-24 rounded-lg overflow-hidden bg-slate-950 border border-slate-700 flex-shrink-0">
+                  <Image
+                    src={resolveStorageUrl(viewingAdmission.student_photo_url) || ''}
+                    alt={viewingAdmission.student_name_bn}
+                    fill
+                    referrerPolicy="no-referrer"
+                    className="object-cover"
+                  />
+                </div>
+                <div className="text-xs space-y-1">
+                  <div className="font-bold text-white">{viewingAdmission.student_name_bn}</div>
+                  <div className="text-slate-400 font-mono text-[11px]">{viewingAdmission.student_name_en}</div>
+                  <a
+                    href={resolveStorageUrl(viewingAdmission.student_photo_url) || '#'}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-amber-400 hover:underline text-[11px] font-semibold mt-1"
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    <span>পূর্ণাঙ্গ ছবি দেখুন</span>
+                  </a>
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
               <div className="bg-slate-900 p-4 rounded-xl border border-slate-750 space-y-2">

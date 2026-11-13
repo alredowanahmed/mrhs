@@ -4,85 +4,32 @@ import React, { useState, useEffect } from 'react';
 import { useI18n } from '@/lib/i18n/context';
 import { formatDate } from '@/lib/utils';
 import { FileText, Download, Calendar, Tag, ChevronDown, CheckCircle2 } from 'lucide-react';
-import type { NoticeCategory } from '@/types/database';
-import { supabase } from '@/lib/supabase/client';
 import { subscribeToTable } from '@/lib/supabase/realtime';
-
-import { getSchoolData, getSchoolDataSync, NoticeRecord } from '@/lib/data/school-store';
+import { getSchoolData, NoticeRecord } from '@/lib/data/school-store';
 
 export type NoticeItem = NoticeRecord;
-
-// Verified institutional notices drawn from official research documents (zero fabricated data)
-const VERIFIED_NOTICES: NoticeItem[] = [
-  {
-    id: 'not-01',
-    title_bn: 'মাধ্যমিক স্তরের একাডেমিক কার্যক্রম ও সরকারি নীতিমালা ২০২৬ সংক্রান্ত প্রজ্ঞাপন',
-    title_en: 'Secondary Academic Operations and Official Ministry Directives 2026',
-    content_bn: 'ঢাকা শিক্ষা বোর্ড ও মাউশি নির্দেশিকা মোতাবেক ষষ্ঠ থেকে দশম শ্রেণির পাঠ্যক্রম ও মূল্যায়ন কাঠামো যথাযথভাবে বাস্তবায়নের জন্য সম্মানিত শিক্ষক ও অভিভাবকদের দৃষ্টি আকর্ষণ করা যাচ্ছে।',
-    content_en: 'In accordance with Board of Intermediate and Secondary Education, Dhaka and DSHE directives, curriculum and evaluation guidelines for Classes 6 to 10 are strictly observed.',
-    category: 'academic',
-    is_pinned: true,
-    published_at: '2026-03-15T09:00:00Z',
-    file_url: '/assets/aistudio/dhaka_education_board_notice_2026_eiin_112380_ec54a985.pdf',
-    file_name: 'board_circular_2026_eiin_112380.pdf'
-  },
-  {
-    id: 'not-02',
-    title_bn: 'ঢাকা শিক্ষা বোর্ড পরীক্ষা কেন্দ্র তালিকা ও কেন্দ্র কোড ৮৪৮ সংক্রান্ত বিবরণ',
-    title_en: 'Dhaka Education Board Examination Center List and Center Code 848',
-    content_bn: 'মদনপুর রহমানিয়া উচ্চ বিদ্যালয়ের আওতাভুক্ত বন্দর অঞ্চলের এসএসসি ও সমমান পরীক্ষা কেন্দ্র (কোড: ৮৪৮) সংক্রান্ত প্রাতিষ্ঠানিক নোটিশ।',
-    content_en: 'Official Gazette documentation confirming examination center code 848 for Bandar, Narayanganj under BISE Dhaka.',
-    category: 'exam',
-    is_pinned: true,
-    published_at: '2026-02-10T10:30:00Z',
-    file_url: '/assets/aistudio/dhaka_education_board_center_list_2020_eiin_112380_32c07a7c.pdf',
-    file_name: 'center_code_848_gazette.pdf'
-  },
-  {
-    id: 'not-03',
-    title_bn: 'শিক্ষা মন্ত্রণালয় কেন্দ্রীয় ডিজিটাল লটারি ও ষষ্ঠ শ্রেণির ভর্তি নির্দেশিকা',
-    title_en: 'Ministry of Education Centralized Digital Lottery & Class 6 Admission Directives',
-    content_bn: 'সরকারি ডিজিটাল লটারি প্রক্রিয়ার মাধ্যমে ষষ্ঠ শ্রেণিতে শিক্ষার্থী ভর্তি সংক্রান্ত সরকারি ওয়েব পোর্টালের সময়সূচি ও আবেদনের সাধারণ শর্তাবলী।',
-    content_en: 'Schedule, terms, and conditions for secondary school admission via the official government centralized lottery portal.',
-    category: 'admission',
-    is_pinned: false,
-    published_at: '2026-01-20T11:00:00Z',
-    file_url: '/assets/aistudio/admission_information_2bfc6675.md',
-    file_name: 'admission_guidelines_class6.pdf'
-  },
-  {
-    id: 'not-04',
-    title_bn: 'বিদ্যালয় পরিচালনা ও প্রাতিষ্ঠানিক তথ্য যাচাইকরণ সংক্রান্ত প্রশাসনিক বিজ্ঞপ্তি',
-    title_en: 'Administrative Circular Regarding School Record Verification',
-    content_bn: 'বিদ্যালয়ের প্রাতিষ্ঠানিক ডিজিটাল ডাটাবেজ হালনাগাদ ও ম্যানেজিং কমিটির নথিপত্র সংরক্ষণের কার্যক্রম চলমান রয়েছে।',
-    content_en: 'Ongoing administrative updates and verification of official school institutional records.',
-    category: 'administrative',
-    is_pinned: false,
-    published_at: '2026-01-05T08:30:00Z'
-  }
-];
-
-
 
 export function Noticeboard() {
   const { t, locale } = useI18n();
   const [activeCategory, setActiveCategory] = useState<string>('all');
   const [expandedNoticeId, setExpandedNoticeId] = useState<string | null>(null);
-  const [notices, setNotices] = useState<NoticeItem[]>(() => {
-    return getSchoolDataSync<NoticeItem>('notices');
-  });
+  const [notices, setNotices] = useState<NoticeItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     let isMounted = true;
 
     async function loadNotices() {
       try {
-        const data = await getSchoolData<NoticeItem>('notices');
-        if (isMounted && data) {
+        const data = await getSchoolData<NoticeItem>('notices', { onlyPublished: true });
+        if (isMounted) {
           setNotices(data);
         }
       } catch (err) {
         console.warn('Noticeboard fetch note:', err);
+        if (isMounted) setNotices([]);
+      } finally {
+        if (isMounted) setIsLoading(false);
       }
     }
 
@@ -106,18 +53,18 @@ export function Noticeboard() {
     { id: 'administrative', label: t.notices.adminFilter },
   ];
 
-  const filteredNotices = activeCategory === 'all'
-    ? notices
-    : notices.filter(n => n.category === activeCategory);
+  const filteredNotices =
+    activeCategory === 'all'
+      ? notices
+      : notices.filter((n) => n.category === activeCategory);
 
   const toggleExpand = (id: string) => {
-    setExpandedNoticeId(prev => (prev === id ? null : id));
+    setExpandedNoticeId((prev) => (prev === id ? null : id));
   };
 
   return (
     <section id="notices" className="py-16 md:py-20 bg-slate-50 border-b border-slate-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        
         {/* Section Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-4">
           <div>
@@ -132,7 +79,6 @@ export function Noticeboard() {
             </p>
           </div>
 
-          {/* Category Filter Tabs (Zero-Pill: Clean segmented underline/button design) */}
           <div className="flex flex-wrap gap-1.5 bg-slate-200/70 p-1 rounded-lg">
             {categories.map((cat) => (
               <button
@@ -150,8 +96,17 @@ export function Noticeboard() {
           </div>
         </div>
 
-        {/* Notices Grid / Feed */}
-        {filteredNotices.length === 0 ? (
+        {/* Loading State */}
+        {isLoading ? (
+          <div className="space-y-4">
+            {[1, 2].map((idx) => (
+              <div key={idx} className="bg-white border border-slate-200 rounded-xl p-5 animate-pulse space-y-2">
+                <div className="h-4 bg-slate-200 rounded w-1/3" />
+                <div className="h-3 bg-slate-200 rounded w-2/3" />
+              </div>
+            ))}
+          </div>
+        ) : filteredNotices.length === 0 ? (
           <div className="bg-white border border-slate-200 rounded-xl p-10 text-center">
             <FileText className="w-10 h-10 text-slate-400 mx-auto mb-3" />
             <p className="text-slate-600 font-medium text-sm">
@@ -175,8 +130,6 @@ export function Noticeboard() {
                   }`}
                 >
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                    
-                    {/* Left: Date & Metadata */}
                     <div className="sm:w-36 flex-shrink-0 flex sm:flex-col items-center sm:items-start gap-2 sm:gap-1 text-xs text-slate-500">
                       <div className="flex items-center gap-1.5 font-semibold text-slate-700">
                         <Calendar className="w-3.5 h-3.5 text-sky-700" />
@@ -194,7 +147,6 @@ export function Noticeboard() {
                       )}
                     </div>
 
-                    {/* Middle: Content */}
                     <div className="flex-1">
                       <h3
                         onClick={() => toggleExpand(notice.id)}
@@ -207,17 +159,23 @@ export function Noticeboard() {
                         {content}
                       </p>
 
-                      {/* Expand / Collapse toggle */}
                       <button
                         onClick={() => toggleExpand(notice.id)}
                         className="mt-2 text-xs font-semibold text-sky-700 hover:text-sky-900 flex items-center gap-1"
                       >
-                        <span>{isExpanded ? (locale === 'bn' ? 'সংক্ষেপ করুন' : 'Show less') : (locale === 'bn' ? 'সম্পূর্ণ পড়ুন' : 'Read details')}</span>
+                        <span>
+                          {isExpanded
+                            ? locale === 'bn'
+                              ? 'সংক্ষেপ করুন'
+                              : 'Show less'
+                            : locale === 'bn'
+                              ? 'সম্পূর্ণ পড়ুন'
+                              : 'Read details'}
+                        </span>
                         <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
                       </button>
                     </div>
 
-                    {/* Right: PDF Attachment Button if available */}
                     {notice.file_url && (
                       <div className="sm:flex-shrink-0 pt-2 sm:pt-0">
                         <a
@@ -231,14 +189,12 @@ export function Noticeboard() {
                         </a>
                       </div>
                     )}
-
                   </div>
                 </div>
               );
             })}
           </div>
         )}
-
       </div>
     </section>
   );

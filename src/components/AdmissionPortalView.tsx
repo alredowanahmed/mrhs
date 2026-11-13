@@ -3,25 +3,25 @@
 import React, { useState } from 'react';
 import Image from 'next/image';
 import { useI18n } from '@/lib/i18n/context';
-import { 
-  GraduationCap, 
-  CheckCircle2, 
-  Send, 
-  Calendar, 
-  User, 
-  Phone, 
-  Mail, 
-  FileCheck, 
-  Search, 
-  AlertCircle, 
-  Sparkles,
-  ExternalLink 
+import {
+  GraduationCap,
+  CheckCircle2,
+  Send,
+  User,
+  Phone,
+  Search,
+  AlertCircle,
+  ExternalLink,
+  Upload,
+  RefreshCw,
+  Camera,
 } from 'lucide-react';
-import { supabase } from '@/lib/supabase/client';
+import { supabase, isSupabaseConfigured } from '@/lib/supabase/client';
 import { broadcastTableUpdate } from '@/lib/supabase/realtime';
+import { uploadImageToStorage, resolveStorageUrl } from '@/lib/supabase/storage';
 
 export function AdmissionPortalView() {
-  const { t, displayMode } = useI18n();
+  useI18n();
 
   const [form, setForm] = useState({
     student_name_bn: '',
@@ -40,10 +40,14 @@ export function AdmissionPortalView() {
     present_address: '',
     previous_school_name: '',
     previous_exam_gpa: '',
+    student_photo_url: '',
   });
 
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedAppNo, setSubmittedAppNo] = useState<string | null>(null);
+  const [submittedPhotoUrl, setSubmittedPhotoUrl] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
 
   // Status Search State
@@ -51,23 +55,47 @@ export function AdmissionPortalView() {
   const [searchResult, setSearchResult] = useState<any>(null);
   const [isSearching, setIsSearching] = useState(false);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
-    setForm(prev => ({ ...prev, [e.target.name]: e.target.value }));
+  const handleChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
+  ) => {
+    setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+  };
+
+  const handleStudentPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsUploadingPhoto(true);
+    setPhotoError('');
+    try {
+      const { publicUrl } = await uploadImageToStorage(file, 'admissions', { maxSizeMb: 5 });
+      setForm((prev) => ({ ...prev, student_photo_url: publicUrl }));
+    } catch (err: any) {
+      setPhotoError(err?.message || 'শিক্ষার্থীর ছবি আপলোডে সমস্যা হয়েছে।');
+    } finally {
+      setIsUploadingPhoto(false);
+      e.target.value = '';
+    }
   };
 
   const handleApply = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isSupabaseConfigured) {
+      setErrorMsg('ডাটাবেজ সংযোগ কনফিগার করা হয়নি।');
+      return;
+    }
+
     setIsSubmitting(true);
     setErrorMsg('');
 
-    // Generate verified institutional application tracking number: MRHS-2026-XXXX
     const appNo = `MRHS-2026-${Math.floor(1000 + Math.random() * 9000)}`;
 
     try {
       const payload = {
         application_no: appNo,
         ...form,
-        status: 'submitted'
+        student_photo_url: form.student_photo_url || null,
+        status: 'submitted',
       };
 
       const { error } = await (supabase.from('student_admissions') as any).insert(payload);
@@ -78,6 +106,26 @@ export function AdmissionPortalView() {
 
       broadcastTableUpdate('student_admissions');
       setSubmittedAppNo(appNo);
+      setSubmittedPhotoUrl(form.student_photo_url || null);
+      setForm({
+        student_name_bn: '',
+        student_name_en: '',
+        gender: 'male',
+        date_of_birth: '',
+        birth_registration_no: '',
+        applying_for_class: 'Class 6',
+        desired_stream: 'General',
+        father_name: '',
+        father_nid: '',
+        mother_name: '',
+        mother_nid: '',
+        guardian_phone: '',
+        guardian_email: '',
+        present_address: '',
+        previous_school_name: '',
+        previous_exam_gpa: '',
+        student_photo_url: '',
+      });
     } catch (err: any) {
       console.error('Admission submit error:', err);
       setErrorMsg(err?.message || 'সার্ভার সংযোগে ত্রুটি হয়েছে।');
@@ -88,23 +136,26 @@ export function AdmissionPortalView() {
 
   const handleSearchStatus = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!searchAppNo.trim()) return;
+    if (!searchAppNo.trim() || !isSupabaseConfigured) return;
 
     setIsSearching(true);
     setSearchResult(null);
 
     try {
-      const { data, error } = await (supabase.from('student_admissions') as any)
+      const { data } = await (supabase.from('student_admissions') as any)
         .select('*')
         .eq('application_no', searchAppNo.trim())
         .maybeSingle();
 
       if (data) {
-        setSearchResult(data);
+        setSearchResult({
+          ...data,
+          student_photo_url: resolveStorageUrl(data.student_photo_url),
+        });
       } else {
         setSearchResult('not_found');
       }
-    } catch (err) {
+    } catch {
       setSearchResult('not_found');
     } finally {
       setIsSearching(false);
@@ -114,7 +165,6 @@ export function AdmissionPortalView() {
   return (
     <div className="py-12 md:py-16 bg-slate-50 min-h-screen">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        
         {/* Banner Header */}
         <div className="bg-gradient-to-r from-[#07172F] via-[#0D254C] to-[#0A1F3E] text-white rounded-3xl p-6 sm:p-10 shadow-xl mb-12 border border-white/10">
           <div className="flex flex-col md:flex-row items-center justify-between gap-6">
@@ -188,22 +238,44 @@ export function AdmissionPortalView() {
           </div>
 
           {searchResult && searchResult !== 'not_found' && (
-            <div className="mt-4 p-4 rounded-xl bg-sky-50 border border-sky-200 text-xs text-slate-800 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-sky-950">আবেদন নম্বর: {searchResult.application_no}</span>
-                <span className="px-2.5 py-0.5 rounded-full font-bold bg-amber-100 text-amber-800 uppercase">
-                  {searchResult.status === 'submitted' ? 'আবেদন গৃহীত হয়েছে (Received)' : searchResult.status}
-                </span>
+            <div className="mt-4 p-4 rounded-xl bg-sky-50 border border-sky-200 text-xs text-slate-800 flex items-center gap-4">
+              {searchResult.student_photo_url && (
+                <div className="relative w-16 h-16 rounded-xl overflow-hidden border border-sky-300 flex-shrink-0 bg-white">
+                  <Image
+                    src={searchResult.student_photo_url}
+                    alt={searchResult.student_name_en}
+                    fill
+                    sizes="64px"
+                    referrerPolicy="no-referrer"
+                    className="object-cover"
+                  />
+                </div>
+              )}
+              <div className="flex-1 space-y-1.5">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <span className="font-bold text-sky-950">
+                    আবেদন নম্বর: {searchResult.application_no}
+                  </span>
+                  <span className="px-2.5 py-0.5 rounded-full font-bold bg-amber-100 text-amber-800 uppercase">
+                    {searchResult.status === 'submitted'
+                      ? 'আবেদন গৃহীত হয়েছে (Received)'
+                      : searchResult.status}
+                  </span>
+                </div>
+                <div className="text-slate-700">
+                  শিক্ষার্থী: {searchResult.student_name_bn} ({searchResult.student_name_en})
+                </div>
+                <div className="text-slate-600">শ্রেণি: {searchResult.applying_for_class}</div>
               </div>
-              <div className="text-slate-700">শিক্ষার্থী: {searchResult.student_name_bn} ({searchResult.student_name_en})</div>
-              <div className="text-slate-600">শ্রেণি: {searchResult.applying_for_class}</div>
             </div>
           )}
 
           {searchResult === 'not_found' && (
             <div className="mt-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-rose-600" />
-              <span>প্রদত্ত ট্র্যাকিং নম্বরে কোনো রেকর্ড পাওয়া যায়নি। অনুগ্রহ করে সঠিক নম্বর প্রদান করুন।</span>
+              <span>
+                প্রদত্ত ট্র্যাকিং নম্বরে কোনো রেকর্ড পাওয়া যায়নি। অনুগ্রহ করে সঠিক নম্বর প্রদান করুন।
+              </span>
             </div>
           )}
         </div>
@@ -214,9 +286,19 @@ export function AdmissionPortalView() {
             <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto mb-2">
               <CheckCircle2 className="w-10 h-10" />
             </div>
-            <h3 className="text-2xl font-bold text-slate-900">
-              ভর্তি আবেদন সফলভাবে দাখিল হয়েছে!
-            </h3>
+            {submittedPhotoUrl && (
+              <div className="relative w-24 h-28 mx-auto rounded-xl overflow-hidden border-2 border-emerald-400 shadow">
+                <Image
+                  src={submittedPhotoUrl}
+                  alt="Uploaded Student Photo"
+                  fill
+                  sizes="96px"
+                  referrerPolicy="no-referrer"
+                  className="object-cover"
+                />
+              </div>
+            )}
+            <h3 className="text-2xl font-bold text-slate-900">ভর্তি আবেদন সফলভাবে দাখিল হয়েছে!</h3>
             <p className="text-sm text-slate-600 leading-relaxed">
               মদনপুর রহমানিয়া উচ্চ বিদ্যালয়ে আপনার ভর্তি আবেদন ডাটাবেজে সংরক্ষিত হয়েছে। অনুগ্রহ করে নিচের ট্র্যাকিং নম্বরটি ভবিষ্যতের জন্য সংরক্ষণ করুন:
             </p>
@@ -228,7 +310,10 @@ export function AdmissionPortalView() {
             </p>
             <div className="pt-4">
               <button
-                onClick={() => setSubmittedAppNo(null)}
+                onClick={() => {
+                  setSubmittedAppNo(null);
+                  setSubmittedPhotoUrl(null);
+                }}
                 className="bg-[#0F2C59] text-white px-6 py-2.5 rounded-xl text-xs font-bold hover:bg-[#153e7e]"
               >
                 আরেকটি নতুন আবেদন করুন
@@ -246,14 +331,78 @@ export function AdmissionPortalView() {
               </p>
             </div>
 
+            {errorMsg && (
+              <div className="mb-6 p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
             <form onSubmit={handleApply} className="space-y-8">
-              
-              {/* Part 1: Student Information */}
+              {/* Part 1: Student Information & Photo */}
               <div>
                 <h3 className="text-sm font-bold text-[#0F2C59] uppercase tracking-wider mb-4 flex items-center gap-2">
                   <User className="w-4 h-4 text-sky-700" />
-                  <span>১. শিক্ষার্থীর ব্যক্তিগত তথ্য (Student Information)</span>
+                  <span>১. শিক্ষার্থীর ব্যক্তিগত তথ্য ও ছবি (Student Information & Photo)</span>
                 </h3>
+
+                {/* Student Passport Photo Upload */}
+                <div className="mb-5 p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row items-center gap-4">
+                  <div className="relative w-24 h-28 rounded-xl overflow-hidden bg-white border-2 border-dashed border-slate-300 flex items-center justify-center flex-shrink-0">
+                    {form.student_photo_url ? (
+                      <Image
+                        src={form.student_photo_url}
+                        alt="Student Preview"
+                        fill
+                        sizes="96px"
+                        referrerPolicy="no-referrer"
+                        className="object-cover"
+                      />
+                    ) : (
+                      <div className="text-center text-slate-400 p-2">
+                        <Camera className="w-7 h-7 mx-auto mb-1" />
+                        <span className="text-[10px] font-semibold block">পাসপোর্ট ছবি</span>
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex-1 text-center sm:text-left space-y-2">
+                    <div className="text-xs font-bold text-slate-800">
+                      শিক্ষার্থীর পাসপোর্ট সাইজ ছবি আপলোড করুন (Student Photo)
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      পরিষ্কার রঙিন ছবি (JPG, PNG, WEBP · সর্বোচ্চ ৫ মেগাবাইট)
+                    </p>
+                    <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3">
+                      <label className="cursor-pointer inline-flex items-center gap-1.5 bg-[#0F2C59] hover:bg-[#153e7e] text-white text-xs font-bold px-3.5 py-2 rounded-lg transition-colors">
+                        {isUploadingPhoto ? (
+                          <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Upload className="w-3.5 h-3.5 text-amber-300" />
+                        )}
+                        <span>{isUploadingPhoto ? 'আপলোড হচ্ছে...' : 'ছবি নির্বাচন করুন'}</span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          onChange={handleStudentPhotoUpload}
+                          disabled={isUploadingPhoto}
+                          className="hidden"
+                        />
+                      </label>
+                      {form.student_photo_url && (
+                        <button
+                          type="button"
+                          onClick={() => setForm((prev) => ({ ...prev, student_photo_url: '' }))}
+                          className="text-xs font-semibold text-rose-600 hover:text-rose-800"
+                        >
+                          ছবি সরান ✕
+                        </button>
+                      )}
+                    </div>
+                    {photoError && (
+                      <div className="text-xs text-rose-600 font-medium">{photoError}</div>
+                    )}
+                  </div>
+                </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
@@ -496,18 +645,18 @@ export function AdmissionPortalView() {
 
                 <button
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || isUploadingPhoto}
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold px-8 py-3.5 rounded-xl shadow-lg transition-all text-sm disabled:opacity-50"
                 >
                   <Send className="w-4 h-4 text-amber-300" />
-                  <span>{isSubmitting ? 'আবেদন দাখিল করা হচ্ছে...' : 'ভর্তি আবেদন দাখিল করুন (Submit Application)'}</span>
+                  <span>
+                    {isSubmitting ? 'আবেদন দাখিল করা হচ্ছে...' : 'ভর্তি আবেদন দাখিল করুন (Submit Application)'}
+                  </span>
                 </button>
               </div>
-
             </form>
           </div>
         )}
-
       </div>
     </div>
   );

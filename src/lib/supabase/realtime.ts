@@ -10,7 +10,8 @@ export type RealtimeTable =
   | 'teachers'
   | 'contact_messages'
   | 'news_articles'
-  | 'events';
+  | 'events'
+  | 'school_settings';
 
 /**
  * Subscribes to real-time changes on a Supabase table.

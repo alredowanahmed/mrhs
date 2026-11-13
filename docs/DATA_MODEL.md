@@ -99,26 +99,34 @@ Incoming student admission portal applications.
 | `applying_for_class`| TEXT | NOT NULL | Target class (Class 6, 7, 8, 9) |
 | `desired_stream` | TEXT | NOT NULL | Preferred stream |
 | `guardian_phone` | TEXT | NOT NULL | Guardian phone number |
-| `status` | TEXT | CHECK IN (`submitted`, `reviewing`, `approved`, `rejected`) | Processing status |
-| `submitted_at` | TIMESTAMPTZ | DEFAULT `NOW()` | Submission timestamp |
+| `student_photo_url`| TEXT | NULLABLE | Uploaded student passport photo URL in Supabase Storage (`admissions/` folder, added in `007_supervisor_role_rls_and_storage.sql`) |
+| `status` | TEXT | CHECK IN (`submitted`, `verified`, `approved`, `rejected`) | Processing status |
+| `submission_date` | TIMESTAMPTZ | DEFAULT `NOW()` | Submission timestamp |
 
-### 2.5 Supporting Tables
-- **`public_downloads`**: Academic files, class routines, and forms (`category`, `file_url`, `downloads_count`).
+### 2.5 Supporting Tables & Storage
+- **`school_settings`** (`008_school_settings.sql`): Singleton institutional header & contact metadata (`school_name_bn`, `school_name_en`, `eiin`, `exam_center_code`, `exam_center_name_bn`, `exam_center_name_en`, `established_year`, `contact_phone`, `contact_email`, `address_bn`, `address_en`, `logo_url`).
+- **`public_downloads`**: Academic files, class routines, and forms (`category`, `file_url`, `download_count`).
 - **`contact_messages`**: Inbound inquiry submissions (`sender_name`, `sender_email`, `subject`, `message`, `status`).
-- **`profiles`** & **`user_roles`**: Administrative user profiles linked to Supabase Auth (`super_admin`, `admin`, `editor`).
+- **`news_articles`** & **`events`**: School news releases and academic event calendar items.
+- **`profiles`** & **`user_roles`**: Administrative user profiles linked to Supabase Auth (`super_admin`, `admin`, `supervisor`, `editor` — `supervisor` added in `007_supervisor_role_rls_and_storage.sql`).
 - **`audit_logs`**: System event tracking for administrative actions.
+- **Storage Bucket (`gallery`)**: Public-read bucket (`10MB` max, `jpeg/png/webp/gif`) storing `gallery/`, `teachers/`, `admissions/`, and `branding/` media via `src/lib/supabase/storage.ts`.
 
 ---
 
-## 3. Row Level Security (RLS) Policies
+## 3. Row Level Security (RLS) Policies (`007_supervisor_role_rls_and_storage.sql` & `008_school_settings.sql`)
 
-All tables in `public` schema have Row Level Security enabled:
+All tables in `public` schema and `storage.objects` have Row Level Security enabled. `public.is_school_admin()` grants full CMS access to `'super_admin'`, `'admin'`, `'supervisor'`, and `'editor'`:
 
-| Table | Public Access (Anonymous) | Authenticated Admin Access |
+| Table / Bucket | Public Access (Anonymous) | Authenticated Admin & Supervisor Access (`is_school_admin()`) |
 |---|---|---|
-| `teachers` | SELECT (where `is_published = true`) | SELECT, INSERT, UPDATE, DELETE (Full CRUD) |
+| `school_settings` | SELECT (public institutional metadata & logo) | Full CRUD |
+| `teachers` | SELECT (where `is_active = true AND is_published = true`) | SELECT, INSERT, UPDATE, DELETE (Full CRUD) |
 | `notices` | SELECT (where `status = 'published'`) | Full CRUD |
-| `gallery_media` | SELECT (where `is_published = true`) | Full CRUD |
-| `public_downloads` | SELECT (where `is_published = true`) | Full CRUD |
-| `student_admissions`| INSERT (any visitor can submit), SELECT (own application by number) | SELECT all, UPDATE status |
-| `contact_messages` | INSERT (with honeypot check) | SELECT all, UPDATE status |
+| `gallery_media` | SELECT (where `is_published = true AND approval_status = 'approved'`) | Full CRUD |
+| `public_downloads` | SELECT (public reads) | Full CRUD |
+| `news_articles` | SELECT (where `status = 'published'`) | Full CRUD |
+| `events` | SELECT (public reads) | Full CRUD |
+| `student_admissions`| INSERT (submit application), SELECT (status lookup) | Full CRUD (SELECT, INSERT, UPDATE, DELETE) |
+| `contact_messages` | INSERT (with honeypot check) | Full CRUD (SELECT, UPDATE, DELETE) |
+| `storage.objects` (`gallery`) | SELECT (public view), INSERT limited to `admissions/%` | Full CRUD (`FOR ALL`) across `gallery/`, `teachers/`, `admissions/`, `branding/` |

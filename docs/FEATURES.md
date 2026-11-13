@@ -37,9 +37,9 @@ This document lists all verified features, user roles, public and administrative
 
 ### 2.3 Live Filterable Noticeboard & Urgent Ticker
 - **Status**: IMPLEMENTED
-- **Source**: `src/components/Noticeboard.tsx`, `src/components/NoticeTicker.tsx`
+- **Source**: `src/components/Noticeboard.tsx`, `src/components/NoticeTicker.tsx`, `src/lib/data/use-header-data.ts`
 - **Details**:
-  - Urgent notice top marquee synced to latest published circular.
+  - Thin notice ticker rendered below the main navigation bar across all public routes, synced in real time to the latest published/pinned circular in Supabase `notices` and linked directly to `/notices`.
   - Tabbed category filter (`all`, `academic`, `exam`, `admission`, `administrative`).
   - Pinned notice prioritization with amber highlight.
   - Expand/collapse notice details and direct PDF downloads (Dhaka Board 2026 circulars, Center Code 848 gazette).
@@ -65,6 +65,7 @@ This document lists all verified features, user roles, public and administrative
 - **Source**: `src/components/AdmissionPortalView.tsx`, `src/app/admission-portal/page.tsx`
 - **Details**:
   - Comprehensive student application form (Bangla & English names, birth reg. number, class selection 6–9, father/mother NID, guardian phone, previous GPA).
+  - Student passport-size photo upload directly to Supabase Storage (`gallery` bucket `admissions/` folder), stored in `student_photo_url` and displayed on submission receipts and application tracking cards.
   - Generates unique application tracking number (e.g., `MRHS-2026-XXXX`).
   - Live application status search lookup by application number.
   - Link out to central government digital lottery portal (`gsa.teletalk.com.bd`).
@@ -75,31 +76,28 @@ This document lists all verified features, user roles, public and administrative
 - **Details**:
   - Grid covering 6 facilities: General Science Lab, ICT Computer Lab, Library, 4.5-Acre Sports Field, Shahid Minar & Cultural Yard, Multimedia Classrooms.
 
-### 2.8 Faculty & Staff Directory (33 Verified Members)
+### 2.8 Faculty & Staff Directory (Live Supabase Data)
 - **Status**: IMPLEMENTED
 - **Source**: `src/components/TeachersSection.tsx`, `src/app/teachers/page.tsx`
 - **Details**:
-  - Complete list of all 33 verified teachers and staff drawn from official school gazette data.
-  - Headmaster, Assistant Headmaster, senior teachers, subject teachers, and office staff.
-  - Live search by teacher name, department, or subject.
-  - Filter by department tabs (`all`, `administrative`, `science`, `humanities`, `business`, `language`, `general`).
-  - Active profile modal with qualifications, mobile number, and verified badges.
-  - Real-time updates from Admin Dashboard propagate immediately to this directory.
+  - Fetches active and published teachers dynamically from Supabase `teachers` table with zero static seed fallbacks.
+  - Displays uploaded teacher portraits from Supabase Storage (`photo_url`), designation, department, and qualifications.
+  - Live search by teacher name, department, or subject, plus department filter tabs.
+  - Real-time updates and deletions from Admin/Supervisor Dashboard propagate immediately.
 
 ### 2.9 Verified Photographic Gallery & Media Archive
 - **Status**: IMPLEMENTED
 - **Source**: `src/components/GallerySection.tsx`, `src/app/gallery/page.tsx`
 - **Details**:
-  - Authentic campus imagery categorized into Campus, Academic, Sports, Events, Facilities.
-  - Category filter tabs.
-  - Lightbox modal with zoom, copyright verification, and source attribution.
+  - Fetches approved & published imagery directly from Supabase `gallery_media` and Supabase Storage.
+  - Category filter tabs and lightbox modal with zoom, copyright verification, and source attribution.
 
 ### 2.10 Public Downloads Center
 - **Status**: IMPLEMENTED
 - **Source**: `src/components/DownloadsCenter.tsx`, `src/app/downloads/page.tsx`
 - **Details**:
-  - Downloadable PDFs and markdown files for Class Routines, Syllabi, Admission Criteria, Exam Notices, Academic Calendar.
-  - Filter by category tab with direct download links.
+  - Live query of `public_downloads` for Class Routines, Syllabi, Admission Criteria, Exam Notices, Academic Calendar.
+  - Filter by category tab with direct download links and download counter.
 
 ### 2.11 Community Trust & Alumni Testimonials
 - **Status**: IMPLEMENTED
@@ -122,38 +120,39 @@ This document lists all verified features, user roles, public and administrative
   - Official school coordinates, telephone, email (`mrhs1123800@gmail.com`), and Facebook page link.
   - Embedded responsive Google Map pinpointing Madanpur Bus Stand Adjacent campus location.
 
-### 2.14 Accessibility Toolbar & Language Switcher
+### 2.14 Dynamic Two-Row Header, Accessibility Toolbar & Language Switcher
 - **Status**: IMPLEMENTED
-- **Source**: `src/components/AccessibilityBar.tsx`, `src/lib/i18n/context.tsx`
+- **Source**: `src/components/AccessibilityBar.tsx`, `src/components/Navbar.tsx`, `src/lib/data/use-header-data.ts`, `src/lib/i18n/context.tsx`
 - **Details**:
-  - Dual-language toggle (Bangla / English / Bilingual mode).
-  - High-contrast mode toggle (`.contrast-high` WCAG 2.2 AA compliant).
-  - Font scaler (`normal`, `large`, `extra-large`).
+  - Two-row dark navy institutional header fetching school name, EIIN, exam center, establishment year, contact details, and school logo dynamically from Supabase (`school_settings`, `gallery_media`, `teachers`) with graceful omission when fields are empty.
+  - Dual-language toggle (Bangla / English / Bilingual mode) with navigation labels wired to `src/lib/i18n/dictionaries.ts`.
+  - High-contrast mode toggle (`.contrast-high` WCAG 2.2 AA compliant) and font scaler (`normal`, `large`, `extra-large`).
+  - Responsive mobile navigation drawer and site-wide directory search modal.
   - Skip to main content keyboard anchor.
 
 ---
 
-## 3. Administrative Features (Super Admin)
+## 3. Administrative Features (Admin & Supervisor CMS)
 
-### 3.1 Admin Authentication
+### 3.1 Admin & Supervisor Authentication
 - **Status**: IMPLEMENTED
-- **Source**: `src/app/admin/login/page.tsx`
+- **Source**: `src/app/admin/login/page.tsx`, `src/lib/supabase/auth.ts`
 - **Details**:
-  - Secure credential sign-in via Supabase Auth.
-  - Local administrator emergency access mode when offline or testing without Supabase keys.
-  - Automatic redirect to `/admin/dashboard` upon authenticated state.
+  - Enforces real Supabase Auth sign-in via `supabase.auth.signInWithPassword` and role verification against `public.user_roles` (`super_admin`, `admin`, `supervisor`, `editor`).
+  - Rejects unauthenticated users or users without an authorized CMS role.
 
-### 3.2 Super Admin Management Dashboard
+### 3.2 Full-Access CMS Management Dashboard
 - **Status**: IMPLEMENTED
 - **Source**: `src/app/admin/dashboard/page.tsx`
 - **Details**:
-  - **Notice Management**: Create new notice, edit existing, pin/unpin, and delete. Immediate store update and real-time broadcast.
-  - **Teacher Management**: Edit designation, qualifications, mobile number, active status, and upload/update teacher photos.
-  - **Gallery & Hero Banner Management**: Upload new images, delete items, and set any gallery image as the primary homepage Hero image with one click.
+  - **Notice Management**: Create new notice, edit existing, publish/draft toggle, pin/unpin, and delete in Supabase.
+  - **Teacher Management**: Full CRUD over teacher profiles, active/published toggles, and portrait uploads to Supabase Storage (`teachers/` folder).
+  - **Multi-Image Gallery & Hero Banner Management**: Upload single or multiple images simultaneously to Supabase Storage (`gallery/` folder), replace existing images on edit, toggle publish status, delete items (cleaning up storage objects), and set any gallery image as the primary homepage Hero image.
   - **Downloads Management**: Add, update, and remove public academic files and routine links.
-  - **Admission Applications**: Review incoming student applications, update review status (`pending`, `verified`, `approved`, `rejected`), filter by class.
-  - **Contact Inquiries**: Read messages sent through the contact form, mark as read/responded.
-  - **Export / Backup**: Local JSON backup of active school data.
+  - **Admission Applications**: View applicant passport photos (`student_photo_url`), review incoming applications, update review status (`submitted`, `verified`, `approved`, `rejected`), save review notes, and delete applications.
+  - **News & Events Management**: Full CRUD over `news_articles` and `events`.
+  - **Contact Inquiries**: Read messages sent through the contact form, mark as read/unread, and delete.
+  - **Header & Institutional Settings**: Edit school name (BN/EN), EIIN, exam center, establishment year, contact phone/email, address, and upload/select Header Logo (`school_settings` + `gallery_media` `SITE_LOGO` action) with instant realtime sync to the public Header.
 
 ---
 
@@ -161,6 +160,5 @@ This document lists all verified features, user roles, public and administrative
 
 | Role | Access Level | Permissions |
 |---|---|---|
-| **Public Visitor** | Anonymous | Read all public pages, submit admission applications, submit contact inquiries, search teachers and notices, download public PDFs. |
-| **Editor / Staff** | Authenticated | Create and update notices, download applicant lists. |
-| **Super Admin** | Authenticated (Admin) | Full CRUD over teachers, notices, gallery, hero banner, downloads, admissions, and system settings. |
+| **Public Visitor** | Anonymous | Read published public pages, submit admission applications (with passport photo), submit contact inquiries, search teachers and notices, download public files. |
+| **Supervisor / Admin / Super Admin / Editor** | Authenticated (`user_roles`) | Full content-management CRUD across all CMS sections (Teachers, Notices, Multi-Image Gallery & Hero Banner, Downloads, Admissions, News & Events, Contact Messages, Storage Uploads). |

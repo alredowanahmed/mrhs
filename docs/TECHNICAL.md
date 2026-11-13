@@ -46,27 +46,27 @@ This document records the technical architecture, runtime environment, data stor
 
 ---
 
-## 3. State Management & Offline-First Dual Layer
+## 3. Live Supabase Data Store, Storage & Revalidation Architecture
 
-The application implements a zero-data-loss architecture in `src/lib/data/school-store.ts`:
-1. **Local Persistent Cache**:
-   - Stores active teachers, notices, gallery items, downloads, and admissions in `localStorage` under `mrhs_data_<table_name>`.
-   - Initialized with verified seed data (all 33 teachers, verified board notices, campus photos).
-2. **Real-Time Cross-Tab Synchronization**:
-   - Updates made in Admin Dashboard fire both a local `CustomEvent('mrhs_store_update')` and a native `BroadcastChannel('mrhs_school_sync')`.
-   - Public pages update instantly across tabs without requiring a manual page refresh.
-3. **Cloud Database Sync**:
-   - When Supabase credentials are configured, the store asynchronously reads from and writes to Supabase PostgreSQL, subscribing via `supabase.channel('public:<table_name>')`.
-   - If Supabase is unavailable or offline, the store operates seamlessly with 100% feature availability.
+The application uses Supabase PostgreSQL & Supabase Storage as the single source of truth in `src/lib/data/school-store.ts`:
+1. **Direct PostgreSQL Queries**:
+   - `getSchoolData()` queries Supabase directly with table-specific ordering and optional `onlyPublished` filtering.
+   - Zero static seed arrays, demo records, or `localStorage` fallback shadows; empty tables return `[]` cleanly.
+   - `saveSchoolRecord()`, `updateSchoolRecord()`, and `deleteSchoolRecord()` mutate Supabase directly, throw real errors on failure, enforce single-active hero banners, and clean up associated Storage files on delete.
+2. **Supabase Storage Pipeline (`src/lib/supabase/storage.ts`)**:
+   - `uploadImageToStorage()` uploads images into the public `gallery` bucket under structured folders (`gallery/`, `teachers/`, `admissions/`).
+   - `resolveStorageUrl()` resolves both relative object keys and full `http(s)://` URLs safely for `next/image`.
+3. **Real-Time & Next.js Revalidation**:
+   - Mutations emit `CustomEvent` + `BroadcastChannel` (`mrhs_school_sync`) and trigger `POST /api/revalidate` (`src/app/api/revalidate/route.ts`), running `revalidatePath('/', 'layout')` and all public routes immediately alongside Supabase `postgres_changes`.
 
 ---
 
-## 4. Authentication Architecture
+## 4. Authentication Architecture (`src/lib/supabase/auth.ts`)
 
 - **Path**: `/admin/login` → `/admin/dashboard`
 - **Method**: Supabase Email/Password Auth via `supabase.auth.signInWithPassword`.
-- **Session Handling**: Supabase Auth session token stored in browser cookies/localStorage.
-- **Emergency Local Mode**: Built-in fallback access when operating in environments without external Supabase connectivity.
+- **Role Verification**: `getCurrentCmsSession()` verifies the authenticated user against `public.user_roles` (with signed `app_metadata.role` fallback), permitting `super_admin`, `admin`, `supervisor`, and `editor` full CMS dashboard access.
+- **Session Guard**: `/admin/dashboard` verifies the session and CMS role on mount before loading or displaying administrative data, redirecting unauthorized visitors to `/admin/login`.
 
 ---
 

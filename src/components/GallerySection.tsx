@@ -3,22 +3,16 @@
 import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { useI18n } from '@/lib/i18n/context';
-import { 
-  Image as ImageIcon, 
-  ExternalLink, 
-  Sparkles, 
-  ShieldCheck, 
-  Copyright, 
-  UserCheck, 
-  Filter,
-  CheckCircle2,
+import {
+  Image as ImageIcon,
+  ExternalLink,
+  Sparkles,
+  ShieldCheck,
   Camera,
-  Layers,
-  MapPin,
-  Clock
 } from 'lucide-react';
-import { supabase } from '@/lib/supabase/client';
 import { subscribeToTable } from '@/lib/supabase/realtime';
+import { getSchoolData } from '@/lib/data/school-store';
+import { resolveStorageUrl } from '@/lib/supabase/storage';
 
 export interface GalleryMediaItem {
   image_id: string;
@@ -39,46 +33,6 @@ export interface GalleryMediaItem {
   uploaded_at: string;
 }
 
-// Fallback verified institutional records conforming strictly to the research and Google Maps landmark reference
-const INITIAL_APPROVED_MEDIA: GalleryMediaItem[] = [
-  {
-    image_id: 'img-historic-building-01',
-    title_bn: 'মদনপুর রহমানিয়া উচ্চ বিদ্যালয় মূল ঐতিহ্যবাহী ভবন (স্থাপিত ১৯৩৭ ইং)',
-    title_en: 'Historic Main Campus Building (Established 1937 AD)',
-    description_bn: 'প্রতিষ্ঠানের মূল সম্মুখভাগে দৃশ্যমান ঐতিহাসিক ফলক: "মদনপুর রহমানিয়া উচ্চ বিদ্যালয়, স্থাপিত ১৯৩৭ ইং", সুবিশাল নারকেল গাছ ও মনোরম ক্যাম্পাস প্রাঙ্গণ।',
-    description_en: 'Historic central facade inscribed with "Madanpur Rahmania High School, Established 1937 AD" showing the traditional academic building and courtyard.',
-    category: 'School Campus',
-    storage_path: '/assets/images/madanpur_hero_primary.jpg',
-    source_url: 'https://maps.app.goo.gl/G63D7mgewmSemDea6',
-    copyright_owner: 'Madanpur Rahmania High School',
-    attribution: 'Verified Authentic Campus Photograph · Google Maps Official Listing',
-    rights_status: 'owned_by_school',
-    consent_status: 'no_identifiable_minors',
-    approval_status: 'approved',
-    is_published: true,
-    is_hero: true,
-    uploaded_at: '2026-04-05T09:00:00Z'
-  },
-  {
-    image_id: 'img-authentic-building-01',
-    title_bn: 'মদনপুর রহমানিয়া উচ্চ বিদ্যালয় প্রধান বহুতল একাডেমিক ভবন',
-    title_en: 'Main Academic Multi-Storied School Building',
-    description_bn: 'মদনপুর রহমানিয়া উচ্চ বিদ্যালয়ের চারতলা বিশিষ্ট আধুনিক একাডেমিক ভবন, প্রধান ফটক ও প্রাঙ্গণ চত্বর (নির্মাণ সাল: ২০২০ ইং, শিক্ষা প্রকৌশল অধিদপ্তর)।',
-    description_en: 'Authentic photograph of the multi-storied modern academic building and front gateway of Madanpur Rahmania High School in Bandar, Narayanganj.',
-    category: 'Main Building',
-    storage_path: '/assets/images/madanpur_school_campus_authentic.jpg',
-    source_url: 'https://maps.app.goo.gl/NN9viU6ce78harA29',
-    copyright_owner: 'Madanpur Rahmania High School',
-    attribution: 'Verified Authentic Campus Photograph · Google Maps Official Listing',
-    rights_status: 'owned_by_school',
-    consent_status: 'no_identifiable_minors',
-    approval_status: 'approved',
-    is_published: true,
-    is_hero: false,
-    uploaded_at: '2026-04-01T08:00:00Z'
-  }
-];
-
 export const GALLERY_CATEGORIES = [
   'All',
   'School Campus',
@@ -90,38 +44,40 @@ export const GALLERY_CATEGORIES = [
   'Sports',
   'Cultural Events',
   'National Celebrations',
-  'Historical Photos'
+  'Historical Photos',
 ] as const;
 
-import { getSchoolData, getSchoolDataSync, GalleryRecord } from '@/lib/data/school-store';
-
 export function GallerySection() {
-  const { t, displayMode } = useI18n();
+  const { displayMode } = useI18n();
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
-  const [mediaItems, setMediaItems] = useState<GalleryMediaItem[]>(() => {
-    return getSchoolDataSync<GalleryMediaItem>('gallery_media');
-  });
+  const [mediaItems, setMediaItems] = useState<GalleryMediaItem[]>([]);
   const [selectedModalItem, setSelectedModalItem] = useState<GalleryMediaItem | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
-  // Fetch approved & published images from Supabase/Store gallery_media table & subscribe to real-time changes
   useEffect(() => {
     let isMounted = true;
 
     async function loadGalleryFromDatabase() {
       try {
-        const data = await getSchoolData<GalleryMediaItem>('gallery_media');
-        if (isMounted && data && data.length > 0) {
-          setMediaItems(data.filter(item => item.is_published !== false));
-        }
+        const data = await getSchoolData<GalleryMediaItem>('gallery_media', { onlyPublished: true });
+        if (!isMounted) return;
+        const normalized = data
+          .map((item) => ({
+            ...item,
+            storage_path: resolveStorageUrl(item.storage_path) || item.storage_path,
+          }))
+          .filter((item) => Boolean(item.storage_path));
+        setMediaItems(normalized);
       } catch (err) {
         console.warn('Gallery load note:', err);
+        if (isMounted) setMediaItems([]);
+      } finally {
+        if (isMounted) setIsLoading(false);
       }
     }
 
     loadGalleryFromDatabase();
 
-    // Subscribe to real-time Supabase postgres_changes + cross-tab broadcast
     const unsubscribe = subscribeToTable('gallery_media', () => {
       loadGalleryFromDatabase();
     });
@@ -132,14 +88,14 @@ export function GallerySection() {
     };
   }, []);
 
-  const filteredItems = selectedCategory === 'All'
-    ? mediaItems
-    : mediaItems.filter(item => item.category === selectedCategory);
+  const filteredItems =
+    selectedCategory === 'All'
+      ? mediaItems
+      : mediaItems.filter((item) => item.category === selectedCategory);
 
   return (
     <section id="gallery" className="py-16 md:py-24 bg-slate-100/70 border-b border-slate-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        
         {/* Editorial Quality Section Header */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between mb-10 gap-6">
           <div>
@@ -149,17 +105,20 @@ export function GallerySection() {
             </div>
             <h2 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
               {displayMode === 'en' ? (
-                <>Editorial Campus <span className="font-serif italic font-normal text-amber-800">Gallery & Archives</span></>
+                <>
+                  Editorial Campus <span className="font-serif italic font-normal text-amber-800">Gallery & Archives</span>
+                </>
               ) : (
-                <>অনুমোদিত চিত্রশালা ও <span className="font-serif italic font-normal text-amber-800">ক্যাম্পাস আলোকচিত্র</span></>
+                <>
+                  অনুমোদিত চিত্রশালা ও <span className="font-serif italic font-normal text-amber-800">ক্যাম্পাস আলোকচিত্র</span>
+                </>
               )}
             </h2>
             <p className="mt-2 text-sm sm:text-base text-slate-600 max-w-2xl leading-relaxed">
-              বিদ্যালয় কর্তৃপক্ষ কর্তৃক যাচাইকৃত ও কপিরাইট অনুমোদিত আলোকচিত্র ভাণ্ডার। গুগল ম্যাপস ও প্রাতিষ্ঠানিক আর্কাইভের সাথে সংগতিপূর্ণ।
+              বিদ্যালয় কর্তৃপক্ষ কর্তৃক যাচাইকৃত ও সরাসরি ডাটাবেজ থেকে সংরক্ষিত আলোকচিত্র ভাণ্ডার।
             </p>
           </div>
 
-          {/* Reference Attribution & Rights Assurance Badge */}
           <div className="flex flex-wrap items-center gap-2 bg-white px-3.5 py-2 rounded-xl border border-slate-200 text-xs shadow-sm">
             <ShieldCheck className="w-4 h-4 text-emerald-600 flex-shrink-0" />
             <span className="font-semibold text-slate-800">যাচাইকৃত ব্যবহারস্বত্ব ও সম্মতি নীতি সংরক্ষিত</span>
@@ -176,7 +135,7 @@ export function GallerySection() {
           </div>
         </div>
 
-        {/* Category Filter Carousel / Segmented Bar */}
+        {/* Category Filter Bar */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-4 mb-8 no-scrollbar">
           {GALLERY_CATEGORIES.map((cat) => (
             <button
@@ -193,13 +152,25 @@ export function GallerySection() {
           ))}
         </div>
 
-        {/* Gallery Grid */}
-        {filteredItems.length === 0 ? (
+        {/* Loading State */}
+        {isLoading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[1, 2, 3].map((idx) => (
+              <div key={idx} className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm animate-pulse">
+                <div className="h-60 bg-slate-200" />
+                <div className="p-5 space-y-2.5">
+                  <div className="h-4 bg-slate-200 rounded w-3/4" />
+                  <div className="h-3 bg-slate-200 rounded w-1/2" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : filteredItems.length === 0 ? (
           <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center shadow-sm">
             <ImageIcon className="w-12 h-12 text-slate-400 mx-auto mb-3" />
             <h3 className="text-base font-bold text-slate-800">এই বিভাগে কোনো অনুমোদিত ছবি পাওয়া যায়নি</h3>
             <p className="text-xs text-slate-500 mt-1">
-              বিদ্যালয় কর্তৃপক্ষের সম্মতি ও লাইসেন্স যাচাই সাপেক্ষে নতুন ছবি প্রকাশিত হবে।
+              অ্যাডমিন বা সুপারভাইজার প্যানেল থেকে নতুন ছবি প্রকাশ করলে তা তাৎক্ষণিকভাবে এখানে প্রদর্শিত হবে।
             </p>
           </div>
         ) : (
@@ -210,7 +181,6 @@ export function GallerySection() {
                 onClick={() => setSelectedModalItem(item)}
                 className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all cursor-pointer flex flex-col group"
               >
-                {/* Responsive Image Container with Lazy Loading & Aspect Ratio */}
                 <div className="relative h-60 bg-slate-900/10 overflow-hidden">
                   <Image
                     src={item.storage_path}
@@ -221,8 +191,7 @@ export function GallerySection() {
                     referrerPolicy="no-referrer"
                     className="object-cover object-center transition-transform duration-500 group-hover:scale-105"
                   />
-                  
-                  {/* Category Pill */}
+
                   <span className="absolute top-3 left-3 text-[11px] font-bold text-slate-900 bg-white/95 backdrop-blur-md px-2.5 py-1 rounded-lg shadow">
                     {item.category}
                   </span>
@@ -234,7 +203,6 @@ export function GallerySection() {
                   )}
                 </div>
 
-                {/* Metadata & Title */}
                 <div className="p-5 flex-1 flex flex-col justify-between">
                   <div>
                     <h3 className="text-base font-bold text-slate-900 group-hover:text-sky-700 transition-colors leading-snug">
@@ -245,7 +213,6 @@ export function GallerySection() {
                     </p>
                   </div>
 
-                  {/* Copyright Owner & Source Attribution Bar */}
                   <div className="pt-4 mt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
                     <div className="flex items-center gap-1 truncate max-w-[200px]" title={item.attribution}>
                       <Camera className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
@@ -261,16 +228,15 @@ export function GallerySection() {
             ))}
           </div>
         )}
-
       </div>
 
       {/* Editorial Modal for Detailed Inspection of Metadata & Copyright */}
       {selectedModalItem && (
-        <div 
+        <div
           className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setSelectedModalItem(null)}
         >
-          <div 
+          <div
             className="bg-white rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200"
             onClick={(e) => e.stopPropagation()}
           >
@@ -308,7 +274,6 @@ export function GallerySection() {
                 {selectedModalItem.description_bn || selectedModalItem.description_en}
               </p>
 
-              {/* Legal, Consent & Provenance Data Grid */}
               <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div>
                   <span className="text-slate-400 font-medium">কপিরাইট স্বত্বাধিকারী:</span>
@@ -337,7 +302,7 @@ export function GallerySection() {
                     className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-700 hover:text-sky-900 hover:underline"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
-                    <span>প্রাতিষ্ঠানিক মূল রেফারেন্স বা গুগল ম্যাপস লিস্টিং দেখুন</span>
+                    <span>প্রাতিষ্ঠানিক মূল রেফারেন্স লিংক দেখুন</span>
                   </a>
                 </div>
               )}
@@ -345,7 +310,6 @@ export function GallerySection() {
           </div>
         </div>
       )}
-
     </section>
   );
 }
