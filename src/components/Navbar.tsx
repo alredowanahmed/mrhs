@@ -35,7 +35,12 @@ export function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
   const pathname = usePathname();
+
+  const DEFAULT_LOGO_SRC = 'https://l.top4top.io/p_3962opewn1.png';
+  const resolvedLogoSrc =
+    header.logoUrl && header.logoUrl !== failedLogoUrl ? header.logoUrl : DEFAULT_LOGO_SRC;
 
   useEffect(() => {
     if (!isSearchOpen) return;
@@ -50,11 +55,11 @@ export function Navbar() {
     { href: '/', key: 'home' as const },
     { href: '/about', key: 'about' as const },
     { href: '/academics', key: 'academics' as const },
-    { href: '/admission-portal', key: 'admissions' as const, highlight: true },
+    { href: '/admission-portal', key: 'admissions' as const },
     { href: '/facilities', key: 'facilities' as const },
-    { href: '/teachers', key: 'teachers' as const },
     { href: '/administration', key: 'administration' as const },
-    { href: '/notices', key: 'notices' as const },
+    { href: '/teachers', key: 'teachers' as const, accent: 'blue' as const },
+    { href: '/notices', key: 'notices' as const, accent: 'sky' as const },
     { href: '/gallery', key: 'gallery' as const },
     { href: '/downloads', key: 'downloads' as const },
     { href: '/contact', key: 'contact' as const },
@@ -65,10 +70,24 @@ export function Navbar() {
     return t.nav[key];
   };
 
-  const schoolName =
-    locale === 'en'
-      ? header.schoolNameEn || header.schoolNameBn
-      : header.schoolNameBn || header.schoolNameEn;
+  const isEnglishUI = locale === 'en' || displayMode === 'en';
+
+  const schoolName = isEnglishUI
+    ? header.schoolNameEn || header.schoolNameBn || tEn.institution.name
+    : header.schoolNameBn || header.schoolNameEn || t.institution.name;
+
+  const secondaryName =
+    displayMode === 'bilingual'
+      ? isEnglishUI
+        ? header.schoolNameBn || t.institution.name
+        : header.schoolNameEn || tEn.institution.name
+      : isEnglishUI
+      ? header.schoolNameBn && header.schoolNameBn !== schoolName
+        ? header.schoolNameBn
+        : header.addressEn || header.addressBn || tEn.institution.subname
+      : header.schoolNameEn && header.schoolNameEn !== schoolName
+      ? header.schoolNameEn
+      : header.addressBn || header.addressEn || t.institution.subname;
 
   const searchableItems = [
     {
@@ -156,13 +175,15 @@ export function Navbar() {
       title: getLabel('contact'),
       category: t.nav.contact,
       href: '/contact',
-      desc: [
-        locale === 'en' ? header.addressEn || header.addressBn : header.addressBn || header.addressEn,
-        header.contactPhone,
-        header.contactEmail,
-      ]
-        .filter(Boolean)
-        .join(' · ') || (locale === 'en' ? 'Campus address & inquiry form' : 'যোগাযোগ ফরম ও অবস্থান মানচিত্র'),
+      desc:
+        [
+          locale === 'en' ? header.addressEn || header.addressBn : header.addressBn || header.addressEn,
+          header.contactPhone,
+          header.contactEmail,
+        ]
+          .filter(Boolean)
+          .join(' · ') ||
+        (locale === 'en' ? 'Campus address & inquiry form' : 'যোগাযোগ ফরম ও অবস্থান মানচিত্র'),
     },
     {
       title: getLabel('adminPortal'),
@@ -186,111 +207,125 @@ export function Navbar() {
         );
 
   return (
-    <header className="sticky top-0 z-50 bg-[#0A1D38]/95 backdrop-blur-xl text-white shadow-xl border-b border-white/10 transition-colors">
-      <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-8 h-16 flex items-center justify-between gap-2 lg:gap-3 w-full">
-        {/* Left: Clean School Crest Logo + Mobile School Name + Search Trigger */}
-        <div className="flex items-center gap-2 shrink-0 min-w-0">
-          <Link
-            href="/"
-            aria-label={schoolName || t.nav.home}
-            className="flex items-center gap-2.5 group rounded-xl p-1 transition-colors duration-200 hover:bg-white/[0.06] focus:outline-none focus:ring-2 focus:ring-amber-400 select-none shrink-0 min-w-0"
-          >
-            <div className="relative w-10 h-10 sm:w-11 sm:h-11 flex-shrink-0 flex items-center justify-center transition-transform duration-300 group-hover:scale-105">
-              {header.logoUrl ? (
-                <Image
-                  src={header.logoUrl}
-                  alt={schoolName || 'Institutional Crest'}
-                  width={44}
-                  height={44}
-                  priority
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-contain filter drop-shadow-[0_3px_8px_rgba(0,0,0,0.45)]"
-                />
-              ) : (
-                <div className="w-10 h-10 rounded-full bg-amber-400/15 border border-amber-400/40 flex items-center justify-center text-amber-300">
-                  <GraduationCap className="w-5 h-5" aria-hidden="true" />
-                </div>
-              )}
-            </div>
+    <header className="w-full bg-white border-b border-slate-200 sticky top-0 z-50 shadow-xs">
+      {/* Main Branding Section */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 py-3 flex items-center justify-between gap-4">
+        <Link href="/" className="flex items-center gap-3.5 group min-w-0">
+          <div className="relative w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16 flex-shrink-0 flex items-center justify-center">
+            <Image
+              src={resolvedLogoSrc}
+              alt={schoolName || 'Madanpur Rahmania High School Emblem'}
+              fill
+              sizes="(max-width: 640px) 48px, 64px"
+              referrerPolicy="no-referrer"
+              onError={() => {
+                if (header.logoUrl && resolvedLogoSrc === header.logoUrl) {
+                  setFailedLogoUrl(header.logoUrl);
+                }
+              }}
+              className="object-contain transition-transform duration-200 group-hover:scale-105"
+              priority
+            />
+          </div>
 
-            {/* Compact mobile/tablet brand name only on < xl so desktop nav has clean zero-collision space */}
-            {(schoolName || header.eiin) && (
-              <div className="xl:hidden flex flex-col min-w-0 max-w-[175px] sm:max-w-[260px]">
-                {schoolName && (
-                  <span className="font-bold text-xs sm:text-sm text-white group-hover:text-amber-300 transition-colors truncate leading-tight">
-                    {schoolName}
-                  </span>
-                )}
-                {header.eiin && (
-                  <span className="text-[10px] font-mono text-amber-300 font-semibold truncate">
-                    EIIN: {header.eiin}
-                  </span>
-                )}
-              </div>
+          <div className="min-w-0">
+            {schoolName && (
+              <h1 className="text-base sm:text-xl md:text-2xl font-bold text-[#0F2C59] tracking-tight group-hover:text-blue-800 transition-colors truncate">
+                {schoolName}
+              </h1>
             )}
-          </Link>
+            {secondaryName && (
+              <p className="text-xs sm:text-sm text-slate-500 font-medium italic truncate">
+                {secondaryName}
+              </p>
+            )}
+          </div>
+        </Link>
 
+        {/* Desktop Quick Action Buttons + Search + Mobile Menu Trigger */}
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setIsSearchOpen(true)}
             title={locale === 'en' ? 'Search the website' : 'ওয়েবসাইটে অনুসন্ধান করুন'}
             aria-label={locale === 'en' ? 'Search site' : 'ওয়েবসাইটে অনুসন্ধান করুন'}
-            className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-sky-300 hover:text-amber-300 transition-all border border-white/10 hover:border-sky-400/50 focus:outline-none focus:ring-2 focus:ring-sky-400 flex items-center justify-center shrink-0"
+            className="p-2 rounded-md bg-slate-100 hover:bg-slate-200 text-[#0F2C59] transition-colors border border-slate-200"
           >
             <Search className="w-4 h-4" aria-hidden="true" />
           </button>
-        </div>
 
-        {/* Center: Desktop Main Navigation Links (Connected to i18n dictionary) */}
-        <nav
-          aria-label="Main Navigation"
-          className="hidden xl:flex flex-1 min-w-0 items-center justify-center gap-0.5 2xl:gap-1"
-        >
+          <div className="hidden md:flex items-center gap-2">
+            <Link
+              href="/notices"
+              className="px-3.5 py-1.5 text-xs font-semibold rounded-md bg-amber-500 text-white hover:bg-amber-600 transition-colors shadow-xs whitespace-nowrap"
+            >
+              {getLabel('notices')}
+            </Link>
+            <Link
+              href="/admission-portal"
+              className="px-3.5 py-1.5 text-xs font-semibold rounded-md bg-emerald-600 text-white hover:bg-emerald-700 transition-colors shadow-xs whitespace-nowrap"
+            >
+              {getLabel('admissions')}
+            </Link>
+            <Link
+              href="/contact"
+              className="px-3.5 py-1.5 text-xs font-semibold rounded-md bg-[#0F2C59] text-white hover:bg-blue-900 transition-colors shadow-xs whitespace-nowrap"
+            >
+              {getLabel('contact')}
+            </Link>
+            <Link
+              href="/admin"
+              className="px-3 py-1.5 text-xs font-semibold rounded-md bg-slate-100 hover:bg-slate-200 text-[#0F2C59] border border-slate-300 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <Shield className="w-3.5 h-3.5 text-amber-600 shrink-0" aria-hidden="true" />
+              <span>{getLabel('adminPortal')}</span>
+            </Link>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="md:hidden p-2 rounded-md text-[#0F2C59] hover:bg-slate-100 border border-slate-200"
+            aria-expanded={mobileMenuOpen}
+            aria-label="Toggle navigation menu"
+          >
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Global Navigation Bar (Desktop & Tablet) */}
+      <nav
+        aria-label="Main Navigation"
+        className="hidden md:block bg-slate-50 border-t border-slate-200 px-4 sm:px-8 overflow-x-auto"
+      >
+        <div className="max-w-7xl mx-auto flex items-center gap-1 sm:gap-1.5 text-xs font-semibold text-slate-700 whitespace-nowrap py-2">
           {navLinks.map((link) => {
             const isActive = pathname === link.href;
             return (
               <Link
                 key={link.href}
                 href={link.href}
-                className={`whitespace-nowrap px-2 2xl:px-2.5 py-1.5 rounded-lg text-[11.5px] 2xl:text-xs font-semibold transition-all duration-200 ${
-                  link.highlight
-                    ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold shadow-sm hover:from-emerald-500 hover:to-teal-500'
-                    : isActive
-                    ? 'bg-white/15 text-amber-300 font-bold ring-1 ring-white/25'
-                    : 'text-slate-200 hover:text-white hover:bg-white/10'
+                className={`px-3 py-1.5 rounded transition-colors ${
+                  isActive
+                    ? 'bg-[#0F2C59] text-white font-bold shadow-xs'
+                    : link.accent === 'blue'
+                    ? 'hover:bg-slate-200 font-bold text-blue-900'
+                    : link.accent === 'sky'
+                    ? 'hover:bg-slate-200 font-bold text-sky-800'
+                    : 'hover:bg-slate-200 text-slate-700'
                 }`}
               >
                 {getLabel(link.key)}
               </Link>
             );
           })}
-        </nav>
-
-        {/* Right: Admin Portal Button & Mobile Hamburger */}
-        <div className="flex items-center gap-2 shrink-0">
-          <Link
-            href="/admin"
-            className="hidden sm:inline-flex items-center gap-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 px-3 py-1.5 rounded-lg text-xs font-bold shadow-md transition-all focus:outline-none focus:ring-2 focus:ring-amber-300 whitespace-nowrap shrink-0"
-          >
-            <Shield className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>{getLabel('adminPortal')}</span>
-          </Link>
-
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="xl:hidden p-2 rounded-lg text-slate-200 hover:text-white hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-sky-400 shrink-0"
-            aria-expanded={mobileMenuOpen}
-            aria-label="Toggle navigation menu"
-          >
-            {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-          </button>
         </div>
-      </div>
+      </nav>
 
-      {/* Mobile Drawer */}
+      {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="xl:hidden bg-[#07162C] border-t border-white/10 px-4 pt-3 pb-6 space-y-1.5 shadow-2xl max-h-[82vh] overflow-y-auto">
+        <div className="md:hidden bg-slate-50 border-t border-slate-200 px-4 pt-3 pb-6 space-y-1.5 shadow-xl max-h-[80vh] overflow-y-auto">
           {navLinks.map((link) => {
             const isActive = pathname === link.href;
             return (
@@ -299,23 +334,24 @@ export function Navbar() {
                 href={link.href}
                 onClick={() => setMobileMenuOpen(false)}
                 className={`flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-semibold transition-colors ${
-                  link.highlight
-                    ? 'bg-emerald-600/30 text-emerald-200 border border-emerald-500/40'
-                    : isActive
-                    ? 'bg-white/20 text-amber-300 font-bold'
-                    : 'text-slate-200 hover:text-white hover:bg-white/10'
+                  isActive
+                    ? 'bg-[#0F2C59] text-white font-bold'
+                    : 'bg-white text-slate-800 hover:bg-slate-200 border border-slate-200/80'
                 }`}
               >
                 <span>{getLabel(link.key)}</span>
-                <ChevronRight className="w-4 h-4 text-slate-400" aria-hidden="true" />
+                <ChevronRight
+                  className={`w-4 h-4 ${isActive ? 'text-amber-300' : 'text-slate-400'}`}
+                  aria-hidden="true"
+                />
               </Link>
             );
           })}
 
           {/* Mobile Accessibility Quick Controls */}
-          <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 sm:hidden">
-            <div className="flex items-center gap-1 bg-white/10 border border-white/10 rounded-md px-2 py-1">
-              <Type className="w-3.5 h-3.5 text-slate-300" aria-hidden="true" />
+          <div className="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 sm:hidden">
+            <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-md px-2 py-1">
+              <Type className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
               {(['normal', 'large', 'xlarge'] as const).map((scale, idx) => (
                 <button
                   key={scale}
@@ -323,8 +359,8 @@ export function Navbar() {
                   onClick={() => setFontScale(scale)}
                   className={`px-1.5 py-0.5 rounded text-[11px] ${
                     fontScale === scale
-                      ? 'bg-amber-400 text-slate-950 font-bold'
-                      : 'text-slate-200'
+                      ? 'bg-[#0F2C59] text-white font-bold'
+                      : 'text-slate-700'
                   }`}
                 >
                   {idx === 0 ? 'A' : idx === 1 ? 'A+' : 'A++'}
@@ -334,57 +370,55 @@ export function Navbar() {
             <button
               type="button"
               onClick={() => setContrast(contrast === 'normal' ? 'high' : 'normal')}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/10 border border-white/10 text-[11px] text-slate-200"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white border border-slate-200 text-[11px] text-slate-700"
             >
               {contrast === 'normal' ? (
-                <Moon className="w-3.5 h-3.5 text-amber-300" aria-hidden="true" />
+                <Moon className="w-3.5 h-3.5 text-[#0F2C59]" aria-hidden="true" />
               ) : (
-                <Sun className="w-3.5 h-3.5 text-yellow-400" aria-hidden="true" />
+                <Sun className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" />
               )}
               <span>{t.accessibility.contrastLabel}</span>
             </button>
           </div>
 
-          {/* Mobile DB Contact Strip (only when DB has phone/email) */}
           {(header.contactPhone || header.contactEmail) && (
-            <div className="pt-2 border-t border-white/10 flex flex-wrap gap-3 text-[11px] text-slate-300">
+            <div className="pt-2 border-t border-slate-200 flex flex-wrap gap-3 text-[11px] text-slate-600">
               {header.contactPhone && (
                 <a
                   href={`tel:${header.contactPhone.replace(/[^+\d]/g, '')}`}
-                  className="inline-flex items-center gap-1.5 hover:text-amber-300 font-mono"
+                  className="inline-flex items-center gap-1.5 font-mono text-[#0F2C59] font-semibold"
                 >
-                  <Phone className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                  <Phone className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
                   <span>{header.contactPhone}</span>
                 </a>
               )}
               {header.contactEmail && (
                 <a
                   href={`mailto:${header.contactEmail}`}
-                  className="inline-flex items-center gap-1.5 hover:text-sky-300 font-mono"
+                  className="inline-flex items-center gap-1.5 font-mono text-sky-800"
                 >
-                  <Mail className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" />
+                  <Mail className="w-3.5 h-3.5 text-sky-700" aria-hidden="true" />
                   <span>{header.contactEmail}</span>
                 </a>
               )}
             </div>
           )}
 
-          <div className="pt-3 border-t border-white/10 flex flex-col gap-2">
+          <div className="pt-3 border-t border-slate-200 flex flex-col gap-2">
             <Link
               href="/admission-portal"
               onClick={() => setMobileMenuOpen(false)}
-              className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold px-4 py-2.5 rounded-lg text-xs shadow-md"
+              className="w-full flex items-center justify-center gap-2 bg-emerald-600 text-white font-bold px-4 py-2.5 rounded-lg text-xs shadow-xs"
             >
               <GraduationCap className="w-4 h-4" aria-hidden="true" />
               <span>{getLabel('admissions')}</span>
             </Link>
-
             <Link
               href="/admin"
               onClick={() => setMobileMenuOpen(false)}
-              className="w-full flex items-center justify-center gap-2 bg-amber-500 text-slate-950 font-bold px-4 py-2.5 rounded-lg text-xs shadow-md"
+              className="w-full flex items-center justify-center gap-2 bg-[#0F2C59] text-white font-bold px-4 py-2.5 rounded-lg text-xs shadow-xs"
             >
-              <Shield className="w-4 h-4" aria-hidden="true" />
+              <Shield className="w-4 h-4 text-amber-400" aria-hidden="true" />
               <span>{getLabel('adminPortal')}</span>
             </Link>
           </div>
@@ -394,7 +428,7 @@ export function Navbar() {
       {/* Site-wide Search Dialog Modal */}
       {isSearchOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center pt-20 px-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in"
+          className="fixed inset-0 z-50 flex items-start justify-center pt-20 px-4 bg-slate-950/75 backdrop-blur-sm animate-fade-in"
           onClick={() => setIsSearchOpen(false)}
         >
           <div

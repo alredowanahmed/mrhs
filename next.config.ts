@@ -36,6 +36,18 @@ const nextConfig = (phase: string): NextConfig => {
         },
         {
           protocol: 'https',
+          hostname: 'l.top4top.io',
+          port: '',
+          pathname: '/**',
+        },
+        {
+          protocol: 'https',
+          hostname: '*.top4top.io',
+          port: '',
+          pathname: '/**',
+        },
+        {
+          protocol: 'https',
           hostname: 'utsthbhcioreztqxvnza.supabase.co',
           port: '',
           pathname: '/**',

@@ -107,7 +107,7 @@ npm run clean
 ## 7. Next.js Configuration Highlights (`next.config.ts`)
 
 - **`allowedDevOrigins`**: Configured for `*.run.app`, `localhost:3000` to prevent cross-origin dev server warnings and request drops in cloud preview environments.
-- **`remotePatterns`**: Registered for `e.top4top.io`, `picsum.photos`, and `*.supabase.co` to support optimized image delivery via `next/image`.
+- **`remotePatterns`**: Registered for `e.top4top.io`, `l.top4top.io`, `*.top4top.io`, `picsum.photos`, and `*.supabase.co` to support optimized image delivery via `next/image`.
 - **`transpilePackages`**: Includes `motion` for proper Next.js 15 App Router compilation.
 - **`redirects`**: Maps `/admin` → `/admin/dashboard`.
 - **Fetch Defense (`layout.tsx`)**: Global defensive getter/setter wrapper on `window.fetch` to prevent Chrome extensions from crashing on read-only window properties.

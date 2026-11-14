@@ -47,9 +47,9 @@ const ACCREDITATIONS: PartnerItem[] = [
   },
   {
     id: 'ict-lab',
-    nameBn: 'শেখ রাসেল ডিজিটাল ল্যাব ও আইসিটি সেন্টার',
-    nameEn: 'Sheikh Russel Digital Lab & ICT Center',
-    code: 'BCC Accredited',
+    nameBn: 'ডিজিটাল ও আইটি ল্যাব (ICT সেন্টার)',
+    nameEn: 'Digital & IT Lab & ICT Center',
+    code: 'ডিজিটাল ও আইটি ল্যাব',
     category: 'আধুনিক কম্পিউটার ল্যাব',
     icon: Laptop,
   },

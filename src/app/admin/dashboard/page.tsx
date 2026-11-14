@@ -1694,7 +1694,7 @@ export default function AdminDashboardPage() {
                     {adminFilteredTeachers.map((teacher) => (
                       <tr key={teacher.id} className="hover:bg-slate-750">
                         <td className="px-4 py-4 text-center font-mono font-bold text-slate-400">
-                          #{teacher.serial_number ? (teacher.serial_number < 10 ? `0${teacher.serial_number}` : teacher.serial_number) : '—'}
+                          {teacher.serial_number ? (teacher.serial_number < 10 ? `0${teacher.serial_number}` : teacher.serial_number) : '—'}
                         </td>
                         <td className="px-6 py-4 font-semibold text-white">
                           <div className="flex items-center gap-3">
@@ -3073,7 +3073,7 @@ export default function AdminDashboardPage() {
             <div className="flex items-center justify-between border-b border-slate-700 pb-3">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
                 <Edit3 className="w-5 h-5 text-amber-400" />
-                <span>শিক্ষকের তথ্য সম্পাদনা করুন (আইডি: #{editingTeacher.serial_number || '—'})</span>
+                <span>শিক্ষকের তথ্য সম্পাদনা করুন (আইডি: {editingTeacher.serial_number || '—'})</span>
               </h3>
               <button
                 type="button"
@@ -3292,7 +3292,7 @@ export default function AdminDashboardPage() {
               <div className="overflow-hidden">
                 <div className="text-xs font-bold text-white truncate">{deletingTeacher.name_bn}</div>
                 <div className="text-[10px] text-slate-400 font-mono">
-                  {deletingTeacher.designation_bn} · ক্রমিক #{deletingTeacher.serial_number || '—'}
+                  {deletingTeacher.designation_bn} · ক্রমিক {deletingTeacher.serial_number || '—'}
                 </div>
               </div>
             </div>

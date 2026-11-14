@@ -32,7 +32,7 @@ This document lists all verified features, user roles, public and administrative
 - **Status**: IMPLEMENTED
 - **Source**: `src/components/AccreditationRail.tsx`
 - **Details**:
-  - Continuous sliding marquee ticker displaying BISE Dhaka, SSC Exam Center 848, DSHE Ministry of Education, NCTB, Sheikh Russel Digital Lab, and Bangladesh Scouts.
+  - Continuous sliding marquee ticker displaying BISE Dhaka, SSC Exam Center 848, DSHE Ministry of Education, NCTB, Digital & IT Lab, and Bangladesh Scouts.
   - Soft left and right edge gradient masks.
 
 ### 2.3 Live Filterable Noticeboard & Urgent Ticker
@@ -70,11 +70,12 @@ This document lists all verified features, user roles, public and administrative
   - Live application status search lookup by application number.
   - Link out to central government digital lottery portal (`gsa.teletalk.com.bd`).
 
-### 2.7 Campus Facilities & Modern Infrastructure
+### 2.7 Campus Facilities & School Co-Curricular Features
 - **Status**: IMPLEMENTED
-- **Source**: `src/components/Facilities.tsx`
+- **Source**: `src/components/Facilities.tsx`, `src/lib/i18n/dictionaries.ts`
 - **Details**:
-  - Grid covering 6 facilities: General Science Lab, ICT Computer Lab, Library, 4.5-Acre Sports Field, Shahid Minar & Cultural Yard, Multimedia Classrooms.
+  - Core campus infrastructure grid covering 6 facilities: General Science Lab, Digital & IT Lab, Central Library, 4.5-Acre Sports Field, Shahid Minar & Cultural Yard, and Multimedia Classrooms.
+  - Dedicated School Features & Co-curricular Activities section highlighting English Debating Class, Co-curricular Activities, English Olympiad, Math Olympiad, and Bangladesh Scouts.
 
 ### 2.8 Faculty & Staff Directory (Live Supabase Data)
 - **Status**: IMPLEMENTED
@@ -120,13 +121,14 @@ This document lists all verified features, user roles, public and administrative
   - Official school coordinates, telephone, email (`mrhs1123800@gmail.com`), and Facebook page link.
   - Embedded responsive Google Map pinpointing Madanpur Bus Stand Adjacent campus location.
 
-### 2.14 Dynamic Two-Row Header, Accessibility Toolbar & Language Switcher
+### 2.14 Dynamic Institutional Header, Accessibility Toolbar & Language Switcher
 - **Status**: IMPLEMENTED
-- **Source**: `src/components/AccessibilityBar.tsx`, `src/components/Navbar.tsx`, `src/lib/data/use-header-data.ts`, `src/lib/i18n/context.tsx`
+- **Source**: `src/components/AccessibilityBar.tsx`, `src/components/Navbar.tsx`, `src/components/NoticeTicker.tsx`, `src/lib/data/use-header-data.ts`, `src/lib/i18n/context.tsx`
 - **Details**:
-  - Two-row dark navy institutional header fetching school name, EIIN, exam center, establishment year, contact details, and school logo dynamically from Supabase (`school_settings`, `gallery_media`, `teachers`) with graceful omission when fields are empty.
+  - Three-band institutional header: compact `#0F2C59` top notification & utility bar (EIIN, exam center, establishment year, address, phone, language switcher, `A / A+ / A++` text scaler, contrast toggle), sticky `bg-white` branding band (school crest logo, institutional title, subtitle, search modal trigger, and quick action buttons), and `bg-slate-50` horizontal global navigation bar (`<NoticeTicker />` directly underneath).
+  - Fetches school name, EIIN, exam center, establishment year, contact details, school logo, and latest notices dynamically from Supabase (`school_settings`, `gallery_media`, `notices`, `teachers`) with graceful omission when fields are empty and instant realtime reflection on Admin updates.
   - Dual-language toggle (Bangla / English / Bilingual mode) with navigation labels wired to `src/lib/i18n/dictionaries.ts`.
-  - High-contrast mode toggle (`.contrast-high` WCAG 2.2 AA compliant) and font scaler (`normal`, `large`, `extra-large`).
+  - High-contrast mode toggle (`.contrast-high` WCAG 2.2 AA compliant) and font scaler (`normal`, `large`, `xlarge`).
   - Responsive mobile navigation drawer and site-wide directory search modal.
   - Skip to main content keyboard anchor.
 

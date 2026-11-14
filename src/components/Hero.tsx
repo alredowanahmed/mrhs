@@ -80,14 +80,14 @@ export function Hero() {
             priority
             sizes="100vw"
             referrerPolicy="no-referrer"
-            className="object-cover object-center filter brightness-[0.34] contrast-[1.12]"
+            className="object-cover object-center brightness-[0.82] contrast-[1.06]"
           />
         )}
 
-        {/* Dark gradient overlay for accessible text readability */}
-        <div className="absolute inset-0 bg-gradient-to-r from-[#061426]/95 via-[#061426]/85 to-[#061426]/60" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#061426] via-transparent to-[#061426]/80" />
-        <div className="absolute inset-0 opacity-[0.03] bg-[radial-gradient(#ffffff_1px,transparent_1px)] [background-size:20px_20px] pointer-events-none" />
+        {/* Balanced gradient overlay so background photograph stays clear while text remains crisp */}
+        <div className="absolute inset-0 bg-gradient-to-r from-[#061426]/72 via-[#061426]/38 to-[#061426]/12" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#061426]/72 via-transparent to-[#061426]/28" />
+        <div className="absolute inset-0 opacity-[0.02] bg-[radial-gradient(#ffffff_1px,transparent_1px)] [background-size:20px_20px] pointer-events-none" />
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24 relative z-10 w-full">
@@ -95,48 +95,48 @@ export function Hero() {
           {/* Left Column: Academic Headlines, Typography Hierarchy & Primary CTA */}
           <div className="lg:col-span-8 flex flex-col items-center lg:items-start text-center lg:text-left">
             <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2.5 mb-6">
-              <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-400/20 text-amber-300 border border-amber-400/40 backdrop-blur-md">
+              <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-400/25 text-amber-200 border border-amber-400/40 backdrop-blur-[2px]">
                 <Sparkles className="w-3.5 h-3.5 text-amber-300" />
                 <span>স্থাপিত: ১৯৩৭ ইং · Est. 1937</span>
               </span>
               <span className="hidden sm:inline-block w-1.5 h-1.5 rounded-full bg-slate-400" />
-              <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-sky-500/20 text-sky-200 border border-sky-400/30 backdrop-blur-md">
+              <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-sky-500/25 text-sky-100 border border-sky-400/35 backdrop-blur-[2px]">
                 <ShieldCheck className="w-3.5 h-3.5 text-sky-300" />
                 <span>EIIN: 112380 · কেন্দ্র কোড ৮৪৮</span>
               </span>
             </div>
 
-            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight text-white leading-[1.14] mb-3 drop-shadow-md">
+            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight text-white leading-[1.14] mb-3 drop-shadow-[0_2px_10px_rgba(0,0,0,0.75)]">
               মদনপুর রহমানিয়া <span className="font-serif italic font-normal text-amber-300">উচ্চ বিদ্যালয়</span>
             </h1>
 
-            <div className="text-lg sm:text-2xl md:text-3xl font-light text-slate-200 mb-6 tracking-wide font-sans">
-              Madanpur Rahmania High School <span className="text-amber-400 font-serif italic">· Est. 1937</span>
+            <div className="text-lg sm:text-2xl md:text-3xl font-light text-slate-100 mb-6 tracking-wide font-sans drop-shadow-[0_1px_6px_rgba(0,0,0,0.65)]">
+              Madanpur Rahmania High School <span className="text-amber-300 font-serif italic">· Est. 1937</span>
             </div>
 
-            <p className="text-base sm:text-lg text-slate-200 leading-relaxed max-w-2xl mb-8 font-normal drop-shadow-sm">
+            <p className="text-base sm:text-lg text-slate-100 leading-relaxed max-w-2xl mb-8 font-normal drop-shadow-[0_1px_6px_rgba(0,0,0,0.75)]">
               {displayMode === 'en'
                 ? 'An esteemed 89-year secondary academic institution in Bandar, Narayanganj. Cultivating academic excellence, scientific curiosity, discipline, and moral character under the Board of Intermediate and Secondary Education, Dhaka.'
                 : 'নারায়ণগঞ্জের বন্দর উপজেলার ঢাকা-চট্টগ্রাম মহাসড়ক সংলগ্ন প্রায় ৯ দশকের ঐতিহ্যবাহী বিদ্যাপীঠ। সমৃদ্ধ পাঠ্যক্রম, আধুনিক বিজ্ঞানাগার ও নৈতিক মূল্যবোধের সমন্বয়ে দক্ষ ও আলোকিত নাগরিক গঠনে নিবেদিতপ্রাণ।'}
             </p>
 
-            {/* Key Academic Metrics Bar with Glassmorphism */}
+            {/* Key Academic Metrics Bar */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full mb-9">
-              <div className="bg-[#091E3A]/80 backdrop-blur-md border border-white/15 rounded-2xl p-4 text-center shadow-lg transition-transform hover:-translate-y-0.5">
+              <div className="bg-[#091E3A]/65 backdrop-blur-[2px] border border-white/15 rounded-2xl p-4 text-center shadow-lg transition-transform hover:-translate-y-0.5">
                 <div className="text-2xl sm:text-3xl font-black text-amber-300 font-sans">১৯৩৭</div>
-                <div className="text-[11px] text-slate-300 font-semibold mt-1">প্রতিষ্ঠা গৌরব (Est.)</div>
+                <div className="text-[11px] text-slate-200 font-semibold mt-1">প্রতিষ্ঠা গৌরব (Est.)</div>
               </div>
-              <div className="bg-[#091E3A]/80 backdrop-blur-md border border-white/15 rounded-2xl p-4 text-center shadow-lg transition-transform hover:-translate-y-0.5">
+              <div className="bg-[#091E3A]/65 backdrop-blur-[2px] border border-white/15 rounded-2xl p-4 text-center shadow-lg transition-transform hover:-translate-y-0.5">
                 <div className="text-2xl sm:text-3xl font-black text-sky-300 font-sans">৬ – ১০</div>
-                <div className="text-[11px] text-slate-300 font-semibold mt-1">মাধ্যমিক শ্রেণি</div>
+                <div className="text-[11px] text-slate-200 font-semibold mt-1">মাধ্যমিক শ্রেণি</div>
               </div>
-              <div className="bg-[#091E3A]/80 backdrop-blur-md border border-white/15 rounded-2xl p-4 text-center shadow-lg transition-transform hover:-translate-y-0.5">
+              <div className="bg-[#091E3A]/65 backdrop-blur-[2px] border border-white/15 rounded-2xl p-4 text-center shadow-lg transition-transform hover:-translate-y-0.5">
                 <div className="text-2xl sm:text-3xl font-black text-emerald-300 font-sans">৩টি শাখা</div>
-                <div className="text-[11px] text-slate-300 font-semibold mt-1">বিজ্ঞান · ব্যবসায় · মানবিক</div>
+                <div className="text-[11px] text-slate-200 font-semibold mt-1">বিজ্ঞান · ব্যবসায় · মানবিক</div>
               </div>
-              <div className="bg-[#091E3A]/80 backdrop-blur-md border border-white/15 rounded-2xl p-4 text-center shadow-lg transition-transform hover:-translate-y-0.5">
+              <div className="bg-[#091E3A]/65 backdrop-blur-[2px] border border-white/15 rounded-2xl p-4 text-center shadow-lg transition-transform hover:-translate-y-0.5">
                 <div className="text-2xl sm:text-3xl font-black text-amber-200 font-sans">৪.৫০ একর</div>
-                <div className="text-[11px] text-slate-300 font-semibold mt-1">ক্যাম্পাস ও খেলার মাঠ</div>
+                <div className="text-[11px] text-slate-200 font-semibold mt-1">ক্যাম্পাস ও খেলার মাঠ</div>
               </div>
             </div>
 
@@ -153,7 +153,7 @@ export function Hero() {
 
               <Link
                 href="/about"
-                className="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white font-semibold px-6 py-3.5 rounded-xl border border-white/20 backdrop-blur-md transition-all text-sm shadow-md hover:border-amber-400"
+                className="inline-flex items-center gap-2 bg-[#091E3A]/55 hover:bg-[#091E3A]/75 text-white font-semibold px-6 py-3.5 rounded-xl border border-white/25 backdrop-blur-[2px] transition-all text-sm shadow-md hover:border-amber-400"
               >
                 <Landmark className="w-4 h-4 text-amber-400" />
                 <span>বিদ্যালয় পরিচিতি ও ইতিহাস (About Us)</span>
@@ -161,7 +161,7 @@ export function Hero() {
 
               <Link
                 href="/notices"
-                className="inline-flex items-center gap-1.5 text-xs text-sky-300 hover:text-white px-3 py-2 rounded-lg hover:bg-white/10 transition-colors"
+                className="inline-flex items-center gap-1.5 text-xs text-sky-200 hover:text-white px-3 py-2 rounded-lg bg-[#091E3A]/40 hover:bg-[#091E3A]/65 transition-colors"
               >
                 <FileText className="w-4 h-4" />
                 <span>নোটিশ বোর্ড</span>
@@ -170,15 +170,15 @@ export function Hero() {
 
             {/* Photographic Attribution Strip when database hero exists */}
             {heroImage && (
-              <div className="mt-6 flex items-center flex-wrap gap-2 text-[11px] text-slate-400">
-                <Camera className="w-3.5 h-3.5 text-slate-400" />
+              <div className="mt-6 flex items-center flex-wrap gap-2 text-[11px] text-slate-200 drop-shadow-sm">
+                <Camera className="w-3.5 h-3.5 text-slate-300" />
                 <span>ক্যাম্পাস আলোকচিত্র: {heroImage.attribution}</span>
                 {heroImage.source_url && (
                   <a
                     href={heroImage.source_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-sky-400 hover:underline"
+                    className="inline-flex items-center gap-1 text-sky-300 hover:underline"
                   >
                     <span>Reference</span>
                     <ExternalLink className="w-3 h-3" />
@@ -190,7 +190,7 @@ export function Hero() {
 
           {/* Right Column: Clean Transparent Crest Presentation */}
           <div className="lg:col-span-4 flex flex-col items-center">
-            <div className="relative group flex items-center justify-center p-8 bg-[#091D38]/85 backdrop-blur-xl rounded-3xl border border-white/20 shadow-2xl transition-all duration-300 hover:border-amber-400/50">
+            <div className="relative group flex items-center justify-center p-8 bg-[#091D38]/65 backdrop-blur-sm rounded-3xl border border-white/20 shadow-2xl transition-all duration-300 hover:border-amber-400/50">
               <div className="absolute inset-0 bg-gradient-to-b from-amber-500/10 via-sky-500/5 to-transparent rounded-3xl pointer-events-none" />
 
               <div className="relative w-56 h-56 sm:w-64 sm:h-64 flex-shrink-0">
@@ -206,7 +206,7 @@ export function Hero() {
               </div>
             </div>
 
-            <div className="w-full mt-6 bg-[#07172E]/90 backdrop-blur-xl rounded-2xl p-5 border border-white/15 text-xs text-slate-200 shadow-xl space-y-2.5">
+            <div className="w-full mt-6 bg-[#07172E]/70 backdrop-blur-sm rounded-2xl p-5 border border-white/15 text-xs text-slate-200 shadow-xl space-y-2.5">
               <div className="flex items-center justify-between pb-2 border-b border-white/10">
                 <span className="text-slate-400 font-medium">প্রতিষ্ঠানের ধরন (Category)</span>
                 <span className="font-semibold text-white">মাধ্যমিক বিদ্যালয় (Secondary)</span>

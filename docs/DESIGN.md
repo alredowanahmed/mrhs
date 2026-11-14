@@ -91,7 +91,9 @@ This document specifies the exact visual language, color tokens, typography rule
 
 ## 7. Institutional Header Architecture (`AccessibilityBar.tsx`, `Navbar.tsx`, `NoticeTicker.tsx`)
 
-- **Row 1 (Compact Top Info Bar — `#061326`)**: Displays live Supabase-backed school name, EIIN, exam center code/name, establishment year, and optional contact phone on the left, paired with language switcher (`বাংলা | English | দ্বিভাষিক`), text scaler (`A / A+ / A++`), high-contrast toggle, and quick Online Admission link on the right. Missing DB values are gracefully omitted without fallback text.
-- **Row 2 (Sticky Main Navigation — `#0A1D38/95` with `backdrop-blur-xl`)**: Renders the transparent institutional crest (from Supabase `school_settings` / `gallery_media`), site search modal trigger, 11 single-line navigation links wired to `t.nav` in `src/lib/i18n/dictionaries.ts` (with `Admissions` highlighted in emerald), and the `Admin Portal` amber CTA button. Uses collision-free `shrink-0` logo/CTA bounds so `A++` scaling never overlaps navigation items; collapses into a responsive drawer below `xl`.
-- **Row 3 (Notice Ticker — `bg-amber-50`)**: Thin announcement strip below the navbar displaying the latest published/pinned circular from `notices`, linking directly to `/notices`.
+- **Top Utility Bar (`AccessibilityBar.tsx`, `#0F2C59`)**: Displays live Supabase-backed EIIN, exam center code/name, establishment year, and campus location on the left, paired with database contact phone, language switcher (`বাংলা | English | দ্বিভাষিক`), text scaler (`A / A+ / A++`), and high-contrast toggle on the right. Missing DB values are omitted gracefully without fallback text.
+- **Main Branding & Navigation Header (`Navbar.tsx`, sticky `bg-white` + `bg-slate-50`)**:
+  - **Branding Band**: Large transparent institutional crest (from Supabase `school_settings` / `gallery_media`, falling back to `https://l.top4top.io/p_3962opewn1.png` if unset or unreachable), bilingual school title & subtitle/address, site search modal trigger, and quick CTA buttons (`Notices`, `Admissions`, `Contact`, `Admin Portal`).
+  - **Global Navigation Strip (`bg-slate-50 border-t border-slate-200`)**: Horizontal single-line navigation links wired to `t.nav` in `src/lib/i18n/dictionaries.ts` with active route styling and responsive mobile drawer below `md`.
+- **Notice Ticker (`NoticeTicker.tsx`, `bg-amber-50`)**: Thin announcement strip below the header displaying the latest published/pinned circular from `notices`, linking directly to `/notices`.
 

@@ -356,15 +356,6 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
                             className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm hover:shadow-md hover:border-sky-300 transition-all flex flex-col justify-between group"
                           >
                             <div className="p-5 text-center relative">
-                              {teacher.serial_number && (
-                                <span className="absolute top-3 left-3 bg-slate-100 text-slate-600 text-[10px] font-mono font-bold px-2 py-0.5 rounded-md border border-slate-200">
-                                  ক্রমিক #
-                                  {teacher.serial_number < 10
-                                    ? `0${teacher.serial_number}`
-                                    : teacher.serial_number}
-                                </span>
-                              )}
-
                               {teacher.needs_verification && (
                                 <span
                                   className="absolute top-3 right-3 bg-amber-50 text-amber-800 border border-amber-200 text-[9px] font-bold px-1.5 py-0.5 rounded"
@@ -374,7 +365,7 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
                                 </span>
                               )}
 
-                              <div className="relative w-24 h-24 mx-auto mt-4 mb-3 rounded-full overflow-hidden bg-gradient-to-tr from-sky-50 to-slate-100 border-2 border-sky-100 shadow-inner group-hover:scale-105 transition-transform duration-300">
+                              <div className="relative w-24 h-24 mx-auto mt-2 mb-3 rounded-full overflow-hidden bg-gradient-to-tr from-sky-50 to-slate-100 border-2 border-sky-100 shadow-inner group-hover:scale-105 transition-transform duration-300">
                                 {teacher.photo_url && !brokenPhotoIds[teacher.id] ? (
                                   <Image
                                     src={teacher.photo_url}

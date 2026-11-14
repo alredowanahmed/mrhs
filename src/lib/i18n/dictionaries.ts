@@ -140,6 +140,18 @@ export interface SchoolDictionary {
     minarDesc: string;
     multimediaTitle: string;
     multimediaDesc: string;
+    coCurricularSectionTitle: string;
+    coCurricularSectionSubtitle: string;
+    debatingTitle: string;
+    debatingDesc: string;
+    coCurricularTitle: string;
+    coCurricularDesc: string;
+    englishOlympiadTitle: string;
+    englishOlympiadDesc: string;
+    mathOlympiadTitle: string;
+    mathOlympiadDesc: string;
+    scoutsTitle: string;
+    scoutsDesc: string;
   };
   administration: {
     sectionTitle: string;
@@ -365,8 +377,8 @@ export const dictionaries: Record<Language, SchoolDictionary> = {
       sectionSubtitle: 'শিক্ষার্থীদের মানসিক ও শারীরিক বিকাশে প্রায় ৪.৫০ একরের সুরম্য ও সমৃদ্ধ ক্যাম্পাস',
       labTitle: 'বিজ্ঞান গবেষণাগার',
       labDesc: 'পদার্থ, রসায়ন ও জীববিজ্ঞানের প্রয়োজনীয় যন্ত্রপাতি ও পরীক্ষার সুবিধাসহ সুসজ্জিত পৃথক ল্যাব।',
-      computerLabTitle: 'শেখ রাসেল ডিজিটাল ও আইসিটি ল্যাব',
-      computerLabDesc: 'শিক্ষার্থীদের তথ্যপ্রযুক্তি দক্ষতা বৃদ্ধি এবং কম্পিউটার প্রোগ্রামিং শেখার আধুনিক কম্পিউটার সুবিধা।',
+      computerLabTitle: 'ডিজিটাল ও আইটি ল্যাব',
+      computerLabDesc: 'শিক্ষার্থীদের তথ্যপ্রযুক্তি দক্ষতা বৃদ্ধি এবং কম্পিউটার প্রোগ্রামিং শেখার আধুনিক ডিজিটাল ও আইটি ল্যাব সুবিধা।',
       libraryTitle: 'কেন্দ্রীয় পাঠাগার',
       libraryDesc: 'পাঠ্যবই, রেফারেন্স গ্রন্থ, বিশ্বকোষ, সাহিত্য ও মননশীল বইয়ের সমৃদ্ধ সমাহার।',
       fieldTitle: 'বিশাল খেলার মাঠ',
@@ -374,7 +386,19 @@ export const dictionaries: Record<Language, SchoolDictionary> = {
       minarTitle: 'শহীদ মিনার',
       minarDesc: 'মহান ভাষা আন্দোলনের অমর শহীদদের স্মরণে ক্যাম্পাসে নির্মিত শ্রদ্ধার স্মারক।',
       multimediaTitle: 'মাল্টিমিডিয়া ক্লাসরুম',
-      multimediaDesc: 'প্রজেক্টর ও ডিজিটাল কনটেন্টের মাধ্যমে শিক্ষার্থীদের জন্য আনন্দময় ও ভিজ্যুয়াল শিখন ব্যবস্থা।'
+      multimediaDesc: 'প্রজেক্টর ও ডিজিটাল কনটেন্টের মাধ্যমে শিক্ষার্থীদের জন্য আনন্দময় ও ভিজ্যুয়াল শিখন ব্যবস্থা।',
+      coCurricularSectionTitle: 'বিদ্যালয়ের বিশেষ ফিচার ও সহপাঠক্রমিক কার্যক্রম',
+      coCurricularSectionSubtitle: 'পাঠ্যবইয়ের পাশাপাশি ভাষা দক্ষতা, মেধা বিকাশ, অলিম্পিয়াড ও নেতৃত্ব গঠনে নিয়মিত কার্যক্রম',
+      debatingTitle: 'ইংলিশ ডিবেটিং ক্লাস ও ক্লাব (English Debating Class)',
+      debatingDesc: 'শিক্ষার্থীদের ইংরেজি ভাষায় দক্ষতা, উচ্চারণ, উপস্থিত বক্তৃতা ও বিতর্ক চর্চার জন্য নিয়মিত ইংলিশ ডিবেটিং ক্লাস ও ভাষা অনুশীলন সেশন।',
+      coCurricularTitle: 'কো-কারিকুলার অ্যাক্টিভিটিস (সহপাঠক্রমিক কার্যক্রম)',
+      coCurricularDesc: 'সাংস্কৃতিক অনুষ্ঠান, রচনা ও আবৃত্তি প্রতিযোগিতা, দেয়াল পত্রিকা, বিজ্ঞান মেলা ও সৃজনশীল ক্লাব কার্যক্রম।',
+      englishOlympiadTitle: 'ইংলিশ অলিম্পিয়াড (English Olympiad)',
+      englishOlympiadDesc: 'আঞ্চলিক ও জাতীয় পর্যায়ের ইংলিশ অলিম্পিয়াডে অংশগ্রহণের লক্ষ্যে শিক্ষার্থীদের গ্রামার, ভোকাবুলারি ও কম্প্রিহেনশন ভিত্তিক বিশেষ প্রস্তুতি।',
+      mathOlympiadTitle: 'ম্যাথ অলিম্পিয়াড (Math Olympiad)',
+      mathOlympiadDesc: 'গাণিতিক যুক্তি, সমস্যা সমাধান ও বিশ্লেষণাত্মক দক্ষতা বৃদ্ধির জন্য নিয়মিত ম্যাথ অলিম্পিয়াড অনুশীলন ও প্রতিযোগিতামূলক প্রশিক্ষণ।',
+      scoutsTitle: 'বাংলাদেশ স্কাউটস (Scouts)',
+      scoutsDesc: 'শিক্ষার্থীদের শৃঙ্খলা, আত্মনির্ভরশীলতা, প্রাথমিক চিকিৎসা, ক্যাম্পিং ও সমাজসেবামূলক নেতৃত্ব গঠনে সক্রিয় স্কুল স্কাউট ইউনিট।'
     },
     administration: {
       sectionTitle: 'প্রশাসন ও পরিচালনা পর্ষদ',
@@ -598,8 +622,8 @@ export const dictionaries: Record<Language, SchoolDictionary> = {
       sectionSubtitle: 'A 4.5-acre expansive campus designed for rigorous intellectual growth and healthy physical recreation',
       labTitle: 'Science Laboratories',
       labDesc: 'Dedicated, well-equipped experimental spaces for Physics, Chemistry, and Biological Sciences.',
-      computerLabTitle: 'Sheikh Russell Digital ICT Lab',
-      computerLabDesc: 'Modern computing infrastructure enabling computer literacy, coding basics, and multimedia education.',
+      computerLabTitle: 'Digital & IT Lab',
+      computerLabDesc: 'Modern computing and Digital IT Lab infrastructure enabling computer literacy, coding basics, and multimedia education.',
       libraryTitle: 'Central Library',
       libraryDesc: 'Curated collection of academic textbooks, reference works, literature, encyclopedias, and historical documents.',
       fieldTitle: 'Expansive Sports Ground',
@@ -607,7 +631,19 @@ export const dictionaries: Record<Language, SchoolDictionary> = {
       minarTitle: 'Shahid Minar',
       minarDesc: 'Campus memorial honoring the martyrs of the 1952 Language Movement.',
       multimediaTitle: 'Multimedia Classrooms',
-      multimediaDesc: 'Classrooms equipped with modern digital projection to deliver interactive, visual learning modules.'
+      multimediaDesc: 'Classrooms equipped with modern digital projection to deliver interactive, visual learning modules.',
+      coCurricularSectionTitle: 'School Features & Co-curricular Activities',
+      coCurricularSectionSubtitle: 'Enriching classroom academics with structured language practice, Olympiads, creativity, and scouting leadership',
+      debatingTitle: 'English Debating Class',
+      debatingDesc: 'Dedicated English debating classes and spoken practice workshops building students’ fluency, pronunciation, and critical articulation.',
+      coCurricularTitle: 'Co-curricular Activities',
+      coCurricularDesc: 'Cultural celebrations, recitation, essay competitions, science fairs, wall magazines, and creative clubs for holistic student growth.',
+      englishOlympiadTitle: 'English Olympiad',
+      englishOlympiadDesc: 'Structured mentorship in grammar, vocabulary, comprehension, and academic writing for regional and national English Olympiads.',
+      mathOlympiadTitle: 'Math Olympiad',
+      mathOlympiadDesc: 'Regular mathematical reasoning, logic, and problem-solving workshops preparing students for regional and national Math Olympiads.',
+      scoutsTitle: 'Bangladesh Scouts',
+      scoutsDesc: 'Active school Scout unit fostering discipline, first aid readiness, outdoor leadership, and community service values.'
     },
     administration: {
       sectionTitle: 'Administration & Governance',
