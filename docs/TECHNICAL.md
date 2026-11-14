@@ -49,8 +49,8 @@ This document records the technical architecture, runtime environment, data stor
 ## 3. Live Supabase Data Store, Storage & Revalidation Architecture
 
 The application uses Supabase PostgreSQL & Supabase Storage as the single source of truth in `src/lib/data/school-store.ts`:
-1. **Direct PostgreSQL Queries**:
-   - `getSchoolData()` queries Supabase directly with table-specific ordering and optional `onlyPublished` filtering.
+1. **Direct PostgreSQL Queries & Resilient Server Fallback**:
+   - `getSchoolData()` uses a stateless anonymous `publicSupabase` client (`persistSession: false`) for public reads so expired `localStorage` auth sessions or iframe lock contention never block public `teachers`/`notices` queries, with automatic fallback to `GET /api/public-data` (`src/app/api/public-data/route.ts`).
    - Zero static seed arrays, demo records, or `localStorage` fallback shadows; empty tables return `[]` cleanly.
    - `saveSchoolRecord()`, `updateSchoolRecord()`, and `deleteSchoolRecord()` mutate Supabase directly, throw real errors on failure, enforce single-active hero banners, and clean up associated Storage files on delete.
 2. **Supabase Storage Pipeline (`src/lib/supabase/storage.ts`)**:
@@ -107,6 +107,7 @@ npm run clean
 ## 7. Next.js Configuration Highlights (`next.config.ts`)
 
 - **`allowedDevOrigins`**: Configured for `*.run.app`, `localhost:3000` to prevent cross-origin dev server warnings and request drops in cloud preview environments.
+- **`distDir` / Build Output**: Standard plain `NextConfig` object outputting directly to `.next` for reliable deployment artifact packaging.
 - **`remotePatterns`**: Registered for `e.top4top.io`, `l.top4top.io`, `*.top4top.io`, `picsum.photos`, and `*.supabase.co` to support optimized image delivery via `next/image`.
 - **`transpilePackages`**: Includes `motion` for proper Next.js 15 App Router compilation.
 - **`redirects`**: Maps `/admin` → `/admin/dashboard`.

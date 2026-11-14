@@ -1,4 +1,4 @@
-import { supabase, isSupabaseConfigured } from '@/lib/supabase/client';
+import { supabase, publicSupabase, isSupabaseConfigured } from '@/lib/supabase/client';
 import { broadcastTableUpdate, RealtimeTable } from '@/lib/supabase/realtime';
 import { deleteStorageObjectByUrl } from '@/lib/supabase/storage';
 
@@ -11,6 +11,9 @@ export interface TeacherRecord {
   designation_en: string;
   department: string;
   subject?: string | null;
+  subject_bn?: string | null;
+  subject_en?: string | null;
+  teaching_subject?: string | null;
   bio?: string | null;
   qualification_bn?: string | null;
   qualification_en?: string | null;
@@ -123,6 +126,8 @@ export interface SchoolSettingsRecord {
 
 // One-time cleanup of any legacy localStorage seed/shadow caches in visitors' browsers
 let legacyCacheCleared = false;
+let schoolSettingsTableMissing = false;
+
 function clearLegacyLocalStoreCache(): void {
   if (legacyCacheCleared || typeof window === 'undefined') return;
   legacyCacheCleared = true;
@@ -149,6 +154,33 @@ async function triggerNextRevalidation(): Promise<void> {
   }
 }
 
+const PUBLIC_PROXY_TABLES = new Set<RealtimeTable>([
+  'teachers',
+  'notices',
+  'gallery_media',
+  'public_downloads',
+  'news_articles',
+  'events',
+  'school_settings',
+]);
+
+async function fetchPublicViaApiProxy<T>(table: RealtimeTable): Promise<T[] | null> {
+  if (typeof window === 'undefined' || !PUBLIC_PROXY_TABLES.has(table)) {
+    return null;
+  }
+  try {
+    const res = await fetch(`/api/public-data?table=${encodeURIComponent(table)}`, {
+      method: 'GET',
+      cache: 'no-store',
+    });
+    if (!res.ok) return null;
+    const json = await res.json();
+    return Array.isArray(json?.data) ? (json.data as T[]) : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface FetchSchoolDataOptions {
   onlyPublished?: boolean;
   throwOnError?: boolean;
@@ -156,8 +188,8 @@ export interface FetchSchoolDataOptions {
 
 /**
  * Fetches live records directly from Supabase PostgreSQL.
- * Supabase is the single source of truth: returns [] when a table is empty,
- * with zero static/seed/localStorage fallbacks.
+ * Uses stateless anonymous client for public reads (immune to expired localStorage JWTs),
+ * with automatic Next.js /api/public-data fallback if browser-direct requests fail.
  */
 export async function getSchoolData<T>(
   table: RealtimeTable,
@@ -165,67 +197,113 @@ export async function getSchoolData<T>(
 ): Promise<T[]> {
   clearLegacyLocalStoreCache();
 
+  if (table === 'school_settings' && schoolSettingsTableMissing) {
+    return [];
+  }
+
+  const isPublicRead =
+    Boolean(options?.onlyPublished) ||
+    table === 'school_settings' ||
+    table === 'public_downloads' ||
+    table === 'events';
+
   if (!isSupabaseConfigured) {
+    if (isPublicRead) {
+      const proxied = await fetchPublicViaApiProxy<T>(table);
+      if (proxied !== null) return proxied;
+    }
     return [];
   }
 
-  let query = (supabase.from(table) as any).select('*');
+  const client = isPublicRead ? publicSupabase : supabase;
 
-  if (table === 'teachers') {
-    if (options?.onlyPublished) {
-      query = query.eq('is_active', true).eq('is_published', true);
-    }
-    query = query
-      .order('display_order', { ascending: true })
-      .order('serial_number', { ascending: true });
-  } else if (table === 'notices') {
-    if (options?.onlyPublished) {
-      query = query.eq('status', 'published');
-    }
-    query = query
-      .order('is_pinned', { ascending: false })
-      .order('published_at', { ascending: false });
-  } else if (table === 'gallery_media') {
-    if (options?.onlyPublished) {
-      query = query.eq('is_published', true).eq('approval_status', 'approved');
-    }
-    query = query
-      .order('is_hero', { ascending: false })
-      .order('uploaded_at', { ascending: false });
-  } else if (table === 'public_downloads') {
-    query = query.order('created_at', { ascending: false });
-  } else if (table === 'news_articles') {
-    if (options?.onlyPublished) {
-      query = query.eq('status', 'published');
-    }
-    query = query.order('published_at', { ascending: false });
-  } else if (table === 'events') {
-    query = query.order('start_date', { ascending: true });
-  } else if (table === 'student_admissions') {
-    query = query.order('submission_date', { ascending: false });
-  } else if (table === 'contact_messages') {
-    query = query.order('created_at', { ascending: false });
-  } else if (table === 'school_settings') {
-    query = query.order('updated_at', { ascending: false }).limit(1);
-  }
+  try {
+    let query = (client.from(table) as any).select('*');
 
-  const { data, error } = await query;
+    if (table === 'teachers') {
+      if (options?.onlyPublished) {
+        query = query.eq('is_active', true).or('is_published.eq.true,is_published.is.null');
+      }
+      query = query
+        .order('display_order', { ascending: true })
+        .order('serial_number', { ascending: true });
+    } else if (table === 'notices') {
+      if (options?.onlyPublished) {
+        query = query.eq('status', 'published');
+      }
+      query = query
+        .order('is_pinned', { ascending: false })
+        .order('published_at', { ascending: false });
+    } else if (table === 'gallery_media') {
+      if (options?.onlyPublished) {
+        query = query.eq('is_published', true).eq('approval_status', 'approved');
+      }
+      query = query
+        .order('is_hero', { ascending: false })
+        .order('uploaded_at', { ascending: false });
+    } else if (table === 'public_downloads') {
+      query = query.order('created_at', { ascending: false });
+    } else if (table === 'news_articles') {
+      if (options?.onlyPublished) {
+        query = query.eq('status', 'published');
+      }
+      query = query.order('published_at', { ascending: false });
+    } else if (table === 'events') {
+      query = query.order('start_date', { ascending: true });
+    } else if (table === 'student_admissions') {
+      query = query.order('submission_date', { ascending: false });
+    } else if (table === 'contact_messages') {
+      query = query.order('created_at', { ascending: false });
+    } else if (table === 'school_settings') {
+      query = query.order('updated_at', { ascending: false }).limit(1);
+    }
 
-  if (error) {
-    // Gracefully handle optional settings table if migration 008 hasn't been applied yet
-    const isMissingTable =
-      table === 'school_settings' &&
-      (error.code === '42P01' || error.code === 'PGRST205' || error.message?.includes('school_settings'));
-    if (!isMissingTable) {
+    const { data, error } = await query;
+
+    if (error) {
+      // Gracefully handle optional settings table if migration 008 hasn't been applied yet
+      const isMissingTable =
+        table === 'school_settings' &&
+        (error.code === '42P01' ||
+          error.code === 'PGRST205' ||
+          error.message?.includes('school_settings'));
+
+      if (isMissingTable) {
+        schoolSettingsTableMissing = true;
+        return [];
+      }
+
+      if (isPublicRead) {
+        const proxied = await fetchPublicViaApiProxy<T>(table);
+        if (proxied !== null) return proxied;
+      }
+
       console.error(`Supabase query failed for ${table}:`, error);
+      if (options?.throwOnError) {
+        throw new Error(error.message || `Failed to load ${table}`);
+      }
+      return [];
     }
-    if (options?.throwOnError && !isMissingTable) {
-      throw new Error(error.message || `Failed to load ${table}`);
+
+    const rows = Array.isArray(data) ? data : [];
+    if (isPublicRead && table === 'teachers') {
+      return rows.map((row: Record<string, any>) => {
+        const { phone: _phone, mobile_number: _mobile, ...publicRow } = row;
+        return publicRow as T;
+      });
+    }
+    return rows as T[];
+  } catch (err: any) {
+    if (isPublicRead) {
+      const proxied = await fetchPublicViaApiProxy<T>(table);
+      if (proxied !== null) return proxied;
+    }
+    console.error(`Supabase query exception for ${table}:`, err);
+    if (options?.throwOnError) {
+      throw new Error(err?.message || `Failed to load ${table}`);
     }
     return [];
   }
-
-  return Array.isArray(data) ? (data as T[]) : [];
 }
 
 export const DEFAULT_SETTINGS_ID = '00000000-0000-0000-0000-000000000001';

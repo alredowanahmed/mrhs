@@ -40,65 +40,67 @@ This document lists all verified features, user roles, public and administrative
 - **Source**: `src/components/Noticeboard.tsx`, `src/components/NoticeTicker.tsx`, `src/lib/data/use-header-data.ts`
 - **Details**:
   - Thin notice ticker rendered below the main navigation bar across all public routes, synced in real time to the latest published/pinned circular in Supabase `notices` and linked directly to `/notices`.
-  - Tabbed category filter (`all`, `academic`, `exam`, `admission`, `administrative`).
-  - Pinned notice prioritization with amber highlight.
-  - Expand/collapse notice details and direct PDF downloads (Dhaka Board 2026 circulars, Center Code 848 gazette).
-  - Wired to unified school store with live cross-tab and database sync.
+  - Homepage renders concise `isHighlight` mode (top 3 notices + CTA to `/notices`); `/notices` renders full archive with tabbed category filters (`all`, `academic`, `exam`, `admission`, `administrative`).
+  - Pinned notice prioritization with amber highlight, expand/collapse notice details, and direct PDF downloads.
 
-### 2.4 History & Dual-Founder Heritage Narrative
+### 2.4 History, Institutional Motto & Dual-Founder Heritage Narrative
 - **Status**: IMPLEMENTED
-- **Source**: `src/components/AboutHeritage.tsx`
+- **Source**: `src/components/AboutHeritage.tsx`, `src/app/about/page.tsx`
 - **Details**:
-  - Documents the 1937 establishment in Bandar Upazila.
-  - Dual historical narrative presentation (Honoring local patrons Alhaj Abdur Rahman & local community records) ensuring strict historical integrity without taking arbitrary unverified sides.
-  - Institutional benchmarks (EIIN 112380, co-education, 4.50-acre land).
+  - Homepage renders concise `isHighlight` overview (official motto `"মনুষ্যত্বের অর্জনের জন্য শিক্ষা"`, intro summary, 4 key metrics, and CTA to `/about`).
+  - Dedicated `/about` route renders the complete chronological heritage timeline (`1930` → `1937` → `1971+` → present ~4,000 students, 20+ classrooms, 47 posts), dual historical narrative presentation (Alhaj Abdur Rahman Bhuiyan & Mohammad Israfil), annual magazine `"বাঙালির বাংলা"`, and Mission/Vision/Core Values.
 
-### 2.5 Secondary Academics & 3 Educational Streams
+### 2.5 Secondary Academics, Grading Scale & Examination Schedule
 - **Status**: IMPLEMENTED
-- **Source**: `src/components/Academics.tsx`
+- **Source**: `src/components/Academics.tsx`, `src/app/academics/page.tsx`
 - **Details**:
-  - Secondary scope: Classes 6 through 10 under National Curriculum (NCTB / BISE Dhaka).
-  - Stream cards for Science (বিজ্ঞান), Business Studies (ব্যবসায় শিক্ষা), and Humanities (মানবিক) with core subject breakdowns and lab prerequisites.
+  - Homepage renders concise `isHighlight` preview of the 3 academic streams (Science, Business Studies, Humanities) + 2026 achievement highlight & CTA to `/academics`.
+  - Dedicated `/academics` route renders full subject breakdowns, internal & SSC examination schedule, official `eboardresults.com` tracking (`EIIN: 112380`), verified Dhaka Board PDF gazettes, 7-tier GPA scale (`A+ 5.00` through `F 0.00`), and 2026 Chess achievement spotlight.
 
-### 2.6 Online Student Admission Application Portal
+### 2.6 Admissions Guidelines, Dress Code, MPO Stipends & Online Portal
 - **Status**: IMPLEMENTED
-- **Source**: `src/components/AdmissionPortalView.tsx`, `src/app/admission-portal/page.tsx`
+- **Source**: `src/components/Admissions.tsx`, `src/components/AdmissionPortalView.tsx`, `src/app/admission-portal/page.tsx`
 - **Details**:
-  - Comprehensive student application form (Bangla & English names, birth reg. number, class selection 6–9, father/mother NID, guardian phone, previous GPA).
-  - Student passport-size photo upload directly to Supabase Storage (`gallery` bucket `admissions/` folder), stored in `student_photo_url` and displayed on submission receipts and application tracking cards.
-  - Generates unique application tracking number (e.g., `MRHS-2026-XXXX`).
-  - Live application status search lookup by application number.
-  - Link out to central government digital lottery portal (`gsa.teletalk.com.bd`).
+  - Homepage renders concise `isHighlight` preview (Class 6 Digital Lottery banner + 3-step summary + CTA to `/admission-portal`).
+  - Dedicated `/admission-portal` route hosts BOTH the interactive online admission form (`MRHS-2026-XXXX`, passport photo upload, status tracking) AND full admissions policies (Class 6–10 entry/TC rules, required documents, school uniform dress code, MPO tuition cap + `উপবৃত্তি` stipends, and interactive FAQ accordion).
 
-### 2.7 Campus Facilities & School Co-Curricular Features
+### 2.7 Campus Facilities, WASH & School Co-Curricular Features
 - **Status**: IMPLEMENTED
-- **Source**: `src/components/Facilities.tsx`, `src/lib/i18n/dictionaries.ts`
+- **Source**: `src/components/Facilities.tsx`, `src/app/facilities/page.tsx`, `src/lib/i18n/dictionaries.ts`
 - **Details**:
-  - Core campus infrastructure grid covering 6 facilities: General Science Lab, Digital & IT Lab, Central Library, 4.5-Acre Sports Field, Shahid Minar & Cultural Yard, and Multimedia Classrooms.
-  - Dedicated School Features & Co-curricular Activities section highlighting English Debating Class, Co-curricular Activities, English Olympiad, Math Olympiad, and Bangladesh Scouts.
+  - Homepage renders concise `isHighlight` preview (4 core campus facilities + co-curricular highlight strip + CTA to `/facilities`).
+  - Dedicated `/facilities` route renders all 8 campus facilities (including 20+ Academic Classrooms and Clean Drinking Water & WASH), 5 detailed co-curricular feature cards (English Debating Class, Co-curricular Activities, English Olympiad, Math Olympiad, Bangladesh Scouts), and 12 sports/cultural disciplines.
+
+### 2.7b Administration & Managing Committee Governance
+- **Status**: IMPLEMENTED
+- **Source**: `src/components/Administration.tsx`, `src/app/administration/page.tsx`
+- **Details**:
+  - Homepage renders concise `isHighlight` preview of Head Teacher's Office and Managing Committee + CTA to `/administration`.
+  - Dedicated `/administration` route renders the complete zero-fabrication transparency policy, 6-role statutory Managing Committee composition, NTRCA recruitment standard (47 posts), and 5 administrative wings.
 
 ### 2.8 Faculty & Staff Directory (Live Supabase Data)
 - **Status**: IMPLEMENTED
-- **Source**: `src/components/TeachersSection.tsx`, `src/app/teachers/page.tsx`
+- **Source**: `src/components/TeachersSection.tsx`, `src/app/teachers/page.tsx`, `src/app/api/public-data/route.ts`
 - **Details**:
   - Fetches active and published teachers dynamically from Supabase `teachers` table with zero static seed fallbacks.
-  - Displays uploaded teacher portraits from Supabase Storage (`photo_url`), designation, department, and qualifications.
-  - Live search by teacher name, department, or subject, plus department filter tabs.
-  - Real-time updates and deletions from Admin/Supervisor Dashboard propagate immediately.
+  - Homepage renders concise `isHighlight` preview (Head Teacher spotlight + 3 assistant cards + CTA to `/teachers`); `/teachers` displays the full 3-column desktop grid (`lg:grid-cols-3`) with large, crisp portrait frames (`object-cover object-top`).
+  - Automatically renders each teacher's teaching subject (`subject` / `subject_bn` / `subject_en`) on both Head Teacher and Assistant Teacher cards as soon as populated in Supabase or edited in Admin Dashboard.
+  - Strips personal phone numbers (`phone`, `mobile_number`) from public API/store reads and never displays teacher phone numbers on public pages (kept Admin-only).
+  - Live search by teacher name, designation, department, or subject, plus designation filter tabs and instant realtime Admin/Supervisor sync.
 
 ### 2.9 Verified Photographic Gallery & Media Archive
 - **Status**: IMPLEMENTED
 - **Source**: `src/components/GallerySection.tsx`, `src/app/gallery/page.tsx`
 - **Details**:
   - Fetches approved & published imagery directly from Supabase `gallery_media` and Supabase Storage.
-  - Category filter tabs and lightbox modal with zoom, copyright verification, and source attribution.
+  - Homepage renders concise `isHighlight` preview (top 3 photos + CTA to `/gallery`); `/gallery` renders full category filter tabs and lightbox modal with zoom, copyright verification, and source attribution.
 
 ### 2.10 Public Downloads Center
 - **Status**: IMPLEMENTED
 - **Source**: `src/components/DownloadsCenter.tsx`, `src/app/downloads/page.tsx`
 - **Details**:
   - Live query of `public_downloads` for Class Routines, Syllabi, Admission Criteria, Exam Notices, Academic Calendar.
-  - Filter by category tab with direct download links and download counter.
+  - Homepage renders concise `isHighlight` preview (top 4 files + CTA to `/downloads`); `/downloads` renders full category filter tabs and complete download table.
 
 ### 2.11 Community Trust & Alumni Testimonials
 - **Status**: IMPLEMENTED

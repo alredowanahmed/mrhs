@@ -6,7 +6,7 @@
 ### 1. In-Scope MVP Modules (Deliverables in Phase 1)
 1. **Public Portal Presentation Layer:**
    - **Header & Navigation:** Bilingual brand title, EIIN badge, desktop nav dropdowns, accessible mobile drawer.
-   - **Hero Section:** Official school crest (`madanpur_rahmania_high_school_logo_e8cc055b.png`), verified institutional details (Est. 1937, Madanpur, Bandar, Narayanganj), and quick call-to-actions.
+   - **Hero Section:** Official school crest (`madanpur_rahmania_high_school_logo_transparent.png`), verified institutional details (Est. 1937, Madanpur, Bandar, Narayanganj), and quick call-to-actions.
    - **Noticeboard Ticker & Feed:** Real-time filterable notices (All, Academic, Exam, Administration) with date, category, status, and PDF attachment download.
    - **About & Heritage:** Historical foundation, dual-narrative founder records (Abdur Rahman Bhuiyan / Mohammad Israfil), core values, mission and vision.
    - **Academics Section:** Classes 6-10 structure, Secondary NCTB curriculum, Science/Business/Humanities disciplines, academic calendar.

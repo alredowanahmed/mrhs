@@ -1,6 +1,6 @@
 'use client';
 
-import { supabase } from './client';
+import { supabase, isSupabaseConfigured } from './client';
 
 export type RealtimeTable = 
   | 'gallery_media' 
@@ -24,20 +24,27 @@ export function subscribeToTable(
 ): () => void {
   let isCleanedUp = false;
 
-  // 1. Supabase Postgres Realtime Channel
-  const channelName = `realtime:${tableName}:${Math.random().toString(36).slice(2, 8)}`;
-  const channel = supabase
-    .channel(channelName)
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: tableName },
-      () => {
-        if (!isCleanedUp) {
-          onChange();
-        }
-      }
-    )
-    .subscribe();
+  // 1. Supabase Postgres Realtime Channel (guarded for restricted iframe contexts)
+  let channel: ReturnType<typeof supabase.channel> | null = null;
+  if (isSupabaseConfigured) {
+    try {
+      const channelName = `realtime:${tableName}:${Math.random().toString(36).slice(2, 8)}`;
+      channel = supabase
+        .channel(channelName)
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: tableName },
+          () => {
+            if (!isCleanedUp) {
+              onChange();
+            }
+          }
+        )
+        .subscribe();
+    } catch {
+      channel = null;
+    }
+  }
 
   // 2. BroadcastChannel for instant cross-tab sync
   let broadcast: BroadcastChannel | null = null;
@@ -74,7 +81,9 @@ export function subscribeToTable(
   // Cleanup handler
   return () => {
     isCleanedUp = true;
-    supabase.removeChannel(channel).catch(() => {});
+    if (channel) {
+      supabase.removeChannel(channel).catch(() => {});
+    }
     if (broadcast) {
       broadcast.close();
     }

@@ -43,10 +43,10 @@ Use this matrix to jump directly to the documentation and code needed for any in
 
 | Route Path | Type | Purpose | Component Used |
 |---|---|---|---|
-| `/` | Public (Static) | Institutional homepage (Hero, Accreditation Rail, Notices, History, Academics, Admissions, Facilities, Faculty Highlights, Gallery, Downloads, Testimonials, CTA, Contact) | `src/app/page.tsx` assembling `/src/components/*` |
-| `/about` | Public (Static) | 89-Year Institutional History, dual-founder historical integrity narrative | `src/components/AboutHeritage.tsx` |
-| `/academics` | Public (Static) | Secondary classes 6–10 curriculum, 3 streams (Science, Business, Humanities) | `src/components/Academics.tsx` |
-| `/admission-portal` | Public (Interactive) | Online student admission application form (with student photo upload) & tracking search | `src/components/AdmissionPortalView.tsx` |
+| `/` | Public (Static) | Institutional homepage with concise `isHighlight` previews (Hero, Accreditation Rail, Notices, Heritage, Academics, Admissions, Facilities, Governance, Faculty, Gallery, Downloads, Testimonials, CTA) linking to full subpages | `src/app/page.tsx` assembling `/src/components/*` |
+| `/about` | Public (Static) | 89-Year Institutional History, milestones, dual-founder historical integrity narrative | `src/components/AboutHeritage.tsx` |
+| `/academics` | Public (Static) | Secondary classes 6–10 curriculum, 3 streams, exam calendar, 7-tier GPA scale | `src/components/Academics.tsx` |
+| `/admission-portal` | Public (Interactive) | Online student admission form & status tracking + full admission rules, uniform, stipends & FAQ | `src/components/AdmissionPortalView.tsx`, `src/components/Admissions.tsx` |
 | `/facilities` | Public (Static) | 4.50-acre campus facilities (Science Lab, ICT Lab, Library, Field, Minar) | `src/components/Facilities.tsx` |
 | `/teachers` | Public (Interactive) | Dynamic directory of active/published faculty & staff from Supabase | `src/components/TeachersSection.tsx` |
 | `/administration` | Public (Static) | Governing body structure & anti-fabrication institutional transparency statement | `src/components/Administration.tsx` |

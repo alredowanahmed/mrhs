@@ -14,7 +14,7 @@
 - **Zero-Pill Discipline:**
   - Metadata, dates, and taxonomies use clean, unboxed text separated by bullets (`·`) or slashes (`/`), avoiding generic AI pill containers.
 - **Top-Bar Contract Compliance:**
-  - Zone 1: Authentic school crest (`madanpur_rahmania_high_school_logo_e8cc055b.png`) + School Name + Verified EIIN 112380.
+  - Zone 1: Authentic school crest (`madanpur_rahmania_high_school_logo_transparent.png`) + School Name + Verified EIIN 112380.
   - Zone 2: Single-line semantic navigation links with clean hover underlines.
   - Zone 3: Accessibility tools + Bilingual Switcher (বাংলা / English) + Portal Login CTA.
 

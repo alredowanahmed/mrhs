@@ -36,7 +36,7 @@ Configured on root layout and page templates:
     "latitude": "23.6874",
     "longitude": "90.5471"
   },
-  "logo": "https://madanpur-rahmania.edu.bd/assets/aistudio/madanpur_rahmania_high_school_logo_e8cc055b.png",
+  "logo": "https://madanpur-rahmania.edu.bd/assets/aistudio/madanpur_rahmania_high_school_logo_transparent.png",
   "url": "https://madanpur-rahmania.edu.bd",
   "description": "Official institutional portal of Madanpur Rahmania High School (EIIN 112380), Est. 1937 in Bandar, Narayanganj. Secondary education under Board of Intermediate and Secondary Education, Dhaka."
 }

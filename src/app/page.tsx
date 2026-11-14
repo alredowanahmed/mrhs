@@ -15,7 +15,6 @@ import { Administration } from '@/components/Administration';
 import { TeachersSection } from '@/components/TeachersSection';
 import { GallerySection } from '@/components/GallerySection';
 import { DownloadsCenter } from '@/components/DownloadsCenter';
-import { ContactSection } from '@/components/ContactSection';
 import { TestimonialsSection } from '@/components/TestimonialsSection';
 import { CallToAction } from '@/components/CallToAction';
 import { Footer } from '@/components/Footer';
@@ -48,41 +47,38 @@ export default function HomePage() {
         {/* Institutional Accreditation & Affiliation Rail */}
         <AccreditationRail />
 
-        {/* Live Filterable Noticeboard */}
-        <Noticeboard />
+        {/* Live Noticeboard Highlights (top 3 circulars -> /notices) */}
+        <Noticeboard isHighlight={true} />
 
-        {/* School Foundation & Dual Heritage Narrative */}
-        <AboutHeritage />
+        {/* School Heritage Summary (-> /about) */}
+        <AboutHeritage isHighlight={true} />
 
-        {/* Classes 6-10 Curricula & Academic Streams */}
-        <Academics />
+        {/* Secondary Streams Overview (-> /academics) */}
+        <Academics isHighlight={true} />
 
-        {/* Admissions Procedures & Digital Lottery Guidance */}
-        <Admissions />
+        {/* Admissions & Digital Lottery Highlight (-> /admission-portal) */}
+        <Admissions isHighlight={true} />
 
-        {/* 4.5-Acre Campus & Facilities */}
-        <Facilities />
+        {/* Campus Facilities & Co-Curricular Highlight (-> /facilities) */}
+        <Facilities isHighlight={true} />
 
-        {/* Governance & Administration with Zero-Fabrication Protocol */}
-        <Administration />
+        {/* Governance & Administration Highlight (-> /administration) */}
+        <Administration isHighlight={true} />
 
-        {/* Teacher Highlights Section on Homepage */}
+        {/* Teacher Highlights Section on Homepage (-> /teachers) */}
         <TeachersSection isHighlight={true} />
 
-        {/* Verified Photo & Media Gallery */}
-        <GallerySection />
+        {/* Verified Photo & Media Gallery Highlights (-> /gallery) */}
+        <GallerySection isHighlight={true} />
 
-        {/* Public Downloads (Syllabi, Routines, Forms) */}
-        <DownloadsCenter />
+        {/* Public Downloads Highlights (-> /downloads) */}
+        <DownloadsCenter isHighlight={true} />
 
         {/* Community Trust & Alumni Testimonials */}
         <TestimonialsSection />
 
-        {/* Admissions 2026 Call to Action */}
+        {/* Admissions 2026 & Contact Call to Action (-> /admission-portal & /contact) */}
         <CallToAction />
-
-        {/* Contact Coordinates & Feedback Form */}
-        <ContactSection />
       </main>
 
       {/* Institutional Footer */}

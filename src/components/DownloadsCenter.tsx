@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useI18n } from '@/lib/i18n/context';
-import { Download, FileText } from 'lucide-react';
+import { Download, FileText, ArrowRight } from 'lucide-react';
 import { subscribeToTable } from '@/lib/supabase/realtime';
 import { getSchoolData, DownloadRecord } from '@/lib/data/school-store';
 
@@ -15,7 +16,11 @@ interface DownloadItem {
   file_url: string;
 }
 
-export function DownloadsCenter() {
+interface DownloadsCenterProps {
+  isHighlight?: boolean;
+}
+
+export function DownloadsCenter({ isHighlight = false }: DownloadsCenterProps) {
   const { t, locale } = useI18n();
   const [activeTab, setActiveTab] = useState<string>('all');
   const [downloads, setDownloads] = useState<DownloadItem[]>([]);
@@ -89,21 +94,35 @@ export function DownloadsCenter() {
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-1 bg-slate-100 p-1 rounded-lg">
-            {tabs.map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
-                  activeTab === tab.id
-                    ? 'bg-[#0F2C59] text-white shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+          {isHighlight ? (
+            <Link
+              href="/downloads"
+              className="inline-flex items-center gap-2 bg-[#0F2C59] hover:bg-[#163e7c] text-white px-5 py-2.5 rounded-xl text-xs font-bold transition-all shadow-sm shrink-0 whitespace-nowrap"
+            >
+              <span>
+                {locale === 'en'
+                  ? `View All Downloads (${downloads.length})`
+                  : `সকল নথি ও সিলেবাস দেখুন (${downloads.length})`}
+              </span>
+              <ArrowRight className="w-4 h-4 text-amber-400" />
+            </Link>
+          ) : (
+            <div className="flex flex-wrap gap-1 bg-slate-100 p-1 rounded-lg">
+              {tabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
+                    activeTab === tab.id
+                      ? 'bg-[#0F2C59] text-white shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
@@ -139,7 +158,7 @@ export function DownloadsCenter() {
                     </td>
                   </tr>
                 ) : (
-                  filteredDownloads.map((item) => {
+                  (isHighlight ? filteredDownloads.slice(0, 4) : filteredDownloads).map((item) => {
                     const title = locale === 'bn' ? item.title_bn : item.title_en;
                     return (
                       <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">

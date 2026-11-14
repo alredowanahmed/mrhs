@@ -55,7 +55,6 @@ import {
   resolveStorageUrl,
 } from '@/lib/supabase/storage';
 import { GALLERY_CATEGORIES, type GalleryMediaItem } from '@/components/GallerySection';
-import type { TeacherItem } from '@/components/TeachersSection';
 import {
   getSchoolData,
   saveSchoolRecord,
@@ -64,6 +63,7 @@ import {
   upsertSchoolSettings,
   DEFAULT_SETTINGS_ID,
   type SchoolSettingsRecord,
+  type TeacherRecord as TeacherItem,
 } from '@/lib/data/school-store';
 
 export default function AdminDashboardPage() {
@@ -220,6 +220,7 @@ export default function AdminDashboardPage() {
     designation_bn: '',
     designation_en: '',
     department: 'সাধারণ (General)',
+    subject: '',
     qualification_bn: '',
     qualification_en: '',
     photo_url: '',
@@ -348,6 +349,7 @@ export default function AdminDashboardPage() {
       designation_bn: teacherForm.designation_bn,
       designation_en: teacherForm.designation_en || teacherForm.designation_bn,
       department: teacherForm.department,
+      subject: teacherForm.subject?.trim() || null,
       qualification_bn: teacherForm.qualification_bn || null,
       qualification_en: teacherForm.qualification_en || null,
       photo_url: teacherForm.photo_url || null,
@@ -373,6 +375,7 @@ export default function AdminDashboardPage() {
         designation_bn: '',
         designation_en: '',
         department: 'বিজ্ঞান (Science)',
+        subject: '',
         qualification_bn: '',
         qualification_en: '',
         photo_url: '',
@@ -461,6 +464,7 @@ export default function AdminDashboardPage() {
     try {
       const updatedTeacher = {
         ...editingTeacher,
+        subject: editingTeacher.subject?.trim() || null,
         qualification_bn: editingTeacher.qualification_bn || null,
         photo_url: editingTeacher.photo_url || null,
         phone: editingTeacher.phone || null,
@@ -480,6 +484,7 @@ export default function AdminDashboardPage() {
         designation_bn: updatedTeacher.designation_bn,
         designation_en: updatedTeacher.designation_en,
         department: updatedTeacher.department,
+        subject: updatedTeacher.subject,
         qualification_bn: updatedTeacher.qualification_bn,
         photo_url: updatedTeacher.photo_url,
         phone: updatedTeacher.phone,
@@ -504,6 +509,8 @@ export default function AdminDashboardPage() {
         teacherSearch.trim() === '' ||
         t.name_bn.toLowerCase().includes(teacherSearch.toLowerCase()) ||
         t.name_en.toLowerCase().includes(teacherSearch.toLowerCase()) ||
+        (t.subject && t.subject.toLowerCase().includes(teacherSearch.toLowerCase())) ||
+        (t.department && t.department.toLowerCase().includes(teacherSearch.toLowerCase())) ||
         (t.serial_number && t.serial_number.toString().includes(teacherSearch.trim())) ||
         (t.phone && t.phone.includes(teacherSearch.trim())) ||
         (t.mobile_number && t.mobile_number.includes(teacherSearch.trim()));
@@ -1731,6 +1738,11 @@ export default function AdminDashboardPage() {
                           }`}>
                             {teacher.designation_bn}
                           </span>
+                          {teacher.subject && (
+                            <div className="text-[11px] font-medium text-emerald-300 mt-1.5">
+                              বিষয়: {teacher.subject}
+                            </div>
+                          )}
                         </td>
                         <td className="px-6 py-4 font-mono text-[11px] text-amber-300">
                           <div className="flex items-center gap-1.5">
@@ -2958,15 +2970,27 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-slate-300 font-semibold mb-1">শিক্ষাগত যোগ্যতা (বাংলায়)</label>
-                <input
-                  type="text"
-                  value={teacherForm.qualification_bn}
-                  onChange={(e) => setTeacherForm({ ...teacherForm, qualification_bn: e.target.value })}
-                  placeholder="যেমন: এম.এসসি (পদার্থবিজ্ঞান), বি.এড"
-                  className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">পাঠদানের বিষয় (Teaching Subject)</label>
+                  <input
+                    type="text"
+                    value={teacherForm.subject}
+                    onChange={(e) => setTeacherForm({ ...teacherForm, subject: e.target.value })}
+                    placeholder="যেমন: গণিত, ইংরেজি, পদার্থবিজ্ঞান"
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">শিক্ষাগত যোগ্যতা (বাংলায়)</label>
+                  <input
+                    type="text"
+                    value={teacherForm.qualification_bn}
+                    onChange={(e) => setTeacherForm({ ...teacherForm, qualification_bn: e.target.value })}
+                    placeholder="যেমন: এম.এসসি (পদার্থবিজ্ঞান), বি.এড"
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -3178,15 +3202,26 @@ export default function AdminDashboardPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-300 font-semibold mb-1">শিক্ষাগত যোগ্যতা</label>
+                  <label className="block text-slate-300 font-semibold mb-1">পাঠদানের বিষয় (Teaching Subject)</label>
                   <input
                     type="text"
-                    value={editingTeacher.qualification_bn || ''}
-                    onChange={(e) => setEditingTeacher({ ...editingTeacher, qualification_bn: e.target.value })}
-                    placeholder="যেমন: বি.এস.সি, বি.এড"
+                    value={editingTeacher.subject || ''}
+                    onChange={(e) => setEditingTeacher({ ...editingTeacher, subject: e.target.value })}
+                    placeholder="যেমন: গণিত, বাংলা, ইংরেজি"
                     className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-slate-300 font-semibold mb-1">শিক্ষাগত যোগ্যতা</label>
+                <input
+                  type="text"
+                  value={editingTeacher.qualification_bn || ''}
+                  onChange={(e) => setEditingTeacher({ ...editingTeacher, qualification_bn: e.target.value })}
+                  placeholder="যেমন: বি.এস.সি, বি.এড"
+                  className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white"
+                />
               </div>
 
               <div>

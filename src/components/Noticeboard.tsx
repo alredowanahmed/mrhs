@@ -1,49 +1,77 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useI18n } from '@/lib/i18n/context';
 import { formatDate } from '@/lib/utils';
-import { FileText, Download, Calendar, Tag, ChevronDown, CheckCircle2 } from 'lucide-react';
+import { FileText, Download, Calendar, Tag, ChevronDown, CheckCircle2, ArrowRight } from 'lucide-react';
 import { subscribeToTable } from '@/lib/supabase/realtime';
 import { getSchoolData, NoticeRecord } from '@/lib/data/school-store';
 
 export type NoticeItem = NoticeRecord;
 
-export function Noticeboard() {
+interface NoticeboardProps {
+  isHighlight?: boolean;
+}
+
+export function Noticeboard({ isHighlight = false }: NoticeboardProps) {
   const { t, locale } = useI18n();
   const [activeCategory, setActiveCategory] = useState<string>('all');
   const [expandedNoticeId, setExpandedNoticeId] = useState<string | null>(null);
   const [notices, setNotices] = useState<NoticeItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+
+  const loadNotices = React.useCallback(async () => {
+    try {
+      const data = await getSchoolData<NoticeItem>('notices', {
+        onlyPublished: true,
+        throwOnError: true,
+      });
+      setFetchError(null);
+      setNotices(data);
+    } catch (err: any) {
+      console.warn('Noticeboard fetch note:', err);
+      setFetchError(err?.message || 'Database connection failed');
+      setNotices([]);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
 
-    async function loadNotices() {
+    async function runInitialFetch() {
       try {
-        const data = await getSchoolData<NoticeItem>('notices', { onlyPublished: true });
-        if (isMounted) {
-          setNotices(data);
-        }
-      } catch (err) {
+        const data = await getSchoolData<NoticeItem>('notices', {
+          onlyPublished: true,
+          throwOnError: true,
+        });
+        if (!isMounted) return;
+        setFetchError(null);
+        setNotices(data);
+      } catch (err: any) {
         console.warn('Noticeboard fetch note:', err);
-        if (isMounted) setNotices([]);
+        if (!isMounted) return;
+        setFetchError(err?.message || 'Database connection failed');
+        setNotices([]);
       } finally {
         if (isMounted) setIsLoading(false);
       }
     }
 
-    loadNotices();
+    void runInitialFetch();
 
     const unsubscribe = subscribeToTable('notices', () => {
-      loadNotices();
+      if (isMounted) void loadNotices();
     });
 
     return () => {
       isMounted = false;
       unsubscribe();
     };
-  }, []);
+  }, [loadNotices]);
 
   const categories = [
     { id: 'all', label: t.notices.allFilter },
@@ -79,21 +107,35 @@ export function Noticeboard() {
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-1.5 bg-slate-200/70 p-1 rounded-lg">
-            {categories.map((cat) => (
-              <button
-                key={cat.id}
-                onClick={() => setActiveCategory(cat.id)}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
-                  activeCategory === cat.id
-                    ? 'bg-white text-[#0F2C59] shadow-sm'
-                    : 'text-slate-700 hover:text-slate-950'
-                }`}
-              >
-                {cat.label}
-              </button>
-            ))}
-          </div>
+          {isHighlight ? (
+            <Link
+              href="/notices"
+              className="inline-flex items-center gap-2 bg-[#0F2C59] hover:bg-[#163e7c] text-white px-5 py-2.5 rounded-xl text-xs font-bold transition-all shadow-sm shrink-0 whitespace-nowrap"
+            >
+              <span>
+                {locale === 'en'
+                  ? `View All Notices (${notices.length})`
+                  : `সকল প্রজ্ঞাপন দেখুন (${notices.length})`}
+              </span>
+              <ArrowRight className="w-4 h-4 text-amber-400" />
+            </Link>
+          ) : (
+            <div className="flex flex-wrap gap-1.5 bg-slate-200/70 p-1 rounded-lg">
+              {categories.map((cat) => (
+                <button
+                  key={cat.id}
+                  onClick={() => setActiveCategory(cat.id)}
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
+                    activeCategory === cat.id
+                      ? 'bg-white text-[#0F2C59] shadow-sm'
+                      : 'text-slate-700 hover:text-slate-950'
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Loading State */}
@@ -110,12 +152,30 @@ export function Noticeboard() {
           <div className="bg-white border border-slate-200 rounded-xl p-10 text-center">
             <FileText className="w-10 h-10 text-slate-400 mx-auto mb-3" />
             <p className="text-slate-600 font-medium text-sm">
-              {t.notices.emptyFilteredNotice}
+              {fetchError
+                ? locale === 'en'
+                  ? 'Unable to load notices from the database right now.'
+                  : 'ডাটাবেজ থেকে নোটিশ বোর্ডের তথ্য লোড করা যায়নি।'
+                : notices.length === 0
+                  ? t.notices.emptyNotice
+                  : t.notices.emptyFilteredNotice}
             </p>
+            {fetchError && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsLoading(true);
+                  void loadNotices();
+                }}
+                className="mt-4 inline-flex items-center gap-2 bg-[#0F2C59] hover:bg-[#163e7c] text-white px-4 py-2 rounded-lg text-xs font-semibold transition-all"
+              >
+                <span>{locale === 'en' ? 'Retry' : 'পুনরায় চেষ্টা করুন'}</span>
+              </button>
+            )}
           </div>
         ) : (
           <div className="space-y-4">
-            {filteredNotices.map((notice) => {
+            {(isHighlight ? filteredNotices.slice(0, 3) : filteredNotices).map((notice) => {
               const isExpanded = expandedNoticeId === notice.id;
               const title = locale === 'bn' ? notice.title_bn : notice.title_en;
               const content = locale === 'bn' ? notice.content_bn : notice.content_en;

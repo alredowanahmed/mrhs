@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useI18n } from '@/lib/i18n/context';
 import {
   Image as ImageIcon,
@@ -9,6 +10,7 @@ import {
   Sparkles,
   ShieldCheck,
   Camera,
+  ArrowRight,
 } from 'lucide-react';
 import { subscribeToTable } from '@/lib/supabase/realtime';
 import { getSchoolData } from '@/lib/data/school-store';
@@ -47,7 +49,11 @@ export const GALLERY_CATEGORIES = [
   'Historical Photos',
 ] as const;
 
-export function GallerySection() {
+interface GallerySectionProps {
+  isHighlight?: boolean;
+}
+
+export function GallerySection({ isHighlight = false }: GallerySectionProps) {
   const { displayMode } = useI18n();
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [mediaItems, setMediaItems] = useState<GalleryMediaItem[]>([]);
@@ -119,38 +125,54 @@ export function GallerySection() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 bg-white px-3.5 py-2 rounded-xl border border-slate-200 text-xs shadow-sm">
-            <ShieldCheck className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-            <span className="font-semibold text-slate-800">যাচাইকৃত ব্যবহারস্বত্ব ও সম্মতি নীতি সংরক্ষিত</span>
-            <span className="text-slate-300">·</span>
-            <a
-              href="https://maps.app.goo.gl/G63D7mgewmSemDea6"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-sky-700 hover:text-sky-900 font-bold"
+          {isHighlight ? (
+            <Link
+              href="/gallery"
+              className="inline-flex items-center gap-2 bg-[#0F2C59] hover:bg-[#163e7c] text-white px-5 py-2.5 rounded-xl text-xs font-bold transition-all shadow-sm shrink-0 whitespace-nowrap"
             >
-              <span>Google Maps Reference</span>
-              <ExternalLink className="w-3 h-3" />
-            </a>
-          </div>
+              <span>
+                {displayMode === 'en'
+                  ? `Open Full Gallery (${mediaItems.length})`
+                  : `পূর্ণাঙ্গ ফটো গ্যালারি দেখুন (${mediaItems.length})`}
+              </span>
+              <ArrowRight className="w-4 h-4 text-amber-400" />
+            </Link>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2 bg-white px-3.5 py-2 rounded-xl border border-slate-200 text-xs shadow-sm">
+              <ShieldCheck className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+              <span className="font-semibold text-slate-800">যাচাইকৃত ব্যবহারস্বত্ব ও সম্মতি নীতি সংরক্ষিত</span>
+              <span className="text-slate-300">·</span>
+              <a
+                href="https://maps.app.goo.gl/G63D7mgewmSemDea6"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-sky-700 hover:text-sky-900 font-bold"
+              >
+                <span>Google Maps Reference</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
+          )}
         </div>
 
         {/* Category Filter Bar */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-4 mb-8 no-scrollbar">
-          {GALLERY_CATEGORIES.map((cat) => (
-            <button
-              key={cat}
-              onClick={() => setSelectedCategory(cat)}
-              className={`px-3.5 py-2 text-xs font-bold rounded-xl whitespace-nowrap transition-all shadow-sm ${
-                selectedCategory === cat
-                  ? 'bg-[#0F2C59] text-white ring-2 ring-[#0F2C59]/30'
-                  : 'bg-white text-slate-700 hover:bg-slate-50 border border-slate-200'
-              }`}
-            >
-              {cat === 'All' ? 'সকল বিভাগ (All Categories)' : cat}
-            </button>
-          ))}
-        </div>
+        {!isHighlight && (
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-4 mb-8 no-scrollbar">
+            {GALLERY_CATEGORIES.map((cat) => (
+              <button
+                key={cat}
+                onClick={() => setSelectedCategory(cat)}
+                className={`px-3.5 py-2 text-xs font-bold rounded-xl whitespace-nowrap transition-all shadow-sm ${
+                  selectedCategory === cat
+                    ? 'bg-[#0F2C59] text-white ring-2 ring-[#0F2C59]/30'
+                    : 'bg-white text-slate-700 hover:bg-slate-50 border border-slate-200'
+                }`}
+              >
+                {cat === 'All' ? 'সকল বিভাগ (All Categories)' : cat}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Loading State */}
         {isLoading ? (
@@ -175,7 +197,7 @@ export function GallerySection() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredItems.map((item) => (
+            {(isHighlight ? filteredItems.slice(0, 3) : filteredItems).map((item) => (
               <div
                 key={item.image_id}
                 onClick={() => setSelectedModalItem(item)}

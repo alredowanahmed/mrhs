@@ -347,9 +347,9 @@ export const dictionaries: Record<Language, SchoolDictionary> = {
       commerceTitle: 'ব্যবসায় শিক্ষা বিভাগ (Business Studies)',
       commerceDesc: 'হিসাববিজ্ঞান, ফিন্যান্স ও ব্যাংকিং এবং ব্যবসায় উদ্যোগ বিষয়ে তাত্ত্বিক ও বাস্তবমুখী জ্ঞানচর্চা।',
       humanitiesTitle: 'মানবিক বিভাগ (Humanities)',
-      humanitiesDesc: 'ইতিহাস, ভূগোল, পৌরনীতি ও অর্থনীতি বিষয়ে বিশ্লেষণধর্মী ও সমৃদ্ধ সামাজিক পাঠ।',
+      humanitiesDesc: 'বাংলাদেশের ইতিহাস, ভূগোল, পৌরনীতি, অর্থনীতি ও কৃষি শিক্ষা বিষয়ে বিশ্লেষণধর্মী ও সমৃদ্ধ সামাজিক পাঠ।',
       gradingTitle: 'মূল্যায়ন ও গ্রেডিং পদ্ধতি',
-      gradingDesc: 'ঢাকা শিক্ষা বোর্ডের নির্দেশিকা অনুযায়ী জিপিএ (GPA) গ্রেডিং পদ্ধতি ও সৃজনশীল মূল্যায়ন কাঠামো সম্পূর্ণভাবে অনুসরণ করা হয়।'
+      gradingDesc: 'ঢাকা শিক্ষা বোর্ডের নির্দেশিকা অনুযায়ী ৭-স্তরের জিপিএ (৫.০০–০.০০) গ্রেডিং পদ্ধতি ও সৃজনশীল মূল্যায়ন কাঠামো সম্পূর্ণভাবে অনুসরণ করা হয়।'
     },
     admissions: {
       sectionTitle: 'ভর্তি তথ্য ও নীতিমালা',
@@ -592,9 +592,9 @@ export const dictionaries: Record<Language, SchoolDictionary> = {
       commerceTitle: 'Business Studies Stream',
       commerceDesc: 'Applied understanding of Accounting, Finance & Banking, and Business Entrepreneurship.',
       humanitiesTitle: 'Humanities Stream',
-      humanitiesDesc: 'In-depth study of History, Geography, Civics, and Economics cultivating critical societal awareness.',
+      humanitiesDesc: 'In-depth study of History, Geography, Civics, Economics, and Agriculture Studies cultivating critical societal awareness.',
       gradingTitle: 'Evaluation & Grading System',
-      gradingDesc: 'Adheres strictly to the Dhaka Education Board standardized GPA grading system and continuous creative assessments.'
+      gradingDesc: 'Adheres strictly to the Dhaka Education Board standardized 7-tier GPA (5.00–0.00) grading scale and continuous creative assessments.'
     },
     admissions: {
       sectionTitle: 'Admissions & Guidelines',

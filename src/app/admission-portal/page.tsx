@@ -5,6 +5,7 @@ import { AccessibilityBar } from '@/components/AccessibilityBar';
 import { Navbar } from '@/components/Navbar';
 import { NoticeTicker } from '@/components/NoticeTicker';
 import { AdmissionPortalView } from '@/components/AdmissionPortalView';
+import { Admissions } from '@/components/Admissions';
 import { Footer } from '@/components/Footer';
 
 export default function AdmissionPortalPage() {
@@ -15,6 +16,7 @@ export default function AdmissionPortalPage() {
       <NoticeTicker />
       <main className="flex-1">
         <AdmissionPortalView />
+        <Admissions />
       </main>
       <Footer />
     </div>
