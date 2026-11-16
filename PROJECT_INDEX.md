@@ -21,6 +21,7 @@ Use this matrix to jump directly to the documentation and code needed for any in
 | Database schemas, migrations, Supabase RLS | `/docs/DATA_MODEL.md` | `supabase/migrations/*.sql`, `src/types/database.ts` |
 | Next.js config, Vercel build, environment variables | `/docs/TECHNICAL.md`, `/docs/DECISIONS.md` | `next.config.ts`, `package.json`, `.env.example` |
 | Bilingual localization (Bangla/English) | `/docs/DESIGN.md`, `/docs/TECHNICAL.md` | `src/lib/i18n/context.tsx`, `src/lib/i18n/dictionaries.ts` |
+| Future online payment gateway setup | `/docs/PAYMENT_INTEGRATION.md` | `src/components/AdmissionPortalView.tsx` |
 
 ---
 
@@ -72,7 +73,8 @@ Use this matrix to jump directly to the documentation and code needed for any in
 │   ├── DESIGN.md              # Design system, tokens, typography & components
 │   ├── TECHNICAL.md           # Architecture, environment, APIs & deployment
 │   ├── DATA_MODEL.md          # Tables, schemas, RLS & data flows
-│   └── DECISIONS.md           # Architectural invariants & preserved solutions
+│   ├── DECISIONS.md           # Architectural invariants & preserved solutions
+│   └── PAYMENT_INTEGRATION.md # Future bKash/Nagad/SSLCommerz gateway docs & schema
 ├── src/
 │   ├── app/                   # Next.js App Router pages, API routes & layout
 │   ├── components/            # Reusable institutional UI components

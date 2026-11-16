@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Script from 'next/script';
 import './globals.css';
 import { I18nProvider } from '@/lib/i18n/context';
 
@@ -36,14 +37,10 @@ export default function RootLayout({
 }) {
   return (
     <html lang="bn" className="scroll-smooth" suppressHydrationWarning>
-      <head>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{var f=window.fetch;Object.defineProperty(window,'fetch',{get:function(){return f;},set:function(v){f=v;},configurable:true,enumerable:true});}catch(e){}})();`,
-          }}
-        />
-      </head>
       <body className="antialiased selection:bg-amber-400 selection:text-slate-900" suppressHydrationWarning>
+        <Script id="fetch-guard" strategy="beforeInteractive">
+          {`(function(){try{var f=window.fetch;Object.defineProperty(window,'fetch',{get:function(){return f;},set:function(v){f=v;},configurable:true,enumerable:true});}catch(e){}})();`}
+        </Script>
         {/* Structured Data (Schema.org JSON-LD) for EducationalOrganization */}
         <script
           type="application/ld+json"

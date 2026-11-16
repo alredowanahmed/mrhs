@@ -84,24 +84,31 @@ Verified campus photography and media archives.
 | `is_hero` | BOOLEAN | DEFAULT FALSE | Set to TRUE if chosen as primary homepage hero |
 | `is_published` | BOOLEAN | DEFAULT TRUE | Visibility toggle |
 
-### 2.4 `student_admissions` (`002_student_admissions.sql`)
-Incoming student admission portal applications.
+### 2.4 `student_admissions` (`002_student_admissions.sql` & `009_simple_admissions_and_payment_prep.sql`)
+Incoming simple student admission portal applications with future payment readiness.
 
 | Column | Type | Constraints | Description |
 |---|---|---|---|
 | `id` | UUID | PRIMARY KEY, DEFAULT `gen_random_uuid()` | Application ID |
 | `application_no` | TEXT | UNIQUE, NOT NULL | Tracking code (e.g., `MRHS-2026-XXXX`) |
+| `academic_year` | INTEGER | DEFAULT `2026`, NOT NULL | Target admission session year |
 | `student_name_bn` | TEXT | NOT NULL | Student name in Bengali |
 | `student_name_en` | TEXT | NOT NULL | Student name in English |
-| `gender` | TEXT | NOT NULL | Gender |
+| `gender` | TEXT | NOT NULL | Gender (`male`, `female`, `other`) |
 | `date_of_birth` | DATE | NOT NULL | Birth date |
-| `birth_reg_no` | TEXT | NOT NULL | Digital birth certificate number |
-| `applying_for_class`| TEXT | NOT NULL | Target class (Class 6, 7, 8, 9) |
-| `desired_stream` | TEXT | NOT NULL | Preferred stream |
-| `guardian_phone` | TEXT | NOT NULL | Guardian phone number |
-| `student_photo_url`| TEXT | NULLABLE | Uploaded student passport photo URL in Supabase Storage (`admissions/` folder, added in `007_supervisor_role_rls_and_storage.sql`) |
-| `status` | TEXT | CHECK IN (`submitted`, `verified`, `approved`, `rejected`) | Processing status |
+| `birth_registration_no` | TEXT | NOT NULL | 10–17 digit digital birth certificate number |
+| `applying_for_class`| TEXT | NOT NULL | Target class (`Class 6`, `Class 7`, `Class 8`, `Class 9`) |
+| `desired_stream` | TEXT | NULLABLE | Preferred stream (for Class 9) |
+| `guardian_name` | TEXT | NULLABLE | Primary parent/guardian name (replaces mandatory split fields in simple form) |
+| `father_name`, `mother_name`, `present_address` | TEXT | NULLABLE | Optional legacy fields relaxed in `009` |
+| `guardian_phone` | TEXT | NOT NULL | Guardian 11-digit BD mobile number |
+| `student_photo_url`| TEXT | NULLABLE | Uploaded student passport photo URL in Supabase Storage (`admissions/` folder) |
+| `status` | TEXT | CHECK IN (`submitted`, `under_review`, `verified`, `approved`, `rejected`) | Processing status |
+| `payment_status` | TEXT | CHECK IN (`unpaid`, `pending`, `paid`, `failed`, `refunded`) | Admission fee payment state (ready for bKash/Nagad/SSLCommerz) |
+| `payment_amount`, `payment_method`, `transaction_id`, `paid_at` | NUMERIC / TEXT / TIMESTAMPTZ | NULLABLE / DEFAULT `0` | Future gateway payment metadata |
 | `submission_date` | TIMESTAMPTZ | DEFAULT `NOW()` | Submission timestamp |
+
+- **`admission_payments`** (`009_simple_admissions_and_payment_prep.sql`): Payment gateway ledger (`admission_id`, `application_no`, `gateway`, `amount`, `status`, `tran_id`, `val_id`, `gateway_payload`) secured via `is_school_admin()` RLS.
 
 ### 2.5 Supporting Tables & Storage
 - **`school_settings`** (`008_school_settings.sql`): Singleton institutional header & contact metadata (`school_name_bn`, `school_name_en`, `eiin`, `exam_center_code`, `exam_center_name_bn`, `exam_center_name_en`, `established_year`, `contact_phone`, `contact_email`, `address_bn`, `address_en`, `logo_url`).

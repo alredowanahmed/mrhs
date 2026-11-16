@@ -1,4 +1,4 @@
-import { supabase, isSupabaseConfigured } from './client';
+import { supabase, publicSupabase, isSupabaseConfigured } from './client';
 
 export const DEFAULT_MEDIA_BUCKET = 'gallery';
 
@@ -82,18 +82,25 @@ export async function uploadImageToStorage(
       ? crypto.randomUUID().slice(0, 8)
       : Math.random().toString(36).slice(2, 10);
   const storageKey = `${folder}/${folder}_${Date.now()}_${uniqueId}.${ext}`;
+  const storageClient = folder === 'admissions' ? publicSupabase : supabase;
 
-  const { error: uploadError } = await supabase.storage.from(bucket).upload(storageKey, file, {
-    upsert: true,
+  const { error: uploadError } = await storageClient.storage.from(bucket).upload(storageKey, file, {
+    upsert: false,
     cacheControl: '3600',
     contentType: file.type,
   });
 
   if (uploadError) {
-    throw new Error(uploadError.message || 'Supabase Storage আপলোড ব্যর্থ হয়েছে।');
+    const rawMsg = uploadError.message || '';
+    if (rawMsg.toLowerCase().includes('row-level security')) {
+      throw new Error(
+        'ছবি আপলোডের স্টোরেজ অনুমতি (RLS) সক্রিয় নেই। Supabase SQL Editor-এ storage.objects পলিসি রান করুন অথবা ছবি ছাড়াই আবেদন জমা দিন।'
+      );
+    }
+    throw new Error(rawMsg || 'Supabase Storage আপলোড ব্যর্থ হয়েছে।');
   }
 
-  const { data: urlData } = supabase.storage.from(bucket).getPublicUrl(storageKey);
+  const { data: urlData } = storageClient.storage.from(bucket).getPublicUrl(storageKey);
   if (!urlData?.publicUrl) {
     throw new Error('আপলোডকৃত ছবির পাবলিক URL পাওয়া যায়নি।');
   }

@@ -6,7 +6,6 @@ import { useI18n } from '@/lib/i18n/context';
 import {
   UserCheck,
   FileCheck,
-  ExternalLink,
   CalendarCheck,
   HelpCircle,
   Shirt,
@@ -29,7 +28,7 @@ export function Admissions({ isHighlight = false }: AdmissionsProps) {
     ? [
         {
           q: 'How do students apply for Class 6 admission?',
-          a: 'Class 6 admissions follow the Ministry of Education & DSHE centralized digital lottery (gsa.teletalk.com.bd) held annually during November–December. Once selected, guardians submit verification documents at the school office or via our Online Admission Portal.',
+          a: 'Class 6 admissions are processed directly through our school’s Online Admission Portal (/admission-portal). Guardians complete the online form with a student passport photo to receive a tracking ID (MRHS-2026-XXXX) and submit verification documents at the school office once reviewed.',
         },
         {
           q: 'Are admissions open for Classes 7, 8, and 9?',
@@ -51,7 +50,7 @@ export function Admissions({ isHighlight = false }: AdmissionsProps) {
     : [
         {
           q: 'ষষ্ঠ শ্রেণিতে ভর্তির আবেদন কীভাবে করতে হয়?',
-          a: 'শিক্ষা মন্ত্রণালয় ও মাউশি (DSHE) পরিচালিত কেন্দ্রীয় ডিজিটাল লটারি পোর্টালের (gsa.teletalk.com.bd) মাধ্যমে সাধারণত নভেম্বর–ডিসেম্বরে আবেদন করতে হয়। নির্বাচিত হলে মূল কাগজপত্রসহ বিদ্যালয় কার্যালয় বা অনলাইন ভর্তি পোর্টালে ভর্তি সম্পন্ন করতে হয়।',
+          a: 'ষষ্ঠ শ্রেণিতে ভর্তির আবেদন সরাসরি আমাদের বিদ্যালয়ের নিজস্ব অনলাইন ভর্তি পোর্টালের (/admission-portal) মাধ্যমে সম্পন্ন করা হয়। শিক্ষার্থীর তথ্য ও পাসপোর্ট ছবি দিয়ে আবেদন জমা দিলে একটি ট্র্যাকিং নম্বর (MRHS-2026-XXXX) পাওয়া যায় এবং যাচাই শেষে মূল কাগজপত্রসহ বিদ্যালয় কার্যালয়ে ভর্তি নিশ্চিত করতে হয়।',
         },
         {
           q: '৭ম, ৮ম ও ৯ম শ্রেণিতে কি ভর্তি হওয়া যায়?',
@@ -97,7 +96,7 @@ export function Admissions({ isHighlight = false }: AdmissionsProps) {
           </p>
         </div>
 
-        {/* Centralized Digital Lottery Banner */}
+        {/* Direct Online School Admission Banner */}
         <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-6 sm:p-8 mb-12">
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
             <div className="space-y-2">
@@ -105,29 +104,37 @@ export function Admissions({ isHighlight = false }: AdmissionsProps) {
                 <CalendarCheck className="w-4 h-4 text-emerald-700" />
                 <span>
                   {isEn
-                    ? 'Government Digital Lottery Guideline'
-                    : 'সরকারি ডিজিটাল লটারি নির্দেশিকা'}
+                    ? 'Direct Online School Admission'
+                    : 'সরাসরি বিদ্যালয় অনলাইন ভর্তি'}
                 </span>
               </div>
               <h3 className="text-xl sm:text-2xl font-bold text-slate-900">
                 {isEn
-                  ? 'Class 6 Centralized Admission Process'
-                  : 'ষষ্ঠ শ্রেণিতে ভর্তির আবেদন প্রক্রিয়া'}
+                  ? 'Classes 6 – 9 Online Application Process'
+                  : 'ষষ্ঠ থেকে নবম শ্রেণিতে সরাসরি অনলাইন আবেদন'}
               </h3>
               <p className="text-sm text-slate-700 max-w-2xl leading-relaxed">
                 {t.admissions.lotteryNote}
               </p>
             </div>
 
-            <a
-              href="https://gsa.teletalk.com.bd"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold px-5 py-3 rounded-lg text-sm transition-colors shadow-sm flex-shrink-0"
-            >
-              <span>{t.admissions.applyGovtPortal}</span>
-              <ExternalLink className="w-4 h-4" />
-            </a>
+            {isHighlight ? (
+              <Link
+                href="/admission-portal#admission-form"
+                className="inline-flex items-center gap-2 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold px-5 py-3 rounded-lg text-sm transition-colors shadow-sm flex-shrink-0"
+              >
+                <span>{t.admissions.applyGovtPortal}</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            ) : (
+              <a
+                href="#admission-form"
+                className="inline-flex items-center gap-2 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold px-5 py-3 rounded-lg text-sm transition-colors shadow-sm flex-shrink-0"
+              >
+                <span>{t.admissions.applyGovtPortal}</span>
+                <ArrowRight className="w-4 h-4" />
+              </a>
+            )}
           </div>
         </div>
 
@@ -140,12 +147,12 @@ export function Admissions({ isHighlight = false }: AdmissionsProps) {
               <span>{isEn ? 'Primary Cohort' : 'মূল প্রবেশ স্তর'}</span>
             </div>
             <h4 className="font-bold text-slate-900 text-sm mb-1">
-              {isEn ? 'Class 6 Digital Lottery (Nov–Dec)' : 'ষষ্ঠ শ্রেণি (নভেম্বর–ডিসেম্বর)'}
+              {isEn ? 'Class 6 Direct Admission' : 'ষষ্ঠ শ্রেণি (সরাসরি আবেদন)'}
             </h4>
             <p className="text-xs text-slate-600 leading-relaxed">
               {isEn
-                ? 'Standard entry cohort after Class 5 completion via central MoE digital lottery.'
-                : 'প্রাথমিক শিক্ষা সমাপন শেষে শিক্ষা মন্ত্রণালয়ের কেন্দ্রীয় ডিজিটাল লটারির মাধ্যমে ভর্তি।'}
+                ? 'Standard entry cohort after Class 5 completion via our direct Online Admission Portal.'
+                : 'প্রাথমিক শিক্ষা সমাপন শেষে সরাসরি বিদ্যালয়ের অনলাইন ভর্তি পোর্টালের মাধ্যমে আবেদন।'}
             </p>
           </div>
 

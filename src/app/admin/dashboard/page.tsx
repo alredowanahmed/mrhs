@@ -4090,11 +4090,11 @@ export default function AdminDashboardPage() {
               </div>
 
               <div className="bg-slate-900 p-4 rounded-xl border border-slate-750 space-y-2">
-                <div className="text-emerald-400 font-bold uppercase tracking-wider text-[10px]">অভিভাবক ও যোগাযোগ</div>
-                <div><span className="text-slate-400">পিতার নাম:</span> <span className="text-slate-200">{viewingAdmission.father_name}</span></div>
-                <div><span className="text-slate-400">মাতার নাম:</span> <span className="text-slate-200">{viewingAdmission.mother_name}</span></div>
+                <div className="text-emerald-400 font-bold uppercase tracking-wider text-[10px]">অভিভাবক, যোগাযোগ ও ফি স্থিতি</div>
+                <div><span className="text-slate-400">অভিভাবক / পিতার নাম:</span> <span className="text-slate-200">{viewingAdmission.guardian_name || viewingAdmission.father_name || '—'}</span></div>
+                <div><span className="text-slate-400">মাতার নাম:</span> <span className="text-slate-200">{viewingAdmission.mother_name || '—'}</span></div>
                 <div><span className="text-slate-400">অভিভাবক ফোন:</span> <span className="font-mono text-emerald-300 font-bold">{viewingAdmission.guardian_phone}</span></div>
-                <div><span className="text-slate-400">ইমেইল:</span> <span className="text-slate-200">{viewingAdmission.guardian_email || '—'}</span></div>
+                <div><span className="text-slate-400">শিক্ষাবর্ষ ও পেমেন্ট:</span> <span className="font-mono text-sky-300">{viewingAdmission.academic_year || 2026} · {(viewingAdmission.payment_status || 'unpaid').toUpperCase()}</span></div>
                 <div><span className="text-slate-400">বর্তমান ঠিকানা:</span> <span className="text-slate-200">{viewingAdmission.present_address || '—'}</span></div>
                 <div><span className="text-slate-400">পূর্ববর্তী বিদ্যালয়:</span> <span className="text-slate-200">{viewingAdmission.previous_school_name || '—'}</span></div>
                 <div><span className="text-slate-400">পূর্ববর্তী GPA/ফলাফল:</span> <span className="font-mono text-amber-300">{viewingAdmission.previous_exam_gpa || '—'}</span></div>

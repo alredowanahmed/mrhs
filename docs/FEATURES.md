@@ -57,12 +57,12 @@ This document lists all verified features, user roles, public and administrative
   - Homepage renders concise `isHighlight` preview of the 3 academic streams (Science, Business Studies, Humanities) + 2026 achievement highlight & CTA to `/academics`.
   - Dedicated `/academics` route renders full subject breakdowns, internal & SSC examination schedule, official `eboardresults.com` tracking (`EIIN: 112380`), verified Dhaka Board PDF gazettes, 7-tier GPA scale (`A+ 5.00` through `F 0.00`), and 2026 Chess achievement spotlight.
 
-### 2.6 Admissions Guidelines, Dress Code, MPO Stipends & Online Portal
+### 2.6 Admissions Guidelines, Simple Form, Printable Receipt & Online Portal
 - **Status**: IMPLEMENTED
-- **Source**: `src/components/Admissions.tsx`, `src/components/AdmissionPortalView.tsx`, `src/app/admission-portal/page.tsx`
+- **Source**: `src/components/Admissions.tsx`, `src/components/AdmissionPortalView.tsx`, `src/components/AdmissionReceipt.tsx`, `src/app/admission-portal/page.tsx`
 - **Details**:
-  - Homepage renders concise `isHighlight` preview (Class 6 Digital Lottery banner + 3-step summary + CTA to `/admission-portal`).
-  - Dedicated `/admission-portal` route hosts BOTH the interactive online admission form (`MRHS-2026-XXXX`, passport photo upload, status tracking) AND full admissions policies (Class 6–10 entry/TC rules, required documents, school uniform dress code, MPO tuition cap + `উপবৃত্তি` stipends, and interactive FAQ accordion).
+  - Homepage renders concise `isHighlight` preview (Direct Online School Admission banner + 3-step summary + CTA to `/admission-portal#admission-form`).
+  - Dedicated `/admission-portal` route hosts the direct Online Admission Form (Student Name BN/EN, Class 6–9, Male/Female gender, 17-digit Birth Registration duplicate guard, Father & Mother names, Guardian phone, Present Address/location, optional Previous School & GPA, passport photo upload), instant `MRHS-2026-XXXX` Tracking ID, Printable Admission Receipt (`window.print()` / PDF), Status Lookup with receipt preview, and full admissions policies (Dress Code, MPO stipends, and FAQ).
 
 ### 2.7 Campus Facilities, WASH & School Co-Curricular Features
 - **Status**: IMPLEMENTED
@@ -93,7 +93,7 @@ This document lists all verified features, user roles, public and administrative
 - **Source**: `src/components/GallerySection.tsx`, `src/app/gallery/page.tsx`
 - **Details**:
   - Fetches approved & published imagery directly from Supabase `gallery_media` and Supabase Storage.
-  - Homepage renders concise `isHighlight` preview (top 3 photos + CTA to `/gallery`); `/gallery` renders full category filter tabs and lightbox modal with zoom, copyright verification, and source attribution.
+  - Homepage renders concise `isHighlight` preview (top 3 photos + CTA to `/gallery`); `/gallery` renders full category filter tabs and an editorial lightbox modal featuring ambient blurred backdrop framing, keyboard/button Prev-Next navigation, original download button, and clean institutional captioning (without exposing internal DB status enums).
 
 ### 2.10 Public Downloads Center
 - **Status**: IMPLEMENTED
