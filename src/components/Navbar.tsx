@@ -257,25 +257,25 @@ export function Navbar() {
           <div className="hidden md:flex items-center gap-2">
             <Link
               href="/notices"
-              className="px-3.5 py-1.5 text-xs font-semibold rounded-md bg-amber-500 text-white hover:bg-amber-600 transition-colors shadow-xs whitespace-nowrap"
+              className="px-3 py-1.5 text-xs font-semibold rounded-lg text-[#0F2C59] hover:bg-slate-100 border border-slate-200 transition-colors whitespace-nowrap shrink-0"
             >
               {getLabel('notices')}
             </Link>
             <Link
               href="/admission-portal"
-              className="px-3.5 py-1.5 text-xs font-semibold rounded-md bg-emerald-600 text-white hover:bg-emerald-700 transition-colors shadow-xs whitespace-nowrap"
+              className="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition-colors whitespace-nowrap shrink-0"
             >
               {getLabel('admissions')}
             </Link>
             <Link
               href="/contact"
-              className="px-3.5 py-1.5 text-xs font-semibold rounded-md bg-[#0F2C59] text-white hover:bg-blue-900 transition-colors shadow-xs whitespace-nowrap"
+              className="px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-700 hover:bg-slate-100 border border-slate-200 transition-colors whitespace-nowrap shrink-0"
             >
               {getLabel('contact')}
             </Link>
             <Link
               href="/admin"
-              className="px-3 py-1.5 text-xs font-semibold rounded-md bg-slate-100 hover:bg-slate-200 text-[#0F2C59] border border-slate-300 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-[#0F2C59] border border-slate-300 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <Shield className="w-3.5 h-3.5 text-amber-600 shrink-0" aria-hidden="true" />
               <span>{getLabel('adminPortal')}</span>
@@ -306,14 +306,14 @@ export function Navbar() {
               <Link
                 key={link.href}
                 href={link.href}
-                className={`px-3 py-1.5 rounded transition-colors ${
+                className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap shrink-0 ${
                   isActive
-                    ? 'bg-[#0F2C59] text-white font-bold shadow-xs'
+                    ? 'bg-[#0F2C59] text-white font-bold'
                     : link.accent === 'blue'
-                    ? 'hover:bg-slate-200 font-bold text-blue-900'
+                    ? 'hover:bg-slate-200/80 font-bold text-blue-900'
                     : link.accent === 'sky'
-                    ? 'hover:bg-slate-200 font-bold text-sky-800'
-                    : 'hover:bg-slate-200 text-slate-700'
+                    ? 'hover:bg-slate-200/80 font-bold text-sky-800'
+                    : 'hover:bg-slate-200/80 text-slate-700'
                 }`}
               >
                 {getLabel(link.key)}

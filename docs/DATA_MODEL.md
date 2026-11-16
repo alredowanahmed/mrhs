@@ -114,7 +114,7 @@ Incoming simple student admission portal applications with future payment readin
 - **`school_settings`** (`008_school_settings.sql`): Singleton institutional header & contact metadata (`school_name_bn`, `school_name_en`, `eiin`, `exam_center_code`, `exam_center_name_bn`, `exam_center_name_en`, `established_year`, `contact_phone`, `contact_email`, `address_bn`, `address_en`, `logo_url`).
 - **`public_downloads`**: Academic files, class routines, and forms (`category`, `file_url`, `download_count`).
 - **`contact_messages`**: Inbound inquiry submissions (`sender_name`, `sender_email`, `subject`, `message`, `status`).
-- **`news_articles`** & **`events`**: School news releases and academic event calendar items.
+- **`news_articles`** & **`events`**: School news releases, Academic Calendar events, and CMS-controlled Parent Testimonials (stored in `news_articles` using the `__MRHS_TESTIMONIAL__:` metadata prefix in `summary_en` parsed via `src/lib/data/testimonials.ts` for ordering and guardian role/student relation without altering table schema).
 - **`profiles`** & **`user_roles`**: Administrative user profiles linked to Supabase Auth (`super_admin`, `admin`, `supervisor`, `editor` — `supervisor` added in `007_supervisor_role_rls_and_storage.sql`).
 - **`audit_logs`**: System event tracking for administrative actions.
 - **Storage Bucket (`gallery`)**: Public-read bucket (`10MB` max, `jpeg/png/webp/gif`) storing `gallery/`, `teachers/`, `admissions/`, and `branding/` media via `src/lib/supabase/storage.ts`.

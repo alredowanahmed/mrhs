@@ -51,14 +51,19 @@ This document records mission-critical architectural decisions, bug fixes, and s
 - **Rationale**: Eliminates stale seed artifacts, ensures deleted records vanish immediately across all pages, fixes broken base64 fallbacks, and empowers Supervisors to manage teachers, notices, multi-image gallery uploads, admissions, downloads, news, and events.
 - **Constraint**: Never simulate login without Supabase Auth, never fall back to base64 `FileReader` on storage failure, and never expose `service_role` keys to the browser.
 
+### DEC-010: Isolated Dev & Production `distDir` (`next.config.ts`)
+- **Decision**: Route `PHASE_DEVELOPMENT_SERVER` (`next dev`) to `.next-dev` while keeping `next build` and `next start` on `.next`.
+- **Rationale**: Prevents simultaneous `next dev` and `next build` runs from overwriting `.next/routes-manifest.json` or webpack chunks (`./897.js`, empty build artifacts).
+- **Constraint**: Keep `PHASE_DEVELOPMENT_SERVER ? '.next-dev' : '.next'` in `next.config.ts` and `.next-dev/**` ignored in `eslint.config.mjs`.
+
 ---
 
 ## 2. Troubleshooting & Recovery Protocols
 
 | Symptom | Root Cause | Immediate Fix |
 |---|---|---|
-| `ENOENT: app-paths-manifest.json` during build | `.next` cache collision between parallel dev server and build runner | Execute `rm -rf .next` and re-run build |
-| `Cannot find module './611.js'` | Webpack chunk overwritten while dev server was reloading | Run `rm -rf .next` then `compile_applet` |
+| `ENOENT: app-paths-manifest.json` or `routes-manifest.json` during build | `.next` cache collision between parallel dev server and build runner | Verify `distDir: phase === PHASE_DEVELOPMENT_SERVER ? '.next-dev' : '.next'` in `next.config.ts`; run `rm -rf .next` and re-run build |
+| `Cannot find module './611.js'` / `'./897.js'` | Webpack chunk overwritten while dev server was reloading | Run `rm -rf .next-dev` and restart dev server via `restart_dev_server` |
 | `Cannot set property fetch of #<Window>` | Chrome extension attempting to overwrite read-only fetch | Verify defensive script exists in `src/app/layout.tsx` |
-| `Missing module: segment-explorer-node.js#SegmentViewNode` / `__webpack_modules__[id] is not a function` | `next build` overwrote `.next` with production manifests while `next dev` was running | Run `rm -rf .next` and restart dev server via `restart_dev_server` |
+| `Missing module: segment-explorer-node.js#SegmentViewNode` / `__webpack_modules__[id] is not a function` | `next build` overwrote `.next` with production manifests while `next dev` was running | Ensure dev uses `.next-dev` and restart dev server via `restart_dev_server` |
 | `Minified React error #418` (hydration mismatch) | Synchronous `localStorage` or non-deterministic initial values (`Math.random()`, dynamic `Date`) during render | Initialize state deterministically (`[]`/`null`) and defer dynamic reads to `useEffect` |

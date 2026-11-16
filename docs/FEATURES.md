@@ -35,13 +35,13 @@ This document lists all verified features, user roles, public and administrative
   - Continuous sliding marquee ticker displaying BISE Dhaka, SSC Exam Center 848, DSHE Ministry of Education, NCTB, Digital & IT Lab, and Bangladesh Scouts.
   - Soft left and right edge gradient masks.
 
-### 2.3 Live Filterable Noticeboard & Urgent Ticker
+### 2.3 Smart Notice Search & Urgent Ticker
 - **Status**: IMPLEMENTED
 - **Source**: `src/components/Noticeboard.tsx`, `src/components/NoticeTicker.tsx`, `src/lib/data/use-header-data.ts`
 - **Details**:
   - Thin notice ticker rendered below the main navigation bar across all public routes, synced in real time to the latest published/pinned circular in Supabase `notices` and linked directly to `/notices`.
-  - Homepage renders concise `isHighlight` mode (top 3 notices + CTA to `/notices`); `/notices` renders full archive with tabbed category filters (`all`, `academic`, `exam`, `admission`, `administrative`).
-  - Pinned notice prioritization with amber highlight, expand/collapse notice details, and direct PDF downloads.
+  - Homepage renders concise `isHighlight` mode (top 3 notices + CTA to `/notices`); `/notices` renders full archive with keyword search (`title_bn`, `title_en`, `content_bn`, `content_en`, `file_name`), category filter tabs (`all`, `academic`, `exam`, `admission`, `administrative`, `emergency`), month dropdown, exact date filter, sort order (`newest`/`oldest`), and 6-per-page pagination.
+  - Pinned notice prioritization with amber highlight, expand/collapse notice details, loading/error/empty states, and direct Supabase Storage PDF downloads via `resolveStorageUrl`.
 
 ### 2.4 History, Institutional Motto & Dual-Founder Heritage Narrative
 - **Status**: IMPLEMENTED
@@ -50,12 +50,12 @@ This document lists all verified features, user roles, public and administrative
   - Homepage renders concise `isHighlight` overview (official motto `"মনুষ্যত্বের অর্জনের জন্য শিক্ষা"`, intro summary, 4 key metrics, and CTA to `/about`).
   - Dedicated `/about` route renders the complete chronological heritage timeline (`1930` → `1937` → `1971+` → present ~4,000 students, 20+ classrooms, 47 posts), dual historical narrative presentation (Alhaj Abdur Rahman Bhuiyan & Mohammad Israfil), annual magazine `"বাঙালির বাংলা"`, and Mission/Vision/Core Values.
 
-### 2.5 Secondary Academics, Grading Scale & Examination Schedule
+### 2.5 Secondary Academics, Academic Calendar, Grading Scale & Examination Schedule
 - **Status**: IMPLEMENTED
-- **Source**: `src/components/Academics.tsx`, `src/app/academics/page.tsx`
+- **Source**: `src/components/Academics.tsx`, `src/components/AcademicCalendar.tsx`, `src/app/academics/page.tsx`
 - **Details**:
-  - Homepage renders concise `isHighlight` preview of the 3 academic streams (Science, Business Studies, Humanities) + 2026 achievement highlight & CTA to `/academics`.
-  - Dedicated `/academics` route renders full subject breakdowns, internal & SSC examination schedule, official `eboardresults.com` tracking (`EIIN: 112380`), verified Dhaka Board PDF gazettes, 7-tier GPA scale (`A+ 5.00` through `F 0.00`), and 2026 Chess achievement spotlight.
+  - Homepage renders concise `isHighlight` preview of the 3 academic streams (Science, Business Studies, Humanities) + 2026 achievement highlight & CTA to `/academics`, followed by the upcoming-events `AcademicCalendar` highlight (`isHighlight` mode).
+  - Dedicated `/academics` route renders full subject breakdowns, internal & SSC examination schedule, official `eboardresults.com` tracking (`EIIN: 112380`), verified Dhaka Board PDF gazettes, 7-tier GPA scale (`A+ 5.00` through `F 0.00`), 2026 Chess achievement spotlight, and the full `AcademicCalendar` (interactive monthly grid + upcoming-events timeline with Exams/Holidays/Events filters driven by live Supabase `events` records).
 
 ### 2.6 Admissions Guidelines, Simple Form, Printable Receipt & Online Portal
 - **Status**: IMPLEMENTED
@@ -95,19 +95,19 @@ This document lists all verified features, user roles, public and administrative
   - Fetches approved & published imagery directly from Supabase `gallery_media` and Supabase Storage.
   - Homepage renders concise `isHighlight` preview (top 3 photos + CTA to `/gallery`); `/gallery` renders full category filter tabs and an editorial lightbox modal featuring ambient blurred backdrop framing, keyboard/button Prev-Next navigation, original download button, and clean institutional captioning (without exposing internal DB status enums).
 
-### 2.10 Public Downloads Center
+### 2.10 Smart Download Center
 - **Status**: IMPLEMENTED
 - **Source**: `src/components/DownloadsCenter.tsx`, `src/app/downloads/page.tsx`
 - **Details**:
-  - Live query of `public_downloads` for Class Routines, Syllabi, Admission Criteria, Exam Notices, Academic Calendar.
-  - Homepage renders concise `isHighlight` preview (top 4 files + CTA to `/downloads`); `/downloads` renders full category filter tabs and complete download table.
+  - Live query of `public_downloads` for Class Routines, Syllabi, Admission Forms & Criteria, Academic Calendar, and General documents with Supabase Storage links resolved via `resolveStorageUrl`.
+  - Homepage renders concise `isHighlight` preview (top 4 files + CTA to `/downloads`); `/downloads` renders keyword search, live category counts (`all`, `syllabus`, `routine`, `forms`, `calendar`, `general`), loading/error/empty states, and tabular file size formatting.
 
-### 2.11 Community Trust & Alumni Testimonials
+### 2.11 Parent Testimonials (Admin-Controlled Live CMS)
 - **Status**: IMPLEMENTED
-- **Source**: `src/components/TestimonialsSection.tsx`
+- **Source**: `src/components/TestimonialsSection.tsx`, `src/lib/data/testimonials.ts`, `src/app/admin/dashboard/page.tsx`
 - **Details**:
-  - 3-column designed testimonial cards featuring guardian representative, distinguished alumnus (Engr. Tanvir Ahmed, SSC 2011), and academic inspector.
-  - Soft quotes, batch tags, and author chips.
+  - Fetches genuine, published parent reviews stored in Supabase `news_articles` (tagged via `__MRHS_TESTIMONIAL__:` metadata prefix in `summary_en`) with instant realtime updates and zero hardcoded/fabricated reviews.
+  - Supports CMS publish/draft control and display ordering (`Move Up` / `Move Down`), plus clean empty, loading, and retryable error states.
 
 ### 2.12 Final Admissions Call to Action & Verification Strip
 - **Status**: IMPLEMENTED
@@ -154,7 +154,7 @@ This document lists all verified features, user roles, public and administrative
   - **Multi-Image Gallery & Hero Banner Management**: Upload single or multiple images simultaneously to Supabase Storage (`gallery/` folder), replace existing images on edit, toggle publish status, delete items (cleaning up storage objects), and set any gallery image as the primary homepage Hero image.
   - **Downloads Management**: Add, update, and remove public academic files and routine links.
   - **Admission Applications**: View applicant passport photos (`student_photo_url`), review incoming applications, update review status (`submitted`, `verified`, `approved`, `rejected`), save review notes, and delete applications.
-  - **News & Events Management**: Full CRUD over `news_articles` and `events`.
+  - **News, Events & Parent Testimonials Management**: Full CRUD over `news_articles`, Academic Calendar `events` (including bilingual titles and schedule status), and CMS-controlled Parent Testimonials (Add, Edit, Delete, Publish/Draft toggle, and Up/Down display ordering) inside the `news_events` tab.
   - **Contact Inquiries**: Read messages sent through the contact form, mark as read/unread, and delete.
   - **Header & Institutional Settings**: Edit school name (BN/EN), EIIN, exam center, establishment year, contact phone/email, address, and upload/select Header Logo (`school_settings` + `gallery_media` `SITE_LOGO` action) with instant realtime sync to the public Header.
 

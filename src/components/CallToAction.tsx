@@ -15,9 +15,9 @@ export function CallToAction() {
 
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
         
-        {/* Eyebrow badge */}
-        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-400/20 text-amber-300 border border-amber-400/30 mb-6 backdrop-blur-md">
-          <GraduationCap className="w-4 h-4 text-amber-300" />
+        {/* Eyebrow kicker */}
+        <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-300 mb-4">
+          <GraduationCap className="w-4 h-4 text-amber-300" aria-hidden="true" />
           <span>{locale === 'en' ? 'Academic Year 2026 Admissions Open' : '২০২৬ শিক্ষাবর্ষে ভর্তি কার্যক্রম চলমান'}</span>
         </div>
 
@@ -54,15 +54,14 @@ export function CallToAction() {
         {/* Trust verification line */}
         <div className="pt-8 border-t border-white/10 flex flex-wrap items-center justify-center gap-6 text-xs text-slate-300 font-medium">
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>EIIN: <strong>১১২৩৮০</strong> (BISE Dhaka)</span>
+            <span>EIIN: <strong className="font-mono text-white">১১২৩৮০</strong> (BISE Dhaka)</span>
           </div>
           <div className="flex items-center gap-2">
-            <Phone className="w-3.5 h-3.5 text-amber-400" />
+            <Phone className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
             <span>হেল্পলাইন: <strong className="font-mono text-white">০১৮৫৫-৯০৮২০১</strong></span>
           </div>
           <div className="flex items-center gap-2">
-            <MapPin className="w-3.5 h-3.5 text-sky-400" />
+            <MapPin className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" />
             <span>মদনপুর বাস স্ট্যান্ড সংলগ্ন, বন্দর, নারায়ণগঞ্জ</span>
           </div>
         </div>

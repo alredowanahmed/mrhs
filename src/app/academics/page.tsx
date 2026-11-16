@@ -5,6 +5,7 @@ import { AccessibilityBar } from '@/components/AccessibilityBar';
 import { Navbar } from '@/components/Navbar';
 import { NoticeTicker } from '@/components/NoticeTicker';
 import { Academics } from '@/components/Academics';
+import { AcademicCalendar } from '@/components/AcademicCalendar';
 import { Footer } from '@/components/Footer';
 
 export default function AcademicsPage() {
@@ -15,6 +16,7 @@ export default function AcademicsPage() {
       <NoticeTicker />
       <main className="flex-1">
         <Academics />
+        <AcademicCalendar />
       </main>
       <Footer />
     </div>

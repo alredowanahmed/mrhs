@@ -9,6 +9,7 @@ import { NoticeTicker } from '@/components/NoticeTicker';
 import { Noticeboard } from '@/components/Noticeboard';
 import { AboutHeritage } from '@/components/AboutHeritage';
 import { Academics } from '@/components/Academics';
+import { AcademicCalendar } from '@/components/AcademicCalendar';
 import { Admissions } from '@/components/Admissions';
 import { Facilities } from '@/components/Facilities';
 import { Administration } from '@/components/Administration';
@@ -55,6 +56,9 @@ export default function HomePage() {
 
         {/* Secondary Streams Overview (-> /academics) */}
         <Academics isHighlight={true} />
+
+        {/* Live Academic Calendar Upcoming Preview (-> /academics#academic-calendar) */}
+        <AcademicCalendar isHighlight={true} />
 
         {/* Admissions & Digital Lottery Highlight (-> /admission-portal) */}
         <Admissions isHighlight={true} />

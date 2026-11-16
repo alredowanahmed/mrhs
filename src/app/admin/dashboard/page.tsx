@@ -40,7 +40,10 @@ import {
   Calendar,
   Settings,
   Building2,
-  Globe
+  Globe,
+  MessageSquareQuote,
+  ArrowUp,
+  ArrowDown
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase/client';
 import { subscribeToTable } from '@/lib/supabase/realtime';
@@ -65,6 +68,13 @@ import {
   type SchoolSettingsRecord,
   type TeacherRecord as TeacherItem,
 } from '@/lib/data/school-store';
+import {
+  isTestimonialArticle,
+  parseTestimonialArticle,
+  buildTestimonialPayload,
+  sortTestimonials,
+  type ParentTestimonialItem,
+} from '@/lib/data/testimonials';
 
 export default function AdminDashboardPage() {
   const router = useRouter();
@@ -165,6 +175,33 @@ export default function AdminDashboardPage() {
     location: 'বিদ্যালয় মাঠ ও অডিটোরিয়াম',
     status: 'scheduled',
   });
+
+  // 7b. Parent Testimonials (stored cleanly in news_articles with admin publish & order control)
+  const [isTestimonialModalOpen, setIsTestimonialModalOpen] = useState(false);
+  const [editingTestimonial, setEditingTestimonial] = useState<ParentTestimonialItem | null>(null);
+  const [deletingTestimonial, setDeletingTestimonial] = useState<ParentTestimonialItem | null>(null);
+  const [testimonialForm, setTestimonialForm] = useState({
+    authorBn: '',
+    authorEn: '',
+    roleBn: 'অভিভাবক',
+    roleEn: 'Parent / Guardian',
+    relationBn: '',
+    relationEn: '',
+    quoteBn: '',
+    quoteEn: '',
+    order: 1,
+    status: 'published' as 'published' | 'draft',
+  });
+
+  const regularNewsArticles = useMemo(
+    () => newsArticles.filter((article) => !isTestimonialArticle(article)),
+    [newsArticles]
+  );
+
+  const parentTestimonials = useMemo(
+    () => sortTestimonials(newsArticles.filter(isTestimonialArticle).map(parseTestimonialArticle)),
+    [newsArticles]
+  );
 
   // Modals state
   const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
@@ -1260,6 +1297,125 @@ export default function AdminDashboardPage() {
     } catch (err: any) {
       showToast('ত্রুটি: ' + (err?.message || 'ইভেন্ট মোছা যায়নি'));
       loadAllDashboardData();
+    }
+  };
+
+  // --- PARENT TESTIMONIALS CRUD & ORDERING HANDLERS (reuses news_articles) ---
+  const handleCreateTestimonial = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!testimonialForm.authorBn.trim() || !testimonialForm.quoteBn.trim()) {
+      showToast('অভিভাবকের নাম এবং মতামত আবশ্যক।');
+      return;
+    }
+    const payload = {
+      ...buildTestimonialPayload({
+        authorBn: testimonialForm.authorBn,
+        authorEn: testimonialForm.authorEn,
+        roleBn: testimonialForm.roleBn,
+        roleEn: testimonialForm.roleEn,
+        relationBn: testimonialForm.relationBn,
+        relationEn: testimonialForm.relationEn,
+        quoteBn: testimonialForm.quoteBn,
+        quoteEn: testimonialForm.quoteEn,
+        order: Number(testimonialForm.order) || parentTestimonials.length + 1,
+        status: testimonialForm.status,
+      }),
+      published_at: new Date().toISOString(),
+    };
+    setIsTestimonialModalOpen(false);
+    try {
+      await saveSchoolRecord('news_articles', payload);
+      showToast('✓ অভিভাবক মতামত সফলভাবে সংরক্ষণ করা হয়েছে!');
+      loadAllDashboardData();
+    } catch (err: any) {
+      showToast('ত্রুটি: ' + (err?.message || 'মতামত সংরক্ষণ ব্যর্থ হয়েছে'));
+    }
+    setTestimonialForm({
+      authorBn: '',
+      authorEn: '',
+      roleBn: 'অভিভাবক',
+      roleEn: 'Parent / Guardian',
+      relationBn: '',
+      relationEn: '',
+      quoteBn: '',
+      quoteEn: '',
+      order: parentTestimonials.length + 2,
+      status: 'published',
+    });
+  };
+
+  const handleUpdateTestimonial = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingTestimonial || !editingTestimonial.authorBn.trim() || !editingTestimonial.quoteBn.trim()) return;
+    const payload = buildTestimonialPayload({
+      authorBn: editingTestimonial.authorBn,
+      authorEn: editingTestimonial.authorEn,
+      roleBn: editingTestimonial.roleBn,
+      roleEn: editingTestimonial.roleEn,
+      relationBn: editingTestimonial.relationBn,
+      relationEn: editingTestimonial.relationEn,
+      quoteBn: editingTestimonial.quoteBn,
+      quoteEn: editingTestimonial.quoteEn,
+      photoUrl: editingTestimonial.photoUrl || null,
+      order: Number(editingTestimonial.order) || 1,
+      status: editingTestimonial.status,
+    });
+    try {
+      await updateSchoolRecord('news_articles', editingTestimonial.id, payload);
+      showToast('✓ অভিভাবক মতামত আপডেট করা হয়েছে!');
+      setEditingTestimonial(null);
+      loadAllDashboardData();
+    } catch (err: any) {
+      showToast('ত্রুটি: ' + (err?.message || 'মতামত আপডেট ব্যর্থ'));
+    }
+  };
+
+  const handleToggleTestimonialPublish = async (item: ParentTestimonialItem) => {
+    const nextStatus = item.status === 'published' ? 'draft' : 'published';
+    try {
+      await updateSchoolRecord('news_articles', item.id, { status: nextStatus });
+      showToast(nextStatus === 'published' ? '✓ মতামত ওয়েবসাইটে প্রকাশিত হয়েছে' : '✓ মতামত ড্রাফটে রাখা হয়েছে');
+      loadAllDashboardData();
+    } catch (err: any) {
+      showToast('ত্রুটি: ' + (err?.message || 'স্ট্যাটাস পরিবর্তন ব্যর্থ'));
+    }
+  };
+
+  const handleMoveTestimonial = async (index: number, direction: 'up' | 'down') => {
+    const targetIndex = direction === 'up' ? index - 1 : index + 1;
+    if (targetIndex < 0 || targetIndex >= parentTestimonials.length) return;
+    const current = parentTestimonials[index];
+    const neighbor = parentTestimonials[targetIndex];
+    const currentOrder = index + 1;
+    const neighborOrder = targetIndex + 1;
+    try {
+      await Promise.all([
+        updateSchoolRecord(
+          'news_articles',
+          current.id,
+          buildTestimonialPayload({ ...current, order: neighborOrder })
+        ),
+        updateSchoolRecord(
+          'news_articles',
+          neighbor.id,
+          buildTestimonialPayload({ ...neighbor, order: currentOrder })
+        ),
+      ]);
+      showToast('✓ ক্রম আপডেট করা হয়েছে');
+      loadAllDashboardData();
+    } catch (err: any) {
+      showToast('ত্রুটি: ' + (err?.message || 'ক্রম পরিবর্তন ব্যর্থ'));
+    }
+  };
+
+  const handleExecuteDeleteTestimonial = async (id: string) => {
+    setDeletingTestimonial(null);
+    try {
+      await deleteSchoolRecord('news_articles', id);
+      showToast('✓ অভিভাবক মতামত মুছে ফেলা হয়েছে');
+      loadAllDashboardData();
+    } catch (err: any) {
+      showToast('ত্রুটি: ' + (err?.message || 'মতামত মোছা যায়নি'));
     }
   };
 
@@ -2501,7 +2657,7 @@ export default function AdminDashboardPage() {
                 </button>
               </div>
 
-              {newsArticles.length === 0 ? (
+              {regularNewsArticles.length === 0 ? (
                 <div className="bg-slate-800 border border-slate-700 rounded-2xl p-8 text-center">
                   <p className="text-xs text-slate-400">বর্তমানে কোনো সংবাদ তালিকাভুক্ত নেই। নতুন সংবাদ যোগ করুন।</p>
                 </div>
@@ -2518,7 +2674,7 @@ export default function AdminDashboardPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-700">
-                      {newsArticles.map((item) => (
+                      {regularNewsArticles.map((item) => (
                         <tr key={item.id} className="hover:bg-slate-750">
                           <td className="px-6 py-4 font-semibold text-white max-w-xs truncate">
                             {item.title_bn}
@@ -2623,6 +2779,125 @@ export default function AdminDashboardPage() {
                               </button>
                               <button
                                 onClick={() => setDeletingEvent(ev)}
+                                className="p-1.5 text-rose-400 hover:bg-rose-950/60 rounded-md transition-colors"
+                                title="মুছে ফেলুন"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            {/* Parent Testimonials Management Section */}
+            <div className="space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-800 p-5 rounded-2xl border border-slate-700">
+                <div>
+                  <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                    <MessageSquareQuote className="w-5 h-5 text-amber-400" />
+                    <span>অভিভাবকদের মূল্যায়ন ও মতামত (Parent Testimonials)</span>
+                  </h3>
+                  <p className="text-xs text-slate-400 mt-1">
+                    প্রকৃত অভিভাবক ও প্রাক্তন শিক্ষার্থীদের অনুমোদিত মতামত প্রকাশ ও প্রদর্শনের ক্রম নিয়ন্ত্রণ করুন
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTestimonialForm((prev) => ({ ...prev, order: parentTestimonials.length + 1 }));
+                    setIsTestimonialModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-4 py-2 rounded-lg text-xs transition-colors shadow flex-shrink-0"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>নতুন মতামত যুক্ত করুন</span>
+                </button>
+              </div>
+
+              {parentTestimonials.length === 0 ? (
+                <div className="bg-slate-800 border border-slate-700 rounded-2xl p-8 text-center">
+                  <p className="text-xs text-slate-400">
+                    এখনো কোনো অভিভাবক মতামত যুক্ত করা হয়নি। প্রকৃত অভিভাবকের অনুমোদিত মতামত যুক্ত করুন।
+                  </p>
+                </div>
+              ) : (
+                <div className="bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden">
+                  <table className="w-full text-left text-xs text-slate-300">
+                    <thead className="bg-slate-900 text-slate-400 uppercase tracking-wider border-b border-slate-700">
+                      <tr>
+                        <th className="px-6 py-3">ক্রম</th>
+                        <th className="px-6 py-3">অভিভাবক / লেখক</th>
+                        <th className="px-6 py-3">মতামত</th>
+                        <th className="px-6 py-3">প্রকাশের অবস্থা</th>
+                        <th className="px-6 py-3 text-right">কার্যক্রম</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-700">
+                      {parentTestimonials.map((item, idx) => (
+                        <tr key={item.id} className="hover:bg-slate-750">
+                          <td className="px-6 py-4 font-mono text-slate-300 whitespace-nowrap">
+                            <div className="flex items-center gap-1">
+                              <span className="font-bold text-amber-300 w-5">#{idx + 1}</span>
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                onClick={() => handleMoveTestimonial(idx, 'up')}
+                                className="p-1 text-slate-400 hover:text-white disabled:opacity-30"
+                                title="উপরে নিন"
+                              >
+                                <ArrowUp className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === parentTestimonials.length - 1}
+                                onClick={() => handleMoveTestimonial(idx, 'down')}
+                                className="p-1 text-slate-400 hover:text-white disabled:opacity-30"
+                                title="নিচে নামান"
+                              >
+                                <ArrowDown className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                          <td className="px-6 py-4">
+                            <div className="font-semibold text-white">{item.authorBn}</div>
+                            <div className="text-[11px] text-slate-400">
+                              {item.roleBn}{item.relationBn ? ` · ${item.relationBn}` : ''}
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 text-slate-300 max-w-md">
+                            <p className="line-clamp-2">{item.quoteBn}</p>
+                          </td>
+                          <td className="px-6 py-4">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleTestimonialPublish(item)}
+                              className={`px-2.5 py-1 rounded text-[10px] font-bold border transition-colors ${
+                                item.status === 'published'
+                                  ? 'bg-emerald-950/80 text-emerald-300 border-emerald-800/80'
+                                  : 'bg-slate-900 text-slate-400 border-slate-700'
+                              }`}
+                            >
+                              {item.status === 'published' ? 'প্রকাশিত (Published)' : 'ড্রাফট (Draft)'}
+                            </button>
+                          </td>
+                          <td className="px-6 py-4 text-right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setEditingTestimonial({ ...item })}
+                                className="p-1.5 text-amber-400 hover:bg-amber-950/60 rounded-md transition-colors"
+                                title="সম্পাদনা করুন"
+                              >
+                                <Edit3 className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDeletingTestimonial(item)}
                                 className="p-1.5 text-rose-400 hover:bg-rose-950/60 rounded-md transition-colors"
                                 title="মুছে ফেলুন"
                               >
@@ -4769,16 +5044,28 @@ export default function AdminDashboardPage() {
             </div>
 
             <form onSubmit={handleCreateEvent} className="space-y-4 text-xs">
-              <div>
-                <label className="block text-slate-300 font-semibold mb-1">ইভেন্টের নাম / শিরোনাম (বাংলায়) *</label>
-                <input
-                  type="text"
-                  required
-                  value={eventForm.title_bn}
-                  onChange={(e) => setEventForm({ ...eventForm, title_bn: e.target.value })}
-                  placeholder="যেমন: মহান স্বাধীনতা ও জাতীয় দিবস উদযাপন ২০২৬"
-                  className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">ইভেন্টের নাম / শিরোনাম (বাংলায়) *</label>
+                  <input
+                    type="text"
+                    required
+                    value={eventForm.title_bn}
+                    onChange={(e) => setEventForm({ ...eventForm, title_bn: e.target.value })}
+                    placeholder="যেমন: অর্ধ-বার্ষিক পরীক্ষা ২০২৬ শুরু"
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">Title (English)</label>
+                  <input
+                    type="text"
+                    value={eventForm.title_en}
+                    onChange={(e) => setEventForm({ ...eventForm, title_en: e.target.value })}
+                    placeholder="e.g. Half-Yearly Examination 2026"
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -4803,15 +5090,30 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-slate-300 font-semibold mb-1">স্থান (Location)</label>
-                <input
-                  type="text"
-                  value={eventForm.location}
-                  onChange={(e) => setEventForm({ ...eventForm, location: e.target.value })}
-                  placeholder="বিদ্যালয় মাঠ ও অডিটোরিয়াম"
-                  className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">স্থান (Location)</label>
+                  <input
+                    type="text"
+                    value={eventForm.location}
+                    onChange={(e) => setEventForm({ ...eventForm, location: e.target.value })}
+                    placeholder="বিদ্যালয় মাঠ ও অডিটোরিয়াম"
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">স্ট্যাটাস</label>
+                  <select
+                    value={eventForm.status}
+                    onChange={(e) => setEventForm({ ...eventForm, status: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white"
+                  >
+                    <option value="scheduled">নির্ধারিত (Scheduled)</option>
+                    <option value="ongoing">চলমান (Ongoing)</option>
+                    <option value="completed">সম্পন্ন (Completed)</option>
+                    <option value="cancelled">বাতিল (Cancelled)</option>
+                  </select>
+                </div>
               </div>
 
               <div>
@@ -4864,15 +5166,27 @@ export default function AdminDashboardPage() {
             </div>
 
             <form onSubmit={handleUpdateEvent} className="space-y-4 text-xs">
-              <div>
-                <label className="block text-slate-300 font-semibold mb-1">ইভেন্টের নাম / শিরোনাম (বাংলায়) *</label>
-                <input
-                  type="text"
-                  required
-                  value={editingEvent.title_bn}
-                  onChange={(e) => setEditingEvent({ ...editingEvent, title_bn: e.target.value })}
-                  className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">ইভেন্টের নাম / শিরোনাম (বাংলায়) *</label>
+                  <input
+                    type="text"
+                    required
+                    value={editingEvent.title_bn}
+                    onChange={(e) => setEditingEvent({ ...editingEvent, title_bn: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">Title (English)</label>
+                  <input
+                    type="text"
+                    value={editingEvent.title_en || ''}
+                    onChange={(e) => setEditingEvent({ ...editingEvent, title_en: e.target.value })}
+                    placeholder="e.g. Half-Yearly Examination 2026"
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -4897,14 +5211,29 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-slate-300 font-semibold mb-1">স্থান (Location)</label>
-                <input
-                  type="text"
-                  value={editingEvent.location || ''}
-                  onChange={(e) => setEditingEvent({ ...editingEvent, location: e.target.value })}
-                  className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">স্থান (Location)</label>
+                  <input
+                    type="text"
+                    value={editingEvent.location || ''}
+                    onChange={(e) => setEditingEvent({ ...editingEvent, location: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">স্ট্যাটাস</label>
+                  <select
+                    value={editingEvent.status || 'scheduled'}
+                    onChange={(e) => setEditingEvent({ ...editingEvent, status: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white"
+                  >
+                    <option value="scheduled">নির্ধারিত (Scheduled)</option>
+                    <option value="ongoing">চলমান (Ongoing)</option>
+                    <option value="completed">সম্পন্ন (Completed)</option>
+                    <option value="cancelled">বাতিল (Cancelled)</option>
+                  </select>
+                </div>
               </div>
 
               <div>
@@ -4955,7 +5284,7 @@ export default function AdminDashboardPage() {
               <div className="text-[10px] text-slate-400 mt-0.5">তারিখ: {deletingEvent.start_date}</div>
             </div>
 
-            <div className="flex justify-end gap-3 pt-2">
+              <div className="flex justify-end gap-3 pt-2">
               <button
                 type="button"
                 onClick={() => setDeletingEvent(null)}
@@ -4966,6 +5295,300 @@ export default function AdminDashboardPage() {
               <button
                 type="button"
                 onClick={() => handleExecuteDeleteEvent(deletingEvent.id)}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-lg shadow flex items-center gap-1.5"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>স্থায়ীভাবে মুছে ফেলুন</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Add Parent Testimonial */}
+      {isTestimonialModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+          <div className="bg-slate-800 border border-slate-700 rounded-2xl p-6 max-w-lg w-full space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-700 pb-3">
+              <h3 className="text-base font-bold text-white flex items-center gap-2">
+                <MessageSquareQuote className="w-4 h-4 text-amber-400" />
+                <span>নতুন অভিভাবক মতামত যুক্ত করুন</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsTestimonialModalOpen(false)}
+                className="text-slate-400 hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateTestimonial} className="space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">অভিভাবকের নাম (বাংলায়) *</label>
+                  <input
+                    type="text"
+                    required
+                    value={testimonialForm.authorBn}
+                    onChange={(e) => setTestimonialForm({ ...testimonialForm, authorBn: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">Name (English)</label>
+                  <input
+                    type="text"
+                    value={testimonialForm.authorEn}
+                    onChange={(e) => setTestimonialForm({ ...testimonialForm, authorEn: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">পরিচয় / পদবি (বাংলায়) *</label>
+                  <input
+                    type="text"
+                    required
+                    value={testimonialForm.roleBn}
+                    onChange={(e) => setTestimonialForm({ ...testimonialForm, roleBn: e.target.value })}
+                    placeholder="যেমন: অভিভাবক (৮ম শ্রেণি)"
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">Role (English)</label>
+                  <input
+                    type="text"
+                    value={testimonialForm.roleEn}
+                    onChange={(e) => setTestimonialForm({ ...testimonialForm, roleEn: e.target.value })}
+                    placeholder="e.g. Parent (Class 8)"
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-slate-300 font-semibold mb-1">মূল্যায়ন / মতামত (বাংলায়) *</label>
+                <textarea
+                  required
+                  rows={3}
+                  value={testimonialForm.quoteBn}
+                  onChange={(e) => setTestimonialForm({ ...testimonialForm, quoteBn: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-300 font-semibold mb-1">Testimonial Quote (English)</label>
+                <textarea
+                  rows={2}
+                  value={testimonialForm.quoteEn}
+                  onChange={(e) => setTestimonialForm({ ...testimonialForm, quoteEn: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">প্রদর্শনের ক্রম (Order)</label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={testimonialForm.order}
+                    onChange={(e) => setTestimonialForm({ ...testimonialForm, order: Number(e.target.value) || 1 })}
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">প্রকাশের অবস্থা</label>
+                  <select
+                    value={testimonialForm.status}
+                    onChange={(e) => setTestimonialForm({ ...testimonialForm, status: e.target.value as 'published' | 'draft' })}
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white"
+                  >
+                    <option value="published">প্রকাশিত (Published)</option>
+                    <option value="draft">ড্রাফট (Draft / Pending)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-3 pt-3 border-t border-slate-700">
+                <button
+                  type="button"
+                  onClick={() => setIsTestimonialModalOpen(false)}
+                  className="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-white font-medium"
+                >
+                  বাতিল
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-lg shadow"
+                >
+                  সংরক্ষণ করুন
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Edit Parent Testimonial */}
+      {editingTestimonial && (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+          <div className="bg-slate-800 border border-slate-700 rounded-2xl p-6 max-w-lg w-full space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-700 pb-3">
+              <h3 className="text-base font-bold text-white flex items-center gap-2">
+                <Edit3 className="w-4 h-4 text-amber-400" />
+                <span>অভিভাবক মতামত সম্পাদনা</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditingTestimonial(null)}
+                className="text-slate-400 hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleUpdateTestimonial} className="space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">অভিভাবকের নাম (বাংলায়) *</label>
+                  <input
+                    type="text"
+                    required
+                    value={editingTestimonial.authorBn}
+                    onChange={(e) => setEditingTestimonial({ ...editingTestimonial, authorBn: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">Name (English)</label>
+                  <input
+                    type="text"
+                    value={editingTestimonial.authorEn}
+                    onChange={(e) => setEditingTestimonial({ ...editingTestimonial, authorEn: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">পরিচয় / পদবি (বাংলায়) *</label>
+                  <input
+                    type="text"
+                    required
+                    value={editingTestimonial.roleBn}
+                    onChange={(e) => setEditingTestimonial({ ...editingTestimonial, roleBn: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">Role (English)</label>
+                  <input
+                    type="text"
+                    value={editingTestimonial.roleEn}
+                    onChange={(e) => setEditingTestimonial({ ...editingTestimonial, roleEn: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-slate-300 font-semibold mb-1">মূল্যায়ন / মতামত (বাংলায়) *</label>
+                <textarea
+                  required
+                  rows={3}
+                  value={editingTestimonial.quoteBn}
+                  onChange={(e) => setEditingTestimonial({ ...editingTestimonial, quoteBn: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-300 font-semibold mb-1">Testimonial Quote (English)</label>
+                <textarea
+                  rows={2}
+                  value={editingTestimonial.quoteEn}
+                  onChange={(e) => setEditingTestimonial({ ...editingTestimonial, quoteEn: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">প্রদর্শনের ক্রম (Order)</label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={editingTestimonial.order}
+                    onChange={(e) => setEditingTestimonial({ ...editingTestimonial, order: Number(e.target.value) || 1 })}
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">প্রকাশের অবস্থা</label>
+                  <select
+                    value={editingTestimonial.status}
+                    onChange={(e) => setEditingTestimonial({ ...editingTestimonial, status: e.target.value as 'published' | 'draft' | 'archived' })}
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white"
+                  >
+                    <option value="published">প্রকাশিত (Published)</option>
+                    <option value="draft">ড্রাফট (Draft / Pending)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-3 pt-3 border-t border-slate-700">
+                <button
+                  type="button"
+                  onClick={() => setEditingTestimonial(null)}
+                  className="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-white font-medium"
+                >
+                  বাতিল
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-lg shadow"
+                >
+                  আপডেট সংরক্ষণ করুন
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Delete Parent Testimonial Confirmation */}
+      {deletingTestimonial && (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+          <div className="bg-slate-800 border border-slate-700 rounded-2xl p-6 max-w-md w-full space-y-4 shadow-2xl">
+            <div className="flex items-center gap-3 text-rose-400">
+              <AlertCircle className="w-6 h-6 flex-shrink-0" />
+              <h4 className="text-base font-bold text-white">মতামত মুছে ফেলার নিশ্চয়তা</h4>
+            </div>
+            <p className="text-xs text-slate-300">
+              আপনি কি নিশ্চিতভাবে এই অভিভাবক মতামতটি মুছে ফেলতে চান?
+            </p>
+            <div className="p-3 bg-slate-900 rounded-xl border border-slate-750">
+              <div className="text-xs font-bold text-white">{deletingTestimonial.authorBn}</div>
+              <div className="text-[11px] text-slate-400 mt-0.5 line-clamp-2">{deletingTestimonial.quoteBn}</div>
+            </div>
+            <div className="flex justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setDeletingTestimonial(null)}
+                className="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-white text-xs font-semibold"
+              >
+                বাতিল
+              </button>
+              <button
+                type="button"
+                onClick={() => handleExecuteDeleteTestimonial(deletingTestimonial.id)}
                 className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-lg shadow flex items-center gap-1.5"
               >
                 <Trash2 className="w-3.5 h-3.5" />

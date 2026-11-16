@@ -5,12 +5,10 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useI18n } from '@/lib/i18n/context';
 import {
-  ShieldCheck,
   ArrowRight,
   GraduationCap,
   Landmark,
   FileText,
-  Sparkles,
   ExternalLink,
   Camera,
 } from 'lucide-react';
@@ -94,16 +92,10 @@ export function Hero() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
           {/* Left Column: Academic Headlines, Typography Hierarchy & Primary CTA */}
           <div className="lg:col-span-8 flex flex-col items-center lg:items-start text-center lg:text-left">
-            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2.5 mb-6">
-              <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-400/25 text-amber-200 border border-amber-400/40 backdrop-blur-[2px]">
-                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                <span>স্থাপিত: ১৯৩৭ ইং · Est. 1937</span>
-              </span>
-              <span className="hidden sm:inline-block w-1.5 h-1.5 rounded-full bg-slate-400" />
-              <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-sky-500/25 text-sky-100 border border-sky-400/35 backdrop-blur-[2px]">
-                <ShieldCheck className="w-3.5 h-3.5 text-sky-300" />
-                <span>EIIN: 112380 · কেন্দ্র কোড ৮৪৮</span>
-              </span>
+            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2.5 mb-5 text-xs font-semibold uppercase tracking-wider text-amber-200 drop-shadow-sm">
+              <span>স্থাপিত: ১৯৩৭ ইং · Est. 1937</span>
+              <span className="text-slate-400" aria-hidden="true">·</span>
+              <span className="text-sky-200 font-mono tabular-nums">EIIN: 112380 · কেন্দ্র কোড ৮৪৮</span>
             </div>
 
             <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight text-white leading-[1.14] mb-3 drop-shadow-[0_2px_10px_rgba(0,0,0,0.75)]">

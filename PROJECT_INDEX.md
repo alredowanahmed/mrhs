@@ -15,8 +15,9 @@ Use this matrix to jump directly to the documentation and code needed for any in
 | Updating UI, typography, colors, animations, glassmorphism | `/docs/DESIGN.md` | `src/app/globals.css`, `src/components/*` |
 | Adding/modifying pages, routes, public navigation | `/docs/FEATURES.md` | `src/app/<route>/page.tsx`, `src/components/Navbar.tsx` |
 | Teacher profiles, photos, faculty management | `/docs/FEATURES.md`, `/docs/DATA_MODEL.md` | `src/components/TeachersSection.tsx`, `src/lib/data/school-store.ts`, `src/app/admin/dashboard/page.tsx` |
-| Notices, board circulars, attachments | `/docs/FEATURES.md`, `/docs/DATA_MODEL.md` | `src/components/Noticeboard.tsx`, `src/components/NoticeTicker.tsx`, `src/lib/data/school-store.ts` |
+| Notices, board circulars, smart search, attachments | `/docs/FEATURES.md`, `/docs/DATA_MODEL.md` | `src/components/Noticeboard.tsx`, `src/components/NoticeTicker.tsx`, `src/lib/data/school-store.ts` |
 | Online admission portal, form fields, tracking | `/docs/FEATURES.md`, `/docs/DATA_MODEL.md` | `src/components/AdmissionPortalView.tsx`, `supabase/migrations/002_student_admissions.sql` |
+| Academic calendar, parent testimonials, downloads | `/docs/FEATURES.md`, `/docs/DATA_MODEL.md` | `src/components/AcademicCalendar.tsx`, `src/components/TestimonialsSection.tsx`, `src/components/DownloadsCenter.tsx`, `src/lib/data/testimonials.ts` |
 | Admin panel, auth, CRUD operations, hero photo selection | `/docs/FEATURES.md`, `/docs/TECHNICAL.md` | `src/app/admin/dashboard/page.tsx`, `src/app/admin/login/page.tsx`, `src/lib/data/school-store.ts` |
 | Database schemas, migrations, Supabase RLS | `/docs/DATA_MODEL.md` | `supabase/migrations/*.sql`, `src/types/database.ts` |
 | Next.js config, Vercel build, environment variables | `/docs/TECHNICAL.md`, `/docs/DECISIONS.md` | `next.config.ts`, `package.json`, `.env.example` |
@@ -44,16 +45,16 @@ Use this matrix to jump directly to the documentation and code needed for any in
 
 | Route Path | Type | Purpose | Component Used |
 |---|---|---|---|
-| `/` | Public (Static) | Institutional homepage with concise `isHighlight` previews (Hero, Accreditation Rail, Notices, Heritage, Academics, Admissions, Facilities, Governance, Faculty, Gallery, Downloads, Testimonials, CTA) linking to full subpages | `src/app/page.tsx` assembling `/src/components/*` |
+| `/` | Public (Static) | Institutional homepage with concise `isHighlight` previews (Hero, Accreditation Rail, Notices, Heritage, Academics, Academic Calendar, Admissions, Facilities, Governance, Faculty, Gallery, Downloads, Parent Testimonials, CTA) linking to full subpages | `src/app/page.tsx` assembling `/src/components/*` |
 | `/about` | Public (Static) | 89-Year Institutional History, milestones, dual-founder historical integrity narrative | `src/components/AboutHeritage.tsx` |
-| `/academics` | Public (Static) | Secondary classes 6–10 curriculum, 3 streams, exam calendar, 7-tier GPA scale | `src/components/Academics.tsx` |
+| `/academics` | Public (Static) | Secondary classes 6–10 curriculum, 3 streams, interactive monthly & upcoming Academic Calendar, 7-tier GPA scale | `src/components/Academics.tsx`, `src/components/AcademicCalendar.tsx` |
 | `/admission-portal` | Public (Interactive) | Online student admission form & status tracking + full admission rules, uniform, stipends & FAQ | `src/components/AdmissionPortalView.tsx`, `src/components/Admissions.tsx` |
 | `/facilities` | Public (Static) | 4.50-acre campus facilities (Science Lab, ICT Lab, Library, Field, Minar) | `src/components/Facilities.tsx` |
 | `/teachers` | Public (Interactive) | Dynamic directory of active/published faculty & staff from Supabase | `src/components/TeachersSection.tsx` |
 | `/administration` | Public (Static) | Governing body structure & anti-fabrication institutional transparency statement | `src/components/Administration.tsx` |
-| `/notices` | Public (Interactive) | Official circulars with category filters, pin priority, and PDF gazette downloads | `src/components/Noticeboard.tsx` |
+| `/notices` | Public (Interactive) | Smart Notice Search with keyword, category, month, date filters, pagination, pin priority & PDF downloads | `src/components/Noticeboard.tsx` |
 | `/gallery` | Public (Interactive) | Live campus media gallery from Supabase Storage with category tabs and lightbox modal | `src/components/GallerySection.tsx` |
-| `/downloads` | Public (Interactive) | Academic downloads (syllabi, class routines, admission forms) from Supabase | `src/components/DownloadsCenter.tsx` |
+| `/downloads` | Public (Interactive) | Smart Download Center with live search, category counts & downloads from Supabase Storage | `src/components/DownloadsCenter.tsx` |
 | `/contact` | Public (Interactive) | Campus coordinates, hotline (01855-908201), contact inquiry form with honeypot bot defense, Google Maps embed | `src/components/ContactSection.tsx` |
 | `/admin` | Redirect | Redirects to `/admin/dashboard` | Configured in `next.config.ts` |
 | `/admin/login` | Protected/Auth | Supabase Auth login verified against `user_roles` (Admin & Supervisor) | `src/app/admin/login/page.tsx` |
