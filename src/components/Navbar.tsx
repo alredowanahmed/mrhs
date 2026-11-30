@@ -18,6 +18,8 @@ import {
   Type,
   Moon,
   Sun,
+  UserCheck,
+  QrCode,
 } from 'lucide-react';
 
 export function Navbar() {
@@ -51,23 +53,35 @@ export function Navbar() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isSearchOpen]);
 
-  const navLinks = [
-    { href: '/', key: 'home' as const },
-    { href: '/about', key: 'about' as const },
-    { href: '/academics', key: 'academics' as const },
-    { href: '/admission-portal', key: 'admissions' as const },
-    { href: '/facilities', key: 'facilities' as const },
-    { href: '/administration', key: 'administration' as const },
-    { href: '/teachers', key: 'teachers' as const, accent: 'blue' as const },
-    { href: '/notices', key: 'notices' as const, accent: 'sky' as const },
-    { href: '/gallery', key: 'gallery' as const },
-    { href: '/downloads', key: 'downloads' as const },
-    { href: '/contact', key: 'contact' as const },
+  const navLinks: Array<{
+    href: string;
+    key?: keyof typeof t.nav;
+    labelBn?: string;
+    labelEn?: string;
+    accent?: 'blue' | 'sky';
+  }> = [
+    { href: '/', key: 'home' },
+    { href: '/about', key: 'about' },
+    { href: '/academics', key: 'academics' },
+    { href: '/results', labelBn: 'ফলাফল', labelEn: 'Results', accent: 'blue' },
+    { href: '/admission-portal', key: 'admissions' },
+    { href: '/facilities', key: 'facilities' },
+    { href: '/administration', key: 'administration' },
+    { href: '/teachers', key: 'teachers', accent: 'blue' },
+    { href: '/notices', key: 'notices', accent: 'sky' },
+    { href: '/gallery', key: 'gallery' },
+    { href: '/downloads', key: 'downloads' },
+    { href: '/contact', key: 'contact' },
   ];
 
   const getLabel = (key: keyof typeof t.nav) => {
     if (displayMode === 'en') return tEn.nav[key];
     return t.nav[key];
+  };
+
+  const getNavItemLabel = (item: (typeof navLinks)[number]) => {
+    if (item.key) return getLabel(item.key);
+    return displayMode === 'en' ? item.labelEn || '' : item.labelBn || '';
   };
 
   const isEnglishUI = locale === 'en' || displayMode === 'en';
@@ -186,6 +200,33 @@ export function Navbar() {
         (locale === 'en' ? 'Campus address & inquiry form' : 'যোগাযোগ ফরম ও অবস্থান মানচিত্র'),
     },
     {
+      title: locale === 'en' ? 'Student, Guardian & Teacher Portal' : 'শিক্ষার্থী, অভিভাবক ও শিক্ষক পোর্টাল',
+      category: locale === 'en' ? 'Portal' : 'পোর্টাল',
+      href: '/portal/login',
+      desc:
+        locale === 'en'
+          ? 'Sign in for results, attendance, fees, homework & marksheets'
+          : 'ফলাফল, উপস্থিতি, ফি পেমেন্ট, হোমওয়ার্ক ও ডিজিটাল মার্কশিট লগইন',
+    },
+    {
+      title: locale === 'en' ? 'Exam Results Search' : 'পরীক্ষার ফলাফল অনুসন্ধান',
+      category: locale === 'en' ? 'Results' : 'ফলাফল',
+      href: '/results',
+      desc:
+        locale === 'en'
+          ? 'Search approved & published exam results and print official marksheets'
+          : 'প্রকাশিত পরীক্ষার ফলাফল অনুসন্ধান ও অফিসিয়াল মার্কশিট প্রিন্ট করুন',
+    },
+    {
+      title: locale === 'en' ? 'Verify Student ID / Certificate' : 'আইডি কার্ড ও সনদ যাচাই (QR)',
+      category: locale === 'en' ? 'Verify' : 'যাচাই',
+      href: '/verify',
+      desc:
+        locale === 'en'
+          ? 'Instant QR verification for official student ID cards and certificates'
+          : 'শিক্ষার্থী আইডি কার্ড ও সনদপত্রের সত্যতা তাৎক্ষণিক যাচাই করুন',
+    },
+    {
       title: getLabel('adminPortal'),
       category: 'CMS',
       href: '/admin',
@@ -257,7 +298,7 @@ export function Navbar() {
           <div className="hidden md:flex items-center gap-2">
             <Link
               href="/notices"
-              className="px-3 py-1.5 text-xs font-semibold rounded-lg text-[#0F2C59] hover:bg-slate-100 border border-slate-200 transition-colors whitespace-nowrap shrink-0"
+              className="hidden lg:inline-flex px-3 py-1.5 text-xs font-semibold rounded-lg text-[#0F2C59] hover:bg-slate-100 border border-slate-200 transition-colors whitespace-nowrap shrink-0"
             >
               {getLabel('notices')}
             </Link>
@@ -268,8 +309,15 @@ export function Navbar() {
               {getLabel('admissions')}
             </Link>
             <Link
+              href="/portal/login"
+              className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-sky-50 hover:bg-sky-100 text-[#0F2C59] border border-sky-200 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            >
+              <UserCheck className="w-3.5 h-3.5 text-sky-700 shrink-0" aria-hidden="true" />
+              <span>{locale === 'en' ? 'Portal Login' : 'পোর্টাল লগইন'}</span>
+            </Link>
+            <Link
               href="/contact"
-              className="px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-700 hover:bg-slate-100 border border-slate-200 transition-colors whitespace-nowrap shrink-0"
+              className="hidden xl:inline-flex px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-700 hover:bg-slate-100 border border-slate-200 transition-colors whitespace-nowrap shrink-0"
             >
               {getLabel('contact')}
             </Link>
@@ -316,7 +364,7 @@ export function Navbar() {
                     : 'hover:bg-slate-200/80 text-slate-700'
                 }`}
               >
-                {getLabel(link.key)}
+                {getNavItemLabel(link)}
               </Link>
             );
           })}
@@ -339,7 +387,7 @@ export function Navbar() {
                     : 'bg-white text-slate-800 hover:bg-slate-200 border border-slate-200/80'
                 }`}
               >
-                <span>{getLabel(link.key)}</span>
+                <span>{getNavItemLabel(link)}</span>
                 <ChevronRight
                   className={`w-4 h-4 ${isActive ? 'text-amber-300' : 'text-slate-400'}`}
                   aria-hidden="true"
@@ -413,6 +461,24 @@ export function Navbar() {
               <GraduationCap className="w-4 h-4" aria-hidden="true" />
               <span>{getLabel('admissions')}</span>
             </Link>
+            <div className="grid grid-cols-2 gap-2">
+              <Link
+                href="/portal/login"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center justify-center gap-1.5 bg-white text-[#0F2C59] border border-slate-300 font-bold px-3 py-2.5 rounded-lg text-xs shadow-xs"
+              >
+                <UserCheck className="w-3.5 h-3.5 text-sky-700" aria-hidden="true" />
+                <span>{locale === 'en' ? 'Portal Login' : 'পোর্টাল লগইন'}</span>
+              </Link>
+              <Link
+                href="/verify"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center justify-center gap-1.5 bg-white text-[#0F2C59] border border-slate-300 font-bold px-3 py-2.5 rounded-lg text-xs shadow-xs"
+              >
+                <QrCode className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+                <span>{locale === 'en' ? 'Verify ID' : 'আইডি যাচাই'}</span>
+              </Link>
+            </div>
             <Link
               href="/admin"
               onClick={() => setMobileMenuOpen(false)}

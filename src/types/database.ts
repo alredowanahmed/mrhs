@@ -46,17 +46,17 @@ export interface Database {
         Row: {
           id: string;
           user_id: string;
-          role: 'super_admin' | 'admin' | 'supervisor' | 'editor';
+          role: 'super_admin' | 'admin' | 'supervisor' | 'editor' | 'teacher' | 'student' | 'guardian';
           created_at: string;
         };
         Insert: {
           id?: string;
           user_id: string;
-          role: 'super_admin' | 'admin' | 'supervisor' | 'editor';
+          role: 'super_admin' | 'admin' | 'supervisor' | 'editor' | 'teacher' | 'student' | 'guardian';
           created_at?: string;
         };
         Update: {
-          role?: 'super_admin' | 'admin' | 'supervisor' | 'editor';
+          role?: 'super_admin' | 'admin' | 'supervisor' | 'editor' | 'teacher' | 'student' | 'guardian';
         };
       };
       notices: {

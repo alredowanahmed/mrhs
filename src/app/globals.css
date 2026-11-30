@@ -26,6 +26,42 @@
   animation-play-state: paused;
 }
 
+/* Teacher Profile Showcase Editorial Transitions */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeInOpacity {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-teacher-fade-in {
+  animation: fadeIn 500ms ease forwards;
+}
+
+.animate-teacher-fade-only {
+  animation: fadeInOpacity 500ms ease forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-teacher-fade-in,
+  .animate-teacher-fade-only {
+    animation: none !important;
+  }
+}
+
 /* Glassmorphism System */
 .glass-panel {
   background: rgba(10, 29, 56, 0.78);
@@ -68,28 +104,37 @@
   outline-offset: 2px !important;
 }
 
-/* Clean print layout for Online Admission Receipt */
+/* Clean print layout for Online Admission Receipt, Marksheets & Exam PDF Reports */
 @media print {
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+
   body * {
     visibility: hidden !important;
   }
 
   #printable-admission-receipt,
-  #printable-admission-receipt * {
+  #printable-admission-receipt *,
+  .printable-document,
+  .printable-document * {
     visibility: visible !important;
   }
 
-  #printable-admission-receipt {
+  #printable-admission-receipt,
+  .printable-document {
     position: absolute !important;
     left: 0 !important;
     top: 0 !important;
     width: 100% !important;
     max-width: 100% !important;
     margin: 0 !important;
-    padding: 16px !important;
+    padding: 14px !important;
     box-shadow: none !important;
     border: 1px solid #cbd5e1 !important;
     background: #ffffff !important;
+    color: #0f172a !important;
   }
 
   .no-print {
@@ -97,3 +142,54 @@
   }
 }
 
+/* ============================================================================
+   ERP PORTAL LIGHT ENTERPRISE SAAS DESIGN SYSTEM (Strictly Scoped)
+   ============================================================================ */
+.erp-portal {
+  --erp-bg: #F5F7FA;
+  --erp-surface: #FFFFFF;
+  --erp-brand: #15803D;
+  --erp-brand-hover: #166534;
+  --erp-brand-soft: #F0FDF4;
+  --erp-brand-border: #BBF7D0;
+  --erp-text: #172033;
+  --erp-text-muted: #64748B;
+  --erp-border: #E2E8F0;
+  --erp-success: #16A34A;
+  --erp-warning: #D97706;
+  --erp-error: #DC2626;
+  background-color: #F5F7FA;
+  color: #172033;
+  font-family: var(--font-inter), var(--font-noto-bengali), system-ui, -apple-system, sans-serif;
+}
+
+.erp-portal .font-mono {
+  font-family: var(--font-mono-code), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.erp-portal .tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-portal :focus-visible {
+  outline: 2px solid #15803D !important;
+  outline-offset: 2px !important;
+}
+
+.erp-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.erp-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.erp-scrollbar::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 9999px;
+}
+
+.erp-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}

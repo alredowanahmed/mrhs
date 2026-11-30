@@ -85,11 +85,97 @@ export async function GET(req: NextRequest) {
       );
     }
 
+    let assignedMap = new Map<
+      string,
+      Array<{
+        class_name_bn: string;
+        class_name_en: string;
+        section_name_bn?: string | null;
+        subject_name_bn?: string | null;
+        subject_name_en?: string | null;
+      }>
+    >();
+
+    if (table === 'teachers' && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      try {
+        const serviceClient = createClient<Database>(
+          supabaseUrl,
+          process.env.SUPABASE_SERVICE_ROLE_KEY,
+          {
+            auth: {
+              persistSession: false,
+              autoRefreshToken: false,
+              detectSessionInUrl: false,
+            },
+          }
+        );
+
+        const [sesRes, assignRes, clsRes, secRes, subRes] = await Promise.all([
+          (serviceClient.from('academic_sessions') as any)
+            .select('id, is_current')
+            .order('start_date', { ascending: false }),
+          (serviceClient.from('teacher_assignments') as any)
+            .select('teacher_id, session_id, class_id, section_id, subject_id'),
+          (serviceClient.from('school_classes') as any)
+            .select('id, name_bn, name_en'),
+          (serviceClient.from('class_sections') as any)
+            .select('id, name_bn'),
+          (serviceClient.from('subjects') as any)
+            .select('id, name_bn, name_en'),
+        ]);
+
+        const currentSes =
+          (sesRes.data || []).find((s: any) => s.is_current)?.id ||
+          (sesRes.data || [])[0]?.id ||
+          null;
+
+        const clsMap = new Map<string, any>((clsRes.data || []).map((c: any) => [c.id, c]));
+        const secMap = new Map<string, any>((secRes.data || []).map((s: any) => [s.id, s]));
+        const subMap = new Map<string, any>((subRes.data || []).map((s: any) => [s.id, s]));
+
+        for (const row of assignRes.data || []) {
+          if (currentSes && row.session_id && row.session_id !== currentSes) continue;
+          const cls = clsMap.get(row.class_id);
+          if (!cls) continue;
+          const sec = row.section_id ? secMap.get(row.section_id) : null;
+          const sub = row.subject_id ? subMap.get(row.subject_id) : null;
+          const list = assignedMap.get(row.teacher_id) || [];
+          const duplicate = list.some(
+            (item) =>
+              item.class_name_bn === cls.name_bn &&
+              (item.section_name_bn || null) === (sec?.name_bn || null) &&
+              (item.subject_name_bn || null) === (sub?.name_bn || null)
+          );
+          if (!duplicate) {
+            list.push({
+              class_name_bn: cls.name_bn,
+              class_name_en: cls.name_en || cls.name_bn,
+              section_name_bn: sec?.name_bn || null,
+              subject_name_bn: sub?.name_bn || null,
+              subject_name_en: sub?.name_en || null,
+            });
+          }
+          assignedMap.set(row.teacher_id, list);
+        }
+      } catch {
+        assignedMap = new Map();
+      }
+    }
+
     const sanitizedData = Array.isArray(data)
       ? table === 'teachers'
         ? data.map((row: Record<string, any>) => {
-            const { phone: _phone, mobile_number: _mobile, ...publicRow } = row;
-            return publicRow;
+            const {
+              phone: _phone,
+              mobile_number: _mobile,
+              user_id: _userId,
+              ...publicRow
+            } = row;
+            const assigned = assignedMap.get(row.id) || [];
+            return {
+              ...publicRow,
+              ...(assigned.length > 0 ? { assigned_classes: assigned } : {}),
+            };
           })
         : data
       : [];

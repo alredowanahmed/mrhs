@@ -134,6 +134,41 @@ All tables in `public` schema and `storage.objects` have Row Level Security enab
 | `public_downloads` | SELECT (public reads) | Full CRUD |
 | `news_articles` | SELECT (where `status = 'published'`) | Full CRUD |
 | `events` | SELECT (public reads) | Full CRUD |
-| `student_admissions`| INSERT (submit application), SELECT (status lookup) | Full CRUD (SELECT, INSERT, UPDATE, DELETE) |
+| `student_admissions`| INSERT (submit application), verified status via `lookup_admission_status()` RPC (no blanket anon SELECT) | Full CRUD (SELECT, INSERT, UPDATE, DELETE) |
 | `contact_messages` | INSERT (with honeypot check) | Full CRUD (SELECT, UPDATE, DELETE) |
 | `storage.objects` (`gallery`) | SELECT (public view), INSERT limited to `admissions/%` | Full CRUD (`FOR ALL`) across `gallery/`, `teachers/`, `admissions/`, `branding/` |
+| `storage.objects` (`documents`) | SELECT (public PDFs for `notices/`, `downloads/`, `homework/`), private student docs guarded by `can_access_student()` | Full CRUD across `notices/`, `downloads/`, `student-docs/`, `homework/` |
+
+---
+
+## 4. Complete School ERP + SIS Tables (`supabase/migrations/010_erp_sis_complete.sql`)
+
+Migration `010_erp_sis_complete.sql` extends `user_roles` (`teacher`, `student`, `guardian`), introduces `can_access_student(UUID)` and `is_school_staff()`, removes blanket anonymous `SELECT` on `student_admissions` in favor of `lookup_admission_status(p_application_no, p_phone_or_birth_reg)`, and adds normalized ERP/SIS tables:
+
+- **Academic Management**: `academic_sessions`, `school_classes`, `class_sections`, `subjects`, `teacher_assignments`, `grading_policies`.
+- **Student Information System (SIS)**: `students` (permanent `student_code`, QR verification token, `user_id`), `student_enrollments` (preserves historical session, class, section, and roll numbers across promotions), `student_guardians` (links guardian auth accounts to students), `student_documents`.
+- **Examination & Results**: `exams` (`mid_term`, `monthly`, `half_yearly`, `final`, `annual`, `pre_test`, `test`; workflow `draft` → `submitted` → `approved` → `published`), `exam_marks`, `exam_results_summary`.
+- **Attendance**: `attendance_records` (unique per student + date), `attendance_corrections` (teacher request → admin approval).
+- **Fee & Payment Ledger**: `fee_structures`, `fee_invoices`, `payment_transactions` (server-verified gateway IPN + bank counter receipts; immutable digital receipt numbers).
+- **Operations & Communication**: `homework_assignments`, `student_certificates` (verifiable by `certificate_no` / `verification_code`), `portal_notifications`.
+- **Phase 1 RBAC & Guardian Master Normalization (`011_phase1_rbac_and_guardians.sql`)**:
+  - `guardians`: Normalized master guardian profiles (`user_id`, `full_name_bn`, `full_name_en`, `phone` UNIQUE, `email`, `nid_number`) linked to `student_guardians.guardian_id`.
+  - `user_profiles`: 1:1 synchronized table with `profiles` via `trg_sync_profiles_to_user_profiles` trigger + own-role `SELECT` policy on `user_roles`.
+  - `role_permissions` + `public.has_permission(TEXT)`: Granular RBAC matrix seeded across all 7 roles (`super_admin`, `admin`, `supervisor`, `editor`, `teacher`, `student`, `guardian`).
+  - `public.generate_student_code(p_year INT)`: Atomic sequence-backed permanent Student ID generator (`MRHS-YYYY-NNNN`) + `public.classes` / `public.sections` SQL compatibility views.
+- **Phase 2 Student, Admission, Roll & Guardian Hardening (`012_phase2_student_admission_guardians.sql`)**:
+  - `students`: Adds `'inactive'` status and `trg_guard_student_self_update` trigger + RLS policy permitting students to update ONLY permitted contact fields (`phone`, `present_address`, `permanent_address`, `blood_group`) while protecting `student_code`, `class`, `session`, `status`, and ownership.
+  - `student_admissions` & `admission_applications` view: Adds `session_id`, `birth_certificate_url`, `extra_documents`, `applicant_user_id`, `student_id`; expands `status` CHECK to include `'payment_pending'` and `'enrolled'`; adds `idx_unique_active_admission_birth_reg` preventing duplicate non-rejected applications; expands `lookup_admission_status()` and adds applicant/guardian `SELECT` RLS.
+  - `roll_settings` & `public.allocate_next_roll_number(...)`: Transaction-scoped advisory-lock (`pg_advisory_xact_lock`) allocator preventing concurrent roll collisions across `(session_id, class_id, section_id)` with configurable `starting_roll`.
+  - `guardians` / `student_guardians` / `guardian_invitations`: Unique `(student_id, guardian_id)` link index, updated `can_access_student(UUID)` verifying both `student_guardians.guardian_user_id` and `guardians.user_id`, and Admin-managed `guardian_invitations`.
+  - **Private Storage Bucket (`private-student-docs`)**: Private bucket (`public = false`) storing sensitive birth certificates and student documents, accessible exclusively via server-verified short-lived signed URLs (`/api/erp/documents/signed-url`).
+- **Phase 3 Advanced Examination & Result Management (`013_phase3_exams_and_results.sql`)**:
+  - `grading_scales` & `grade_rules` (synchronized with `grading_policies`): Configurable grading scales (`max_gpa`, `rounding_mode`: `half_up | floor | ceil | two_decimal`, `marks_rounding`, `optional_subject_rule`: `bise_bonus_above_2 | exclude_from_gpa | include_as_regular`, `optional_bonus_threshold`, `fail_on_any_compulsory`, `pass_requires_component_pass`, `tie_breaker_rule`) and percentage-band grade rules (`grade_letter`, `min_percentage`, `max_percentage`, `grade_point`, `is_passing`).
+  - `exams` (extended): Supports 8 exam types (`class_test`, `monthly`, `mid_term`, `half_yearly`, `pre_test`, `test`, `final`, `annual`), section scope (`section_id`), `grading_scale_id`, `result_publication_date`, `scheduled_publish_at`, `marks_deadline`, `is_locked`, `reviewed_by/at`, `withdrawn_at/withdrawal_reason`, full status workflow (`draft → marks_entry → submitted_for_approval → reviewed → approved → published | withdrawn | archived`), and partial unique active index `idx_unique_active_exam`.
+  - `exam_subjects` & `exam_assessment_components`: Subject-level full/pass marks, assigned subject teacher (`teacher_id`), `marks_status` (`pending | draft | submitted | locked | reopened | approved`), and per-subject assessment components (`written`, `theory`, `mcq`, `practical`, `assignment`, `viva`, `other`) with individual full/pass/weight settings.
+  - `exam_marks` (extended) & `public.can_teacher_enter_marks(UUID, UUID)`: Adds `exam_subject_id`, `component_scores` JSONB, `attendance_status` (`present | absent | exempted | withheld`), `is_exempted`, `is_locked`, `is_draft`, `submitted_at`; enforces teacher assignment and lock guards directly in RLS (`INSERT`/`UPDATE`).
+  - `exam_results_summary` (extended) + `public.results` view: Adds `section_id`, `optional_bonus_gpa`, `passed_subject_count`, `failed_subject_count`, `absent_subject_count`, `exempted_subject_count`, `correction_reason`, `corrected_by`, `corrected_at`, and expanded `approval_status` (`pending | submitted | reviewed | approved | published | withdrawn`).
+  - `result_publications`: Scheduled/published/withdrawn result announcements per exam/session/class.
+  - `result_audit_logs`: Append-only immutable audit trail (`prevent_result_audit_mutation()` trigger blocks `UPDATE` and `DELETE`) tracking exam configuration changes, marks drafts/submissions, reopening, approval, publishing, withdrawal, and post-publish corrections with reasons and before/after snapshots.
+  - `public.lookup_published_result(p_session_id, p_class_id, p_exam_id, p_identifier, p_date_of_birth)`: `SECURITY DEFINER` RPC for `/api/results/search` returning only approved & published marksheet JSON after DOB verification, strictly omitting all guardian/contact/document PII.
+- **Type Definitions**: Synchronized across `/src/types/database.ts` and `/src/types/erp.ts`.

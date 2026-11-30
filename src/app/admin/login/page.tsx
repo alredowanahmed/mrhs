@@ -82,54 +82,52 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
-      
+    <div className="erp-portal min-h-screen bg-[#F5F7FA] text-[#172033] flex flex-col justify-center py-8 sm:py-12 px-4 sm:px-6 lg:px-8">
       {/* Return to Public Website */}
-      <div className="sm:mx-auto sm:w-full sm:max-w-md px-4 mb-4">
+      <div className="mx-auto w-full max-w-md mb-4">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-white transition-colors"
+          className="inline-flex items-center gap-1.5 min-h-[40px] px-2 -ml-2 rounded-lg text-xs font-semibold text-[#64748B] hover:text-[#172033] hover:bg-white transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>ওয়েবসাইটে ফিরে যান (Back to Website)</span>
         </Link>
       </div>
 
-      <div className="sm:mx-auto sm:w-full sm:max-w-md px-4">
+      <div className="mx-auto w-full max-w-md">
         <div className="flex flex-col items-center text-center">
-          <div className="relative w-20 h-20 flex items-center justify-center mb-4">
+          <div className="relative w-16 h-16 sm:w-20 sm:h-20 flex items-center justify-center mb-3 sm:mb-4">
             <Image
               src="https://e.top4top.io/p_39650apt91.png"
               alt="Madanpur Rahmania High School Crest"
               width={80}
               height={80}
               referrerPolicy="no-referrer"
-              className="w-full h-full object-contain filter drop-shadow-[0_4px_12px_rgba(0,0,0,0.6)]"
+              className="w-full h-full object-contain"
             />
           </div>
-          <h2 className="text-2xl font-bold tracking-tight text-white">
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[#172033]">
             মদনপুর রহমানিয়া উচ্চ বিদ্যালয়
           </h2>
-          <div className="text-xs text-amber-400 font-semibold mt-1">
+          <div className="text-xs text-[#15803D] font-semibold mt-1">
             ইআইআইএন: ১১২৩৮০ · অ্যাডমিন ও সুপারভাইজার পোর্টাল
           </div>
         </div>
 
-        <div className="mt-8 bg-slate-800 border border-slate-700 py-8 px-6 shadow-2xl rounded-2xl sm:px-10">
-          
-          <div className="mb-6 pb-4 border-b border-slate-700 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center">
+        <div className="mt-6 sm:mt-8 bg-white border border-[#E2E8F0] py-6 px-5 sm:py-8 sm:px-10 shadow-sm rounded-2xl">
+          <div className="mb-5 pb-4 border-b border-[#E2E8F0] flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] text-[#15803D] flex items-center justify-center shrink-0">
               <Shield className="w-5 h-5" />
             </div>
-            <div>
-              <div className="text-sm font-bold text-white">নিরাপদ প্রশাসনিক ও সুপারভাইজার লগইন</div>
-              <div className="text-xs text-slate-400">Admin &amp; Supervisor Full CMS Access</div>
+            <div className="min-w-0">
+              <div className="text-sm font-bold text-[#172033]">নিরাপদ প্রশাসনিক ও সুপারভাইজার লগইন</div>
+              <div className="text-xs text-[#64748B] truncate">Admin &amp; Supervisor Full CMS Access</div>
             </div>
           </div>
 
           {!isSupabaseConfigured && (
-            <div className="mb-6 p-4 rounded-xl bg-amber-950/50 border border-amber-800/80 text-amber-200 text-xs flex items-start gap-2.5">
-              <AlertCircle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
+            <div className="mb-5 p-3.5 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-[#D97706] text-xs flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
                 সতর্কতা: লাইভ Supabase এনভায়রনমেন্ট ভেরিয়েবল (<code className="font-mono">NEXT_PUBLIC_SUPABASE_URL</code> / <code className="font-mono">NEXT_PUBLIC_SUPABASE_ANON_KEY</code>) যুক্ত না থাকায় ডাটাবেজ প্রমাণীকরণ অনুপলব্ধ।
               </span>
@@ -137,15 +135,15 @@ export default function AdminLoginPage() {
           )}
 
           {errorMsg && (
-            <div className="mb-6 p-4 rounded-xl bg-rose-950/50 border border-rose-800/80 text-rose-200 text-xs flex items-start gap-2.5">
-              <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0 mt-0.5" />
+            <div className="mb-5 p-3.5 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#DC2626] text-xs flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{errorMsg}</span>
             </div>
           )}
 
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1">
+              <label className="block text-xs font-semibold text-[#172033] mb-1.5">
                 অফিসিয়াল ইমেইল (Official Email)
               </label>
               <div className="relative">
@@ -154,15 +152,15 @@ export default function AdminLoginPage() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 bg-slate-900 border border-slate-700 rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent"
+                  className="w-full min-h-[44px] pl-10 pr-4 py-2.5 bg-white border border-[#E2E8F0] rounded-xl text-base sm:text-sm text-[#172033] placeholder-[#94A3B8] focus:outline-none focus:border-[#15803D] focus:ring-2 focus:ring-[#15803D]/15"
                   placeholder="admin@mrhs.edu.bd"
                 />
-                <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-3" />
+                <Mail className="w-4 h-4 text-[#64748B] absolute left-3.5 top-3.5" />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1">
+              <label className="block text-xs font-semibold text-[#172033] mb-1.5">
                 পাসওয়ার্ড (Password)
               </label>
               <div className="relative">
@@ -171,17 +169,17 @@ export default function AdminLoginPage() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 bg-slate-900 border border-slate-700 rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent"
+                  className="w-full min-h-[44px] pl-10 pr-4 py-2.5 bg-white border border-[#E2E8F0] rounded-xl text-base sm:text-sm text-[#172033] placeholder-[#94A3B8] focus:outline-none focus:border-[#15803D] focus:ring-2 focus:ring-[#15803D]/15"
                   placeholder="••••••••"
                 />
-                <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-3" />
+                <Lock className="w-4 h-4 text-[#64748B] absolute left-3.5 top-3.5" />
               </div>
             </div>
 
             <button
               type="submit"
               disabled={isLoading || checkingSession}
-              className="w-full mt-2 inline-flex items-center justify-center gap-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-2.5 px-4 rounded-lg text-sm shadow transition-colors disabled:opacity-50"
+              className="w-full min-h-[46px] mt-2 inline-flex items-center justify-center gap-2 bg-[#15803D] hover:bg-[#166534] text-white font-semibold py-3 px-4 rounded-xl text-sm whitespace-nowrap transition-colors disabled:opacity-50 cursor-pointer"
             >
               <Shield className="w-4 h-4" />
               <span>{checkingSession ? 'সেশন যাচাই হচ্ছে...' : isLoading ? 'প্রবেশ যাচাই করা হচ্ছে...' : 'লগইন করুন (Sign In)'}</span>
@@ -189,10 +187,9 @@ export default function AdminLoginPage() {
           </form>
 
           {/* Institutional Security Notice */}
-          <div className="mt-6 pt-4 border-t border-slate-700/80 text-[11px] text-slate-400 text-center leading-relaxed space-y-1">
+          <div className="mt-6 pt-4 border-t border-[#E2E8F0] text-[11px] text-[#64748B] text-center leading-relaxed space-y-1">
             <div>সরকারি ও শিক্ষা বোর্ড নির্দেশিকা অনুযায়ী পাবলিক রেজিস্ট্রেশন বন্ধ রয়েছে।</div>
           </div>
-
         </div>
       </div>
     </div>

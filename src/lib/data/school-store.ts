@@ -1,6 +1,7 @@
 import { supabase, publicSupabase, isSupabaseConfigured } from '@/lib/supabase/client';
 import { broadcastTableUpdate, RealtimeTable } from '@/lib/supabase/realtime';
 import { deleteStorageObjectByUrl } from '@/lib/supabase/storage';
+import type { TeacherPublicAssignment } from './teacher-profile';
 
 export interface TeacherRecord {
   id: string;
@@ -25,6 +26,7 @@ export interface TeacherRecord {
   is_active: boolean;
   is_published: boolean;
   needs_verification?: boolean;
+  assigned_classes?: TeacherPublicAssignment[];
   created_at?: string;
   updated_at?: string;
 }
@@ -151,6 +153,29 @@ async function triggerNextRevalidation(): Promise<void> {
     await fetch('/api/revalidate', { method: 'POST' });
   } catch {
     // non-blocking
+  }
+}
+
+async function recordClientAudit(
+  action: string,
+  entityType: string,
+  entityId: string | null,
+  metadata?: Record<string, unknown>
+): Promise<void> {
+  if (!isSupabaseConfigured) return;
+  try {
+    const { data: userRes } = await supabase.auth.getUser();
+    const userId = userRes?.user?.id || null;
+    if (!userId) return;
+    await (supabase.from('audit_logs') as any).insert({
+      user_id: userId,
+      action,
+      entity_type: entityType,
+      entity_id: entityId,
+      metadata: metadata || {},
+    });
+  } catch {
+    // non-blocking audit log write
   }
 }
 
@@ -288,7 +313,12 @@ export async function getSchoolData<T>(
     const rows = Array.isArray(data) ? data : [];
     if (isPublicRead && table === 'teachers') {
       return rows.map((row: Record<string, any>) => {
-        const { phone: _phone, mobile_number: _mobile, ...publicRow } = row;
+        const {
+          phone: _phone,
+          mobile_number: _mobile,
+          user_id: _userId,
+          ...publicRow
+        } = row;
         return publicRow as T;
       });
     }
@@ -395,6 +425,8 @@ export async function saveSchoolRecord<T extends Record<string, any>>(
 
   broadcastTableUpdate(table);
   void triggerNextRevalidation();
+  const createdId = (data?.id || data?.image_id || null) as string | null;
+  void recordClientAudit('CREATE_RECORD', table, createdId);
 
   return (data || payload) as T;
 }
@@ -438,6 +470,7 @@ export async function updateSchoolRecord<T extends Record<string, any> = Record<
 
   broadcastTableUpdate(table);
   void triggerNextRevalidation();
+  void recordClientAudit('UPDATE_RECORD', table, id, { updated_fields: Object.keys(payload) });
 
   return data as T;
 }
@@ -471,4 +504,5 @@ export async function deleteSchoolRecord(
 
   broadcastTableUpdate(table);
   void triggerNextRevalidation();
+  void recordClientAudit('DELETE_RECORD', table, id);
 }

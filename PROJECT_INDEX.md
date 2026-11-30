@@ -23,6 +23,7 @@ Use this matrix to jump directly to the documentation and code needed for any in
 | Next.js config, Vercel build, environment variables | `/docs/TECHNICAL.md`, `/docs/DECISIONS.md` | `next.config.ts`, `package.json`, `.env.example` |
 | Bilingual localization (Bangla/English) | `/docs/DESIGN.md`, `/docs/TECHNICAL.md` | `src/lib/i18n/context.tsx`, `src/lib/i18n/dictionaries.ts` |
 | Future online payment gateway setup | `/docs/PAYMENT_INTEGRATION.md` | `src/components/AdmissionPortalView.tsx` |
+| Complete Digital School ERP + SIS (Students, Academics, Exams & Results, Attendance, Fees, Portals, QR Verify) | `/docs/FEATURES.md`, `/docs/DATA_MODEL.md`, `/docs/TECHNICAL.md` | `src/components/erp/*`, `src/app/portal/login/page.tsx`, `src/app/admin/dashboard/**/page.tsx`, `src/app/teacher-portal/**/page.tsx`, `src/app/student-portal/**/page.tsx`, `src/app/results/page.tsx`, `src/app/verify/page.tsx`, `src/app/api/erp/*`, `src/app/api/results/search/route.ts`, `src/app/api/payments/*` |
 
 ---
 
@@ -32,7 +33,7 @@ Use this matrix to jump directly to the documentation and code needed for any in
 |---|---|---|
 | **Core Framework** | Next.js 15.5.29 (App Router) | App Router with TypeScript, server & client component boundary |
 | **UI Library** | React 19.2.1 | Modern React hooks & concurrent rendering |
-| **Styling** | Tailwind CSS 4.1.11 + PostCSS | Configured via `@tailwindcss/postcss`, custom `@keyframes marquee`, glassmorphic utilities |
+| **Styling** | Tailwind CSS 4.1.11 + PostCSS | Configured via `@tailwindcss/postcss`, custom `@keyframes marquee`, `.erp-portal` light SaaS tokens |
 | **Animation** | Motion 12.23.24 | Smooth transitions & entrance effects |
 | **Icons** | Lucide React 0.553.0 | Modern SVG icon set |
 | **Database & Auth** | Supabase (@supabase/supabase-js 2.119, @supabase/ssr 0.12) | PostgreSQL with RLS (`is_school_admin()`), Supabase Auth (`super_admin`, `admin`, `supervisor`, `editor`), Storage (`gallery` bucket) |
@@ -58,8 +59,15 @@ Use this matrix to jump directly to the documentation and code needed for any in
 | `/contact` | Public (Interactive) | Campus coordinates, hotline (01855-908201), contact inquiry form with honeypot bot defense, Google Maps embed | `src/components/ContactSection.tsx` |
 | `/admin` | Redirect | Redirects to `/admin/dashboard` | Configured in `next.config.ts` |
 | `/admin/login` | Protected/Auth | Supabase Auth login verified against `user_roles` (Admin & Supervisor) | `src/app/admin/login/page.tsx` |
-| `/admin/dashboard` | Protected (Interactive) | Full-Access CMS Dashboard (Admin & Supervisor): live CRUD for Notices, Teachers, Multi-Image Gallery, Downloads, Hero Photo, News, Events, Admissions | `src/app/admin/dashboard/page.tsx` |
+| `/admin/dashboard` (`+29 sub-routes`) | Protected (Interactive) | Light SaaS CMS & ERP Dashboard (`ErpShell` + `AdminPortalContext`) across dedicated sub-routes for overview, admissions, students, academics, exams, attendance, fees, refunds, users, certificates, gallery, CMS & settings | `src/app/admin/dashboard/layout.tsx`, `src/app/admin/dashboard/**/page.tsx`, `src/components/erp/Admin*` |
+| `/portal/login` | Public / Auth | Unified role sign-in routing to Admin, Teacher, or Student/Guardian portals | `src/app/portal/login/page.tsx` |
+| `/teacher-portal` (`+12 sub-routes`) | Protected (`teacher`) | Light SaaS Teacher portal (`ErpShell` + `TeacherPortalContext`): overview, profile, classes, subjects, students, routine, attendance, history, marks, results, homework, reports & performance | `src/app/teacher-portal/layout.tsx`, `src/app/teacher-portal/**/page.tsx` |
+| `/student-portal` (`+13 sub-routes`) | Protected (`student` / `guardian`) | Light SaaS Student & Guardian portal (`ErpShell` + `StudentPortalContext`): overview, profile & QR ID card, QR scanner, results, exam history, marksheet & transcript, routine, homework, invoices, SSLCommerz payments, payment history, receipts, attendance, notices & signed documents | `src/app/student-portal/layout.tsx`, `src/app/student-portal/**/page.tsx` |
+| `/results` | Public (Interactive) | Verified published exam result search (Session + Class + Exam + Roll/ID + DOB) with print-ready PDF marksheet | `src/app/results/page.tsx` |
+| `/verify` | Public (Interactive) | QR Student ID & Certificate verification backed by `/api/verify/[code]` | `src/app/verify/page.tsx` |
 | `/api/revalidate` | API Route (POST) | Revalidates Next.js layout and public routes on CMS mutations | `src/app/api/revalidate/route.ts` |
+| `/api/admissions/lookup`, `/api/admissions/upload-doc`, `/api/verify/[code]`, `/api/results/search` | API Routes (Public Rate-Limited) | PII-safe admission status tracking, private applicant document storage (`private-student-docs`), QR ID/certificate verification, and DOB-verified published result lookup | `src/app/api/admissions/*`, `src/app/api/verify/[code]/route.ts`, `src/app/api/results/search/route.ts` |
+| `/api/erp/*`, `/api/payments/*` | API Routes (Server-Auth Verified) | Admission approval/rejection, bulk/item promotion, roll management (`/api/erp/rolls`), guardian multi-ward linking (`/api/erp/guardians`), student self-update (`/api/erp/students/me`), private signed URLs (`/api/erp/documents/signed-url`), Phase 3 exams/grading/marks/calculation/reports (`/api/erp/exams/*`), attendance corrections, user provisioning, audit logs, SSLCommerz init/IPN & receipt verification | `src/app/api/erp/*`, `src/app/api/payments/*` |
 | `/_not-found` | System | Standard 404 handler with brand theme | `src/app/not-found.tsx` |
 
 ---
@@ -86,6 +94,6 @@ Use this matrix to jump directly to the documentation and code needed for any in
 │   │   └── utils.ts           # Tailwind cn() merge utility
 │   └── types/                 # Database schema types & entity interfaces
 ├── supabase/
-│   └── migrations/            # SQL migrations (001 to 007)
+│   └── migrations/            # SQL migrations (001 to 013_phase3_exams_and_results.sql)
 ├── public/                    # Static assets, school crest, verified notices & MD docs
 ```

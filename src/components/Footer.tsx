@@ -4,7 +4,7 @@ import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useI18n } from '@/lib/i18n/context';
-import { Landmark, Shield, Award, ExternalLink, Heart } from 'lucide-react';
+import { Landmark, Shield, Award, ExternalLink, Heart, UserCheck, QrCode } from 'lucide-react';
 
 export function Footer() {
   const { t } = useI18n();
@@ -94,6 +94,11 @@ export function Footer() {
                 </a>
               </li>
               <li>
+                <Link href="/results" className="hover:text-amber-300 transition-colors font-semibold text-amber-300/90">
+                  পরীক্ষার ফলাফল অনুসন্ধান (Results)
+                </Link>
+              </li>
+              <li>
                 <a href="#downloads" className="hover:text-amber-300 transition-colors">
                   ডাউনলোড কর্নার (Public Downloads)
                 </a>
@@ -132,7 +137,21 @@ export function Footer() {
               </div>
             </div>
 
-            <div className="pt-2">
+            <div className="pt-2 flex flex-wrap gap-2">
+              <Link
+                href="/portal/login"
+                className="inline-flex items-center gap-1.5 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 border border-sky-400/30 px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm"
+              >
+                <UserCheck className="w-3.5 h-3.5 text-sky-300" />
+                <span>পোর্টাল লগইন</span>
+              </Link>
+              <Link
+                href="/verify"
+                className="inline-flex items-center gap-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border border-emerald-400/30 px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm"
+              >
+                <QrCode className="w-3.5 h-3.5 text-emerald-300" />
+                <span>আইডি/সনদ যাচাই</span>
+              </Link>
               <Link
                 href="/admin"
                 className="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 text-amber-300 border border-amber-400/30 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm"

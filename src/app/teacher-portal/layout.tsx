@@ -1,0 +1,194 @@
+'use client';
+
+import React, { useMemo } from 'react';
+import { usePathname } from 'next/navigation';
+import {
+  Award,
+  BarChart3,
+  BookMarked,
+  BookOpen,
+  Calendar,
+  CalendarCheck,
+  ClipboardCheck,
+  FileSpreadsheet,
+  History,
+  LayoutDashboard,
+  TrendingUp,
+  User,
+  Users,
+} from 'lucide-react';
+import { PORTAL_ROLE_LABELS } from '@/lib/supabase/auth';
+import { TeacherPortalProvider, useTeacherPortal } from '@/components/erp/TeacherPortalContext';
+import {
+  ErpShell,
+  type ErpBreadcrumbItem,
+  type ErpNavGroup,
+  type ErpNotificationItem,
+} from '@/components/erp/ui/ErpShell';
+
+function TeacherShellFrame({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const {
+    session,
+    schoolSettings,
+    teacherProfile,
+    accessibleExams,
+    homeworks,
+    notices,
+    attendanceCorrections,
+    toast,
+    handleSignOut,
+  } = useTeacherPortal();
+
+  const openExamCount = useMemo(
+    () =>
+      accessibleExams.filter(
+        (ex) => !ex.is_locked && !['approved', 'published', 'archived', 'withdrawn'].includes(ex.status)
+      ).length,
+    [accessibleExams]
+  );
+
+  const activeHwCount = useMemo(
+    () => homeworks.filter((h) => h.status === 'published').length,
+    [homeworks]
+  );
+
+  const navGroups: ErpNavGroup[] = useMemo(
+    () => [
+      {
+        id: 'main',
+        label: 'প্রধান',
+        items: [
+          { label: 'ড্যাশবোর্ড', href: '/teacher-portal', icon: LayoutDashboard, exact: true },
+          { label: 'শিক্ষক প্রোফাইল', href: '/teacher-portal/profile', icon: User },
+        ],
+      },
+      {
+        id: 'teaching',
+        label: 'পাঠদান ও শিক্ষার্থী',
+        items: [
+          { label: 'আমার শ্রেণি ও শাখা', href: '/teacher-portal/classes', icon: BookOpen },
+          { label: 'নির্ধারিত বিষয়', href: '/teacher-portal/subjects', icon: FileSpreadsheet },
+          { label: 'শিক্ষার্থী তালিকা', href: '/teacher-portal/students', icon: Users },
+          { label: 'ক্লাস রুটিন ও সিলেবাস', href: '/teacher-portal/routine', icon: Calendar },
+        ],
+      },
+      {
+        id: 'attendance',
+        label: 'উপস্থিতি ব্যবস্থাপনা',
+        items: [
+          { label: 'দৈনিক উপস্থিতি', href: '/teacher-portal/attendance', icon: CalendarCheck },
+          { label: 'উপস্থিতি ইতিহাস ও সংশোধন', href: '/teacher-portal/attendance-history', icon: History },
+        ],
+      },
+      {
+        id: 'exams',
+        label: 'পরীক্ষা ও ফলাফল',
+        items: [
+          { label: 'নম্বর এন্ট্রি', href: '/teacher-portal/marks', icon: ClipboardCheck, badge: openExamCount },
+          { label: 'ফলাফল সারসংক্ষেপ', href: '/teacher-portal/results', icon: Award },
+        ],
+      },
+      {
+        id: 'tasks',
+        label: 'কার্যক্রম ও রিপোর্ট',
+        items: [
+          { label: 'বাড়ির কাজ', href: '/teacher-portal/homework', icon: BookMarked, badge: activeHwCount },
+          { label: 'শ্রেণি রিপোর্ট', href: '/teacher-portal/reports', icon: BarChart3 },
+          { label: 'শিক্ষার্থী পারফরম্যান্স', href: '/teacher-portal/performance', icon: TrendingUp },
+        ],
+      },
+    ],
+    [openExamCount, activeHwCount]
+  );
+
+  const breadcrumbs: ErpBreadcrumbItem[] = (() => {
+    if (pathname === '/teacher-portal') {
+      return [{ label: 'টিচার পোর্টাল' }, { label: 'ড্যাশবোর্ড ওভারভিউ' }];
+    }
+    for (const group of navGroups) {
+      const matched = group.items.find(
+        (item) => pathname === item.href || (item.href !== '/teacher-portal' && pathname.startsWith(`${item.href}/`))
+      );
+      if (matched) {
+        return [
+          { label: 'টিচার পোর্টাল', href: '/teacher-portal' },
+          { label: group.label },
+          { label: matched.label },
+        ];
+      }
+    }
+    return [{ label: 'টিচার পোর্টাল', href: '/teacher-portal' }, { label: 'মডিউল' }];
+  })();
+
+  const shellNotifications: ErpNotificationItem[] = useMemo(() => {
+    const list: ErpNotificationItem[] = [];
+    if (openExamCount > 0) {
+      list.push({
+        id: 'open-exams',
+        title: `${openExamCount}টি পরীক্ষায় নম্বর এন্ট্রি চালু আছে`,
+        description: 'নির্ধারিত সময়ের মধ্যে নম্বর সংরক্ষণ ও জমা দিন।',
+        href: '/teacher-portal/marks',
+        unread: true,
+      });
+    }
+    const pendingCorrections = attendanceCorrections.filter((c) => c.approval_status === 'pending').length;
+    if (pendingCorrections > 0) {
+      list.push({
+        id: 'pending-corr',
+        title: `${pendingCorrections}টি উপস্থিতি সংশোধন অনুরোধ অপেক্ষমাণ`,
+        description: 'অ্যাডমিন অনুমোদনের অবস্থা উপস্থিতি ইতিহাসে দেখুন।',
+        href: '/teacher-portal/attendance-history',
+        unread: true,
+      });
+    }
+    notices.slice(0, 4).forEach((n) => {
+      list.push({
+        id: `notice-${n.id}`,
+        title: n.title_bn,
+        description: n.content_bn?.slice(0, 80),
+        href: '/notices',
+        unread: false,
+      });
+    });
+    return list;
+  }, [openExamCount, attendanceCorrections, notices]);
+
+  const userName =
+    teacherProfile?.name_bn ||
+    (session?.user?.user_metadata?.full_name as string | undefined) ||
+    session?.user?.email?.split('@')[0] ||
+    'শিক্ষক';
+
+  return (
+    <ErpShell
+      portalName="টিচার পোর্টাল"
+      portalSubtitle="Faculty Workspace"
+      schoolName={schoolSettings?.school_name_bn || 'মদনপুর রহমানিয়া উচ্চ বিদ্যালয়'}
+      schoolLogoUrl={schoolSettings?.logo_url}
+      eiin={schoolSettings?.eiin || '112380'}
+      storageKey="mrhs_teacher_sidebar_collapsed"
+      navGroups={navGroups}
+      breadcrumbs={breadcrumbs}
+      user={{
+        name: userName,
+        email: session?.user?.email,
+        roleLabel: session ? PORTAL_ROLE_LABELS[session.role] : 'শিক্ষক',
+      }}
+      profileHref="/teacher-portal/profile"
+      onSignOut={handleSignOut}
+      notifications={shellNotifications}
+      toastMessage={toast}
+    >
+      {children}
+    </ErpShell>
+  );
+}
+
+export default function TeacherPortalLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <TeacherPortalProvider>
+      <TeacherShellFrame>{children}</TeacherShellFrame>
+    </TeacherPortalProvider>
+  );
+}

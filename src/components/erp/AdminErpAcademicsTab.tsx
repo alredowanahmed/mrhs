@@ -1,0 +1,1088 @@
+'use client';
+
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  AlertTriangle,
+  BookOpen,
+  Calendar,
+  Edit3,
+  KeyRound,
+  Layers,
+  Plus,
+  RefreshCw,
+  Trash2,
+  UserCheck,
+  X,
+} from 'lucide-react';
+import { supabase } from '@/lib/supabase/client';
+import { getAuthHeaders } from '@/lib/supabase/auth';
+import {
+  erpBtnDanger,
+  erpBtnPrimary,
+  erpBtnSecondary,
+  erpInput,
+  erpLabel,
+  erpModalOverlay,
+  erpModalPanel,
+  erpSelect,
+  erpSubCard,
+} from './ui/erp-styles';
+import { SectionCard, StatusBadge } from './ui/ErpPrimitives';
+import type {
+  AcademicSession,
+  ClassSection,
+  GradingPolicy,
+  SchoolClass,
+  SubjectItem,
+  TeacherAssignment,
+} from '@/types/erp';
+import type { TeacherRecord } from '@/lib/data/school-store';
+
+interface AdminErpAcademicsTabProps {
+  teachers: TeacherRecord[];
+  onToast: (msg: string) => void;
+  viewMode?: 'all' | 'sessions' | 'classes' | 'subjects' | 'teachers';
+  view?: 'all' | 'sessions' | 'classes' | 'subjects' | 'teachers' | 'assignments' | 'teacher_accounts';
+}
+
+export function AdminErpAcademicsTab({
+  teachers,
+  onToast,
+  viewMode = 'all',
+  view,
+}: AdminErpAcademicsTabProps) {
+  const [loading, setLoading] = useState(true);
+  const [sessions, setSessions] = useState<AcademicSession[]>([]);
+  const [classes, setClasses] = useState<SchoolClass[]>([]);
+  const [sections, setSections] = useState<ClassSection[]>([]);
+  const [subjects, setSubjects] = useState<SubjectItem[]>([]);
+  const [assignments, setAssignments] = useState<TeacherAssignment[]>([]);
+  const [policies, setPolicies] = useState<GradingPolicy[]>([]);
+
+  const [sessionForm, setSessionForm] = useState({
+    name: '2026',
+    start_date: '2026-01-01',
+    end_date: '2026-12-31',
+    is_current: true,
+  });
+
+  const [sectionForm, setSectionForm] = useState({
+    class_id: '',
+    name_bn: 'শাখা ক',
+    name_en: 'Section A',
+    stream: 'General',
+    capacity: 60,
+  });
+
+  const [subjectForm, setSubjectForm] = useState({
+    code: '',
+    name_bn: '',
+    name_en: '',
+    stream: 'All',
+    is_optional: false,
+    full_marks: 100,
+    pass_marks: 33,
+  });
+
+  const [assignForm, setAssignForm] = useState({
+    session_id: '',
+    teacher_id: '',
+    class_id: '',
+    section_id: '',
+    subject_id: '',
+    is_class_teacher: false,
+  });
+
+  const [teacherAuthForm, setTeacherAuthForm] = useState({
+    teacherId: '',
+    email: '',
+    password: '',
+  });
+  const [editingSubject, setEditingSubject] = useState<SubjectItem | null>(null);
+  const [editingSection, setEditingSection] = useState<ClassSection | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    table: 'class_sections' | 'subjects' | 'teacher_assignments';
+    id: string;
+    label: string;
+  } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const fetchAcademicsData = useCallback(async () => {
+    const [ses, cls, sec, sub, asg, pol] = await Promise.all([
+      (supabase.from('academic_sessions') as any)
+        .select('*')
+        .order('start_date', { ascending: false }),
+      (supabase.from('school_classes') as any)
+        .select('*')
+        .order('display_order', { ascending: true }),
+      (supabase.from('class_sections') as any).select('*').order('name_en', { ascending: true }),
+      (supabase.from('subjects') as any).select('*').order('code', { ascending: true }),
+      (supabase.from('teacher_assignments') as any)
+        .select('*')
+        .order('created_at', { ascending: false }),
+      (supabase.from('grading_policies') as any).select('*'),
+    ]);
+    return {
+      sesList: (ses.data || []) as AcademicSession[],
+      clsList: (cls.data || []) as SchoolClass[],
+      secList: (sec.data || []) as ClassSection[],
+      subList: (sub.data || []) as SubjectItem[],
+      asgList: (asg.data || []) as TeacherAssignment[],
+      polList: (pol.data || []) as GradingPolicy[],
+    };
+  }, []);
+
+  const applyAcademicsData = useCallback(
+    (data: Awaited<ReturnType<typeof fetchAcademicsData>>) => {
+      setSessions(data.sesList);
+      setClasses(data.clsList);
+      setSections(data.secList);
+      setSubjects(data.subList);
+      setAssignments(data.asgList);
+      setPolicies(data.polList);
+
+      if (data.clsList[0]) {
+        setSectionForm((p) => ({ ...p, class_id: p.class_id || data.clsList[0].id }));
+        setAssignForm((p) => ({ ...p, class_id: p.class_id || data.clsList[0].id }));
+      }
+      if (data.sesList[0]) {
+        const cur = data.sesList.find((s) => s.is_current) || data.sesList[0];
+        setAssignForm((p) => ({ ...p, session_id: p.session_id || cur.id }));
+      }
+      if (teachers[0]) {
+        setAssignForm((p) => ({ ...p, teacher_id: p.teacher_id || teachers[0].id }));
+        setTeacherAuthForm((p) => ({ ...p, teacherId: p.teacherId || teachers[0].id }));
+      }
+      if (data.subList[0]) {
+        setAssignForm((p) => ({ ...p, subject_id: p.subject_id || data.subList[0].id }));
+      }
+    },
+    [teachers]
+  );
+
+  const loadAcademics = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await fetchAcademicsData();
+      applyAcademicsData(data);
+    } catch (err: any) {
+      onToast('একাডেমিক তথ্য লোড ব্যর্থ: ' + (err?.message || ''));
+    } finally {
+      setLoading(false);
+    }
+  }, [fetchAcademicsData, applyAcademicsData, onToast]);
+
+  useEffect(() => {
+    let active = true;
+    fetchAcademicsData()
+      .then((data) => {
+        if (!active) return;
+        applyAcademicsData(data);
+      })
+      .catch((err: any) => {
+        if (active) onToast('একাডেমিক তথ্য লোড ব্যর্থ: ' + (err?.message || ''));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [fetchAcademicsData, applyAcademicsData, onToast]);
+
+  const handleUpdateSection = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingSection) return;
+    try {
+      const { error } = await (supabase.from('class_sections') as any)
+        .update({
+          name_bn: editingSection.name_bn.trim(),
+          name_en: (editingSection.name_en || editingSection.name_bn).trim(),
+          stream: editingSection.stream,
+          capacity: Number(editingSection.capacity) || 60,
+        })
+        .eq('id', editingSection.id);
+      if (error) throw error;
+      onToast('শাখার তথ্য আপডেট হয়েছে।');
+      setEditingSection(null);
+      loadAcademics();
+    } catch (err: any) {
+      onToast('শাখা আপডেট ব্যর্থ: ' + (err?.message || ''));
+    }
+  };
+
+  const handleUpdateSubject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingSubject) return;
+    try {
+      const { error } = await (supabase.from('subjects') as any)
+        .update({
+          code: editingSubject.code.trim().toUpperCase(),
+          name_bn: editingSubject.name_bn.trim(),
+          name_en: (editingSubject.name_en || editingSubject.name_bn).trim(),
+          stream: editingSubject.stream,
+          full_marks: Number(editingSubject.full_marks) || 100,
+          pass_marks: Number(editingSubject.pass_marks) || 33,
+          is_optional: editingSubject.is_optional,
+        })
+        .eq('id', editingSubject.id);
+      if (error) throw error;
+      onToast('বিষয়ের তথ্য আপডেট হয়েছে।');
+      setEditingSubject(null);
+      loadAcademics();
+    } catch (err: any) {
+      onToast('বিষয় আপডেট ব্যর্থ: ' + (err?.message || ''));
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setIsDeleting(true);
+    try {
+      const { error } = await (supabase.from(deleteTarget.table) as any)
+        .delete()
+        .eq('id', deleteTarget.id);
+      if (error) throw error;
+      onToast(`"${deleteTarget.label}" সফলভাবে মুছে ফেলা হয়েছে।`);
+      setDeleteTarget(null);
+      loadAcademics();
+    } catch (err: any) {
+      onToast('মুছে ফেলা যায়নি: ' + (err?.message || 'সম্পর্কিত রেকর্ড থাকতে পারে'));
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const handleCreateSession = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      if (sessionForm.is_current) {
+        await (supabase.from('academic_sessions') as any)
+          .update({ is_current: false })
+          .eq('is_current', true);
+      }
+      const { error } = await (supabase.from('academic_sessions') as any).insert({
+        name: sessionForm.name.trim(),
+        start_date: sessionForm.start_date,
+        end_date: sessionForm.end_date,
+        is_current: sessionForm.is_current,
+        status: sessionForm.is_current ? 'active' : 'upcoming',
+      });
+      if (error) throw error;
+      onToast('শিক্ষাবর্ষ যুক্ত হয়েছে।');
+      loadAcademics();
+    } catch (err: any) {
+      onToast('ত্রুটি: ' + (err?.message || ''));
+    }
+  };
+
+  const handleCreateSection = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!sectionForm.class_id || !sectionForm.name_bn) return;
+    try {
+      const { error } = await (supabase.from('class_sections') as any).insert({
+        class_id: sectionForm.class_id,
+        name_bn: sectionForm.name_bn.trim(),
+        name_en: (sectionForm.name_en || sectionForm.name_bn).trim(),
+        stream: sectionForm.stream,
+        capacity: Number(sectionForm.capacity) || 60,
+      });
+      if (error) throw error;
+      onToast('নতুন শাখা যুক্ত হয়েছে।');
+      loadAcademics();
+    } catch (err: any) {
+      onToast('ত্রুটি: ' + (err?.message || ''));
+    }
+  };
+
+  const handleCreateSubject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!subjectForm.code || !subjectForm.name_bn) return;
+    try {
+      const { error } = await (supabase.from('subjects') as any).insert({
+        code: subjectForm.code.trim().toUpperCase(),
+        name_bn: subjectForm.name_bn.trim(),
+        name_en: (subjectForm.name_en || subjectForm.name_bn).trim(),
+        stream: subjectForm.stream,
+        is_optional: subjectForm.is_optional,
+        full_marks: Number(subjectForm.full_marks) || 100,
+        pass_marks: Number(subjectForm.pass_marks) || 33,
+      });
+      if (error) throw error;
+      onToast('নতুন বিষয় যুক্ত হয়েছে।');
+      setSubjectForm({
+        code: '',
+        name_bn: '',
+        name_en: '',
+        stream: 'All',
+        is_optional: false,
+        full_marks: 100,
+        pass_marks: 33,
+      });
+      loadAcademics();
+    } catch (err: any) {
+      onToast('ত্রুটি: ' + (err?.message || ''));
+    }
+  };
+
+  const handleAssignTeacher = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!assignForm.session_id || !assignForm.teacher_id || !assignForm.class_id || !assignForm.subject_id)
+      return;
+    try {
+      const { error } = await (supabase.from('teacher_assignments') as any).insert({
+        session_id: assignForm.session_id,
+        teacher_id: assignForm.teacher_id,
+        class_id: assignForm.class_id,
+        section_id: assignForm.section_id || null,
+        subject_id: assignForm.subject_id,
+        is_class_teacher: assignForm.is_class_teacher,
+      });
+      if (error) throw error;
+      onToast('শিক্ষকের শ্রেণি ও বিষয় বণ্টন সংরক্ষিত হয়েছে।');
+      loadAcademics();
+    } catch (err: any) {
+      onToast('ত্রুটি: ' + (err?.message || ''));
+    }
+  };
+
+  const handleProvisionTeacherLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const t = teachers.find((x) => x.id === teacherAuthForm.teacherId);
+    if (!t || !teacherAuthForm.email || !teacherAuthForm.password) return;
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch('/api/erp/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify({
+          email: teacherAuthForm.email.trim(),
+          password: teacherAuthForm.password,
+          fullName: t.name_en || t.name_bn,
+          phone: t.mobile_number || t.phone || undefined,
+          role: 'teacher',
+          linkTeacherId: t.id,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Failed');
+      onToast(`${t.name_bn}-এর টিচার পোর্টাল অ্যাকাউন্ট তৈরি হয়েছে।`);
+      setTeacherAuthForm((p) => ({ ...p, email: '', password: '' }));
+    } catch (err: any) {
+      onToast('শিক্ষক অ্যাকাউন্ট ব্যর্থ: ' + (err?.message || ''));
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="py-12 text-center text-[#64748B] text-xs flex items-center justify-center gap-2">
+        <RefreshCw className="w-4 h-4 animate-spin text-[#15803D]" />
+        <span>একাডেমিক কাঠামো লোড হচ্ছে...</span>
+      </div>
+    );
+  }
+
+  const effectiveView = view ?? viewMode;
+  const showSessions = effectiveView === 'all' || effectiveView === 'sessions';
+  const showClasses = effectiveView === 'all' || effectiveView === 'classes';
+  const showSubjects = effectiveView === 'all' || effectiveView === 'subjects';
+  const showAssignments =
+    effectiveView === 'all' || effectiveView === 'teachers' || effectiveView === 'assignments';
+  const showTeacherAccounts =
+    effectiveView === 'all' || effectiveView === 'teachers' || effectiveView === 'teacher_accounts';
+
+  return (
+    <div className="space-y-6 text-xs">
+      {(showSessions || showClasses) && (
+        <div
+          className={`grid grid-cols-1 ${
+            showSessions && showClasses ? 'lg:grid-cols-2' : ''
+          } gap-6`}
+        >
+          {showSessions && (
+            <SectionCard
+              title="শিক্ষাবর্ষসমূহ (Academic Sessions)"
+              subtitle="সক্রিয় ও আসন্ন শিক্ষাবর্ষ পরিচালনা"
+              actions={<Calendar className="w-4 h-4 text-[#15803D]" />}
+            >
+              <div className="space-y-2">
+                {sessions.map((s) => (
+                  <div
+                    key={s.id}
+                    className={`${erpSubCard} px-3.5 py-2.5 flex items-center justify-between gap-2`}
+                  >
+                    <div className="min-w-0">
+                      <span className="font-bold text-[#172033] tabular-nums">{s.name}</span>
+                      <span className="ml-2 text-[#64748B] font-mono text-[11px] tabular-nums">
+                        {s.start_date} → {s.end_date}
+                      </span>
+                    </div>
+                    {s.is_current ? (
+                      <StatusBadge tone="success">বর্তমান সক্রিয়</StatusBadge>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            const { error: clrErr } = await (supabase.from('academic_sessions') as any)
+                              .update({ is_current: false })
+                              .eq('is_current', true);
+                            if (clrErr) throw clrErr;
+                            const { error: setErr } = await (supabase.from('academic_sessions') as any)
+                              .update({ is_current: true, status: 'active' })
+                              .eq('id', s.id);
+                            if (setErr) throw setErr;
+                            onToast(`${s.name} বর্তমান শিক্ষাবর্ষ হিসেবে সক্রিয় হয়েছে।`);
+                            loadAcademics();
+                          } catch (err: any) {
+                            onToast('সেশন পরিবর্তন ব্যর্থ: ' + (err?.message || ''));
+                          }
+                        }}
+                        className="text-xs font-semibold text-[#15803D] hover:underline whitespace-nowrap cursor-pointer"
+                      >
+                        বর্তমান সেট করুন
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <form
+                onSubmit={handleCreateSession}
+                className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 pt-4 border-t border-[#E2E8F0]"
+              >
+                <input
+                  type="text"
+                  required
+                  placeholder="2027"
+                  value={sessionForm.name}
+                  onChange={(e) => setSessionForm({ ...sessionForm, name: e.target.value })}
+                  className={`${erpInput} font-mono`}
+                />
+                <input
+                  type="date"
+                  required
+                  value={sessionForm.start_date}
+                  onChange={(e) => setSessionForm({ ...sessionForm, start_date: e.target.value })}
+                  className={erpInput}
+                />
+                <input
+                  type="date"
+                  required
+                  value={sessionForm.end_date}
+                  onChange={(e) => setSessionForm({ ...sessionForm, end_date: e.target.value })}
+                  className={erpInput}
+                />
+                <button type="submit" className={erpBtnPrimary}>
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>সেশন যুক্ত</span>
+                </button>
+              </form>
+            </SectionCard>
+          )}
+
+          {showClasses && (
+            <SectionCard
+              title="শ্রেণি ও শাখা (Classes & Sections)"
+              subtitle="শ্রেণিভিত্তিক শাখা, বিভাগ ও আসন সংখ্যা"
+              actions={<Layers className="w-4 h-4 text-[#15803D]" />}
+            >
+              <div className="max-h-56 overflow-y-auto space-y-2 pr-1">
+                {sections.map((sec) => {
+                  const cls = classes.find((c) => c.id === sec.class_id);
+                  return (
+                    <div
+                      key={sec.id}
+                      className={`${erpSubCard} px-3.5 py-2.5 flex items-center justify-between gap-2`}
+                    >
+                      <div className="min-w-0">
+                        <span className="font-semibold text-[#172033]">
+                          {cls?.name_bn || 'Class'}
+                        </span>
+                        <span className="mx-1.5 text-[#94A3B8]">·</span>
+                        <span className="text-[#15803D] font-medium">{sec.name_bn}</span>
+                        <span className="ml-1.5 text-[#64748B] text-[11px]">
+                          ({sec.stream} · আসন {sec.capacity})
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setEditingSection(sec)}
+                          className="p-1.5 rounded-lg text-[#475569] hover:text-[#15803D] hover:bg-white transition-colors cursor-pointer"
+                          title="শাখা সম্পাদনা"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDeleteTarget({
+                              table: 'class_sections',
+                              id: sec.id,
+                              label: `${cls?.name_bn || ''} - ${sec.name_bn}`,
+                            })
+                          }
+                          className="p-1.5 rounded-lg text-[#DC2626] hover:bg-[#FEF2F2] transition-colors cursor-pointer"
+                          title="শাখা মুছুন"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <form
+                onSubmit={handleCreateSection}
+                className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 pt-4 border-t border-[#E2E8F0]"
+              >
+                <select
+                  value={sectionForm.class_id}
+                  onChange={(e) => setSectionForm({ ...sectionForm, class_id: e.target.value })}
+                  className={erpSelect}
+                >
+                  {classes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name_bn}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  required
+                  placeholder="শাখা (যেমন: ক)"
+                  value={sectionForm.name_bn}
+                  onChange={(e) => setSectionForm({ ...sectionForm, name_bn: e.target.value })}
+                  className={erpInput}
+                />
+                <select
+                  value={sectionForm.stream}
+                  onChange={(e) => setSectionForm({ ...sectionForm, stream: e.target.value })}
+                  className={erpSelect}
+                >
+                  <option value="General">General</option>
+                  <option value="Science">Science</option>
+                  <option value="Business Studies">Business</option>
+                  <option value="Humanities">Humanities</option>
+                </select>
+                <button type="submit" className={erpBtnPrimary}>
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>শাখা যুক্ত</span>
+                </button>
+              </form>
+            </SectionCard>
+          )}
+        </div>
+      )}
+
+      {showSubjects && (
+        <SectionCard
+          title="পাঠ্যবিষয়সমূহ (Subjects)"
+          subtitle="বিষয় কোড, বিভাগ, পূর্ণমান ও পাস নম্বর পরিচালনা"
+          actions={<BookOpen className="w-4 h-4 text-[#15803D]" />}
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {subjects.map((sub) => (
+              <div
+                key={sub.id}
+                className={`${erpSubCard} px-3.5 py-2.5 flex items-center justify-between gap-2`}
+              >
+                <div className="min-w-0">
+                  <div className="font-semibold text-[#172033] truncate">{sub.name_bn}</div>
+                  <div className="text-[11px] text-[#64748B] font-mono tabular-nums mt-0.5">
+                    {sub.code} · {sub.stream} · পূর্ণমান {sub.full_marks} (পাস {sub.pass_marks})
+                    {sub.is_optional ? ' · ঐচ্ছিক' : ''}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setEditingSubject(sub)}
+                    className="p-1.5 rounded-lg text-[#475569] hover:text-[#15803D] hover:bg-white transition-colors cursor-pointer"
+                    title="বিষয় সম্পাদনা"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDeleteTarget({
+                        table: 'subjects',
+                        id: sub.id,
+                        label: `${sub.name_bn} (${sub.code})`,
+                      })
+                    }
+                    className="p-1.5 rounded-lg text-[#DC2626] hover:bg-[#FEF2F2] transition-colors cursor-pointer"
+                    title="বিষয় মুছুন"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <form
+            onSubmit={handleCreateSubject}
+            className="grid grid-cols-2 sm:grid-cols-6 gap-2.5 pt-4 border-t border-[#E2E8F0]"
+          >
+            <input
+              type="text"
+              required
+              placeholder="কোড (101)"
+              value={subjectForm.code}
+              onChange={(e) => setSubjectForm({ ...subjectForm, code: e.target.value })}
+              className={`${erpInput} font-mono`}
+            />
+            <input
+              type="text"
+              required
+              placeholder="বিষয়ের নাম (বাংলা) *"
+              value={subjectForm.name_bn}
+              onChange={(e) => setSubjectForm({ ...subjectForm, name_bn: e.target.value })}
+              className={`${erpInput} col-span-2 sm:col-span-1`}
+            />
+            <input
+              type="text"
+              placeholder="Subject Name (EN)"
+              value={subjectForm.name_en}
+              onChange={(e) => setSubjectForm({ ...subjectForm, name_en: e.target.value })}
+              className={erpInput}
+            />
+            <select
+              value={subjectForm.stream}
+              onChange={(e) => setSubjectForm({ ...subjectForm, stream: e.target.value })}
+              className={erpSelect}
+            >
+              <option value="All">All</option>
+              <option value="General">General</option>
+              <option value="Science">Science</option>
+              <option value="Business Studies">Business</option>
+              <option value="Humanities">Humanities</option>
+            </select>
+            <input
+              type="number"
+              value={subjectForm.full_marks}
+              onChange={(e) =>
+                setSubjectForm({ ...subjectForm, full_marks: Number(e.target.value) })
+              }
+              className={`${erpInput} font-mono tabular-nums`}
+            />
+            <button type="submit" className={erpBtnPrimary}>
+              <Plus className="w-3.5 h-3.5" />
+              <span>বিষয় যুক্ত</span>
+            </button>
+          </form>
+        </SectionCard>
+      )}
+
+      {(showAssignments || showTeacherAccounts) && (
+        <div
+          className={`grid grid-cols-1 ${
+            showAssignments && showTeacherAccounts ? 'lg:grid-cols-2' : ''
+          } gap-6`}
+        >
+          {showAssignments && (
+            <SectionCard
+            title="শিক্ষক শ্রেণি ও বিষয় বণ্টন (Teacher Assignments)"
+            subtitle="শিক্ষকদের শ্রেণি ও পাঠ্যবিষয় নির্ধারণ"
+            actions={<UserCheck className="w-4 h-4 text-[#15803D]" />}
+          >
+            <div className="max-h-56 overflow-y-auto space-y-2 pr-1">
+              {assignments.map((a) => {
+                const t = teachers.find((x) => x.id === a.teacher_id);
+                const cls = classes.find((c) => c.id === a.class_id);
+                const sub = subjects.find((s) => s.id === a.subject_id);
+                return (
+                  <div
+                    key={a.id}
+                    className={`${erpSubCard} px-3.5 py-2.5 flex items-center justify-between gap-2`}
+                  >
+                    <div className="min-w-0 truncate">
+                      <span className="font-semibold text-[#172033]">
+                        {t?.name_bn || 'Teacher'}
+                      </span>
+                      <span className="mx-1.5 text-[#94A3B8]">→</span>
+                      <span className="text-[#15803D] font-medium">{cls?.name_bn}</span>
+                      <span className="mx-1.5 text-[#94A3B8]">·</span>
+                      <span className="text-[#475569]">{sub?.name_bn}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDeleteTarget({
+                          table: 'teacher_assignments',
+                          id: a.id,
+                          label: `${t?.name_bn || 'Teacher'} - ${sub?.name_bn || ''}`,
+                        })
+                      }
+                      className="p-1.5 rounded-lg text-[#DC2626] hover:bg-[#FEF2F2] shrink-0 cursor-pointer"
+                      title="বণ্টন মুছুন"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            <form
+              onSubmit={handleAssignTeacher}
+              className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-4 border-t border-[#E2E8F0]"
+            >
+              <select
+                value={assignForm.teacher_id}
+                onChange={(e) => setAssignForm({ ...assignForm, teacher_id: e.target.value })}
+                className={erpSelect}
+              >
+                {teachers.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name_bn}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={assignForm.class_id}
+                onChange={(e) => setAssignForm({ ...assignForm, class_id: e.target.value })}
+                className={erpSelect}
+              >
+                {classes.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name_bn}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={assignForm.subject_id}
+                onChange={(e) => setAssignForm({ ...assignForm, subject_id: e.target.value })}
+                className={erpSelect}
+              >
+                {subjects.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name_bn}
+                  </option>
+                ))}
+              </select>
+              <button type="submit" className={erpBtnPrimary}>
+                <Plus className="w-3.5 h-3.5" />
+                <span>শিক্ষক বণ্টন করুন</span>
+              </button>
+            </form>
+          </SectionCard>
+          )}
+
+          {showTeacherAccounts && (
+          <SectionCard
+            title="টিচার পোর্টাল লগইন ও গ্রেডিং নীতিমালা"
+            subtitle="শিক্ষকের পোর্টাল অ্যাক্সেস তৈরি ও সক্রিয় গ্রেড স্কেল"
+            actions={<KeyRound className="w-4 h-4 text-[#15803D]" />}
+          >
+            <form onSubmit={handleProvisionTeacherLogin} className={`${erpSubCard} p-3.5 space-y-2.5`}>
+              <div className="font-semibold text-[#172033]">
+                শিক্ষক প্রোফাইলে লগইন অ্যাকাউন্ট যুক্ত করুন
+              </div>
+              <select
+                value={teacherAuthForm.teacherId}
+                onChange={(e) =>
+                  setTeacherAuthForm({ ...teacherAuthForm, teacherId: e.target.value })
+                }
+                className={`${erpSelect} w-full`}
+              >
+                {teachers.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name_bn} ({t.designation_bn})
+                  </option>
+                ))}
+              </select>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="email"
+                  required
+                  placeholder="Teacher Email *"
+                  value={teacherAuthForm.email}
+                  onChange={(e) =>
+                    setTeacherAuthForm({ ...teacherAuthForm, email: e.target.value })
+                  }
+                  className={erpInput}
+                />
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  placeholder="Password (min 8) *"
+                  value={teacherAuthForm.password}
+                  onChange={(e) =>
+                    setTeacherAuthForm({ ...teacherAuthForm, password: e.target.value })
+                  }
+                  className={erpInput}
+                />
+              </div>
+              <button type="submit" className={`${erpBtnPrimary} w-full`}>
+                টিচার পোর্টাল অ্যাকাউন্ট তৈরি ও লিঙ্ক করুন
+              </button>
+            </form>
+
+            <div className={`${erpSubCard} p-3.5 space-y-2.5`}>
+              <div className="font-semibold text-[#172033]">
+                সক্রিয় গ্রেডিং স্কেল ({policies[0]?.name || 'BISE Dhaka'})
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 font-mono text-[11px] text-[#475569] tabular-nums">
+                {(policies[0]?.scale_json || []).map((row) => (
+                  <div
+                    key={row.grade}
+                    className="bg-white px-2 py-1.5 rounded-lg border border-[#E2E8F0] text-center"
+                  >
+                    <span className="font-bold text-[#172033]">{row.grade}</span> ({row.min_mark}-
+                    {row.max_mark}) · {row.gpa}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </SectionCard>
+          )}
+        </div>
+      )}
+
+      {/* Edit Section Modal */}
+      {editingSection && (
+        <div className={erpModalOverlay}>
+          <div className={`${erpModalPanel} max-w-md p-5 space-y-4`}>
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
+              <h4 className="text-sm font-bold text-[#172033]">শাখার তথ্য সম্পাদনা</h4>
+              <button
+                type="button"
+                onClick={() => setEditingSection(null)}
+                className="p-1.5 rounded-lg text-[#64748B] hover:text-[#172033] hover:bg-[#F8FAFC] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleUpdateSection} className="space-y-3 text-xs">
+              <div>
+                <label className={erpLabel}>শাখার নাম (বাংলা) *</label>
+                <input
+                  type="text"
+                  required
+                  value={editingSection.name_bn}
+                  onChange={(e) =>
+                    setEditingSection({ ...editingSection, name_bn: e.target.value })
+                  }
+                  placeholder="শাখার নাম (বাংলা)"
+                  className={erpInput}
+                />
+              </div>
+              <div>
+                <label className={erpLabel}>Section Name (EN)</label>
+                <input
+                  type="text"
+                  value={editingSection.name_en}
+                  onChange={(e) =>
+                    setEditingSection({ ...editingSection, name_en: e.target.value })
+                  }
+                  placeholder="Section Name (EN)"
+                  className={erpInput}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className={erpLabel}>বিভাগ</label>
+                  <select
+                    value={editingSection.stream}
+                    onChange={(e: any) =>
+                      setEditingSection({ ...editingSection, stream: e.target.value })
+                    }
+                    className={`${erpSelect} w-full`}
+                  >
+                    <option value="General">General</option>
+                    <option value="Science">Science</option>
+                    <option value="Business Studies">Business Studies</option>
+                    <option value="Humanities">Humanities</option>
+                  </select>
+                </div>
+                <div>
+                  <label className={erpLabel}>আসন সংখ্যা</label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={editingSection.capacity}
+                    onChange={(e) =>
+                      setEditingSection({ ...editingSection, capacity: Number(e.target.value) })
+                    }
+                    className={`${erpInput} font-mono tabular-nums`}
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-3 border-t border-[#E2E8F0]">
+                <button
+                  type="button"
+                  onClick={() => setEditingSection(null)}
+                  className={erpBtnSecondary}
+                >
+                  বাতিল
+                </button>
+                <button type="submit" className={erpBtnPrimary}>
+                  আপডেট সংরক্ষণ
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Subject Modal */}
+      {editingSubject && (
+        <div className={erpModalOverlay}>
+          <div className={`${erpModalPanel} max-w-md p-5 space-y-4`}>
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
+              <h4 className="text-sm font-bold text-[#172033]">বিষয়ের তথ্য সম্পাদনা</h4>
+              <button
+                type="button"
+                onClick={() => setEditingSubject(null)}
+                className="p-1.5 rounded-lg text-[#64748B] hover:text-[#172033] hover:bg-[#F8FAFC] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleUpdateSubject} className="space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className={erpLabel}>কোড *</label>
+                  <input
+                    type="text"
+                    required
+                    value={editingSubject.code}
+                    onChange={(e) => setEditingSubject({ ...editingSubject, code: e.target.value })}
+                    placeholder="Subject Code"
+                    className={`${erpInput} font-mono`}
+                  />
+                </div>
+                <div>
+                  <label className={erpLabel}>বিভাগ</label>
+                  <select
+                    value={editingSubject.stream}
+                    onChange={(e: any) =>
+                      setEditingSubject({ ...editingSubject, stream: e.target.value })
+                    }
+                    className={`${erpSelect} w-full`}
+                  >
+                    <option value="All">All</option>
+                    <option value="General">General</option>
+                    <option value="Science">Science</option>
+                    <option value="Business Studies">Business Studies</option>
+                    <option value="Humanities">Humanities</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className={erpLabel}>বিষয়ের নাম (বাংলা) *</label>
+                <input
+                  type="text"
+                  required
+                  value={editingSubject.name_bn}
+                  onChange={(e) =>
+                    setEditingSubject({ ...editingSubject, name_bn: e.target.value })
+                  }
+                  placeholder="বিষয়ের নাম (বাংলা)"
+                  className={erpInput}
+                />
+              </div>
+              <div>
+                <label className={erpLabel}>Subject Name (EN)</label>
+                <input
+                  type="text"
+                  value={editingSubject.name_en}
+                  onChange={(e) =>
+                    setEditingSubject({ ...editingSubject, name_en: e.target.value })
+                  }
+                  placeholder="Subject Name (EN)"
+                  className={erpInput}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className={erpLabel}>পূর্ণমান</label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={editingSubject.full_marks}
+                    onChange={(e) =>
+                      setEditingSubject({
+                        ...editingSubject,
+                        full_marks: Number(e.target.value),
+                      })
+                    }
+                    className={`${erpInput} font-mono tabular-nums`}
+                  />
+                </div>
+                <div>
+                  <label className={erpLabel}>পাস নম্বর</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={editingSubject.pass_marks}
+                    onChange={(e) =>
+                      setEditingSubject({
+                        ...editingSubject,
+                        pass_marks: Number(e.target.value),
+                      })
+                    }
+                    className={`${erpInput} font-mono tabular-nums`}
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-3 border-t border-[#E2E8F0]">
+                <button
+                  type="button"
+                  onClick={() => setEditingSubject(null)}
+                  className={erpBtnSecondary}
+                >
+                  বাতিল
+                </button>
+                <button type="submit" className={erpBtnPrimary}>
+                  আপডেট সংরক্ষণ
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Confirmation Modal */}
+      {deleteTarget && (
+        <div className={erpModalOverlay}>
+          <div className={`${erpModalPanel} max-w-sm p-5 space-y-4`}>
+            <div className="flex items-center gap-2.5 text-[#DC2626] font-bold text-sm">
+              <AlertTriangle className="w-5 h-5 shrink-0" />
+              <span>মুছে ফেলার নিশ্চিতকরণ</span>
+            </div>
+            <p className="text-xs text-[#64748B] leading-relaxed">
+              আপনি কি নিশ্চিতভাবে{' '}
+              <strong className="text-[#172033]">&ldquo;{deleteTarget.label}&rdquo;</strong>{' '}
+              স্থায়ীভাবে মুছে ফেলতে চান?
+            </p>
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#E2E8F0]">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                disabled={isDeleting}
+                className={erpBtnSecondary}
+              >
+                না, বাতিল
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDelete}
+                disabled={isDeleting}
+                className={erpBtnDanger}
+              >
+                {isDeleting ? 'মুছে ফেলা হচ্ছে...' : 'হ্যাঁ, মুছে ফেলুন'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

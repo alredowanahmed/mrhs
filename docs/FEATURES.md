@@ -78,15 +78,15 @@ This document lists all verified features, user roles, public and administrative
   - Homepage renders concise `isHighlight` preview of Head Teacher's Office and Managing Committee + CTA to `/administration`.
   - Dedicated `/administration` route renders the complete zero-fabrication transparency policy, 6-role statutory Managing Committee composition, NTRCA recruitment standard (47 posts), and 5 administrative wings.
 
-### 2.8 Faculty & Staff Directory (Live Supabase Data)
+### 2.8 Faculty & Staff Showcase & Directory (Live Supabase Data)
 - **Status**: IMPLEMENTED
-- **Source**: `src/components/TeachersSection.tsx`, `src/app/teachers/page.tsx`, `src/app/api/public-data/route.ts`
+- **Source**: `src/components/TeachersSection.tsx`, `src/lib/data/teacher-profile.ts`, `src/app/teachers/page.tsx`, `src/app/api/public-data/route.ts`, `src/components/erp/cms/AdminCmsModals.tsx`
 - **Details**:
-  - Fetches active and published teachers dynamically from Supabase `teachers` table with zero static seed fallbacks.
-  - Homepage renders concise `isHighlight` preview (Head Teacher spotlight + 3 assistant cards + CTA to `/teachers`); `/teachers` displays the full 3-column desktop grid (`lg:grid-cols-3`) with large, crisp portrait frames (`object-cover object-top`).
-  - Automatically renders each teacher's teaching subject (`subject` / `subject_bn` / `subject_en`) on both Head Teacher and Assistant Teacher cards as soon as populated in Supabase or edited in Admin Dashboard.
-  - Strips personal phone numbers (`phone`, `mobile_number`) from public API/store reads and never displays teacher phone numbers on public pages (kept Admin-only).
-  - Live search by teacher name, designation, department, or subject, plus designation filter tabs and instant realtime Admin/Supervisor sync.
+  - Fetches active and published teachers dynamically from Supabase `teachers` table (`is_active !== false && is_published !== false`) ordered by `display_order` and `serial_number`, with zero hardcoded teachers or stock photos.
+  - Renders a full-viewport animated editorial Teacher Showcase (`#teachers-showcase`) with stacked full-bleed background portrait layers (`700ms` opacity crossfade), dark contrast gradient overlay, static institutional heading, `500ms` animated active teacher biography & unboxed credentials (`respects prefers-reduced-motion`), horizontal circular avatar picker with active dot indicator, and meta footer with `"বিস্তারিত প্রোফাইল"` modal trigger.
+  - Enriches teachers server-side via `/api/public-data?table=teachers` with non-PII current-session `assigned_classes` & subjects when service-role credentials are available, while stripping personal phone numbers (`phone`, `mobile_number`) and `user_id` from all public responses.
+  - On `/teachers` (`isHighlight={false}`), renders the complete searchable and filterable faculty directory below the showcase with quick `"শোকেসে দেখুন"` showcase jump and full profile detail modal.
+  - Admin CMS Add/Edit Teacher modals support biography (`bio`), English/Bangla qualifications, experience, joining year, official email, designation presets/custom text, photo upload/URL, active/published toggles, and instant realtime sync.
 
 ### 2.9 Verified Photographic Gallery & Media Archive
 - **Status**: IMPLEMENTED
@@ -144,19 +144,16 @@ This document lists all verified features, user roles, public and administrative
 - **Details**:
   - Enforces real Supabase Auth sign-in via `supabase.auth.signInWithPassword` and role verification against `public.user_roles` (`super_admin`, `admin`, `supervisor`, `editor`).
   - Rejects unauthenticated users or users without an authorized CMS role.
+  - Mobile-friendly login layout with `min-h-[44px]` touch targets and iOS zoom-safe input sizing.
 
-### 3.2 Full-Access CMS Management Dashboard
+### 3.2 Full-Access CMS & ERP Management Dashboard (`/admin/dashboard/*`)
 - **Status**: IMPLEMENTED
-- **Source**: `src/app/admin/dashboard/page.tsx`
+- **Source**: `src/app/admin/dashboard/layout.tsx`, `src/app/admin/dashboard/page.tsx`, `src/app/admin/dashboard/*/page.tsx`, `src/components/erp/AdminPortalContext.tsx`, `src/components/erp/cms/*`
 - **Details**:
-  - **Notice Management**: Create new notice, edit existing, publish/draft toggle, pin/unpin, and delete in Supabase.
-  - **Teacher Management**: Full CRUD over teacher profiles, active/published toggles, and portrait uploads to Supabase Storage (`teachers/` folder).
-  - **Multi-Image Gallery & Hero Banner Management**: Upload single or multiple images simultaneously to Supabase Storage (`gallery/` folder), replace existing images on edit, toggle publish status, delete items (cleaning up storage objects), and set any gallery image as the primary homepage Hero image.
-  - **Downloads Management**: Add, update, and remove public academic files and routine links.
-  - **Admission Applications**: View applicant passport photos (`student_photo_url`), review incoming applications, update review status (`submitted`, `verified`, `approved`, `rejected`), save review notes, and delete applications.
-  - **News, Events & Parent Testimonials Management**: Full CRUD over `news_articles`, Academic Calendar `events` (including bilingual titles and schedule status), and CMS-controlled Parent Testimonials (Add, Edit, Delete, Publish/Draft toggle, and Up/Down display ordering) inside the `news_events` tab.
-  - **Contact Inquiries**: Read messages sent through the contact form, mark as read/unread, and delete.
-  - **Header & Institutional Settings**: Edit school name (BN/EN), EIIN, exam center, establishment year, contact phone/email, address, and upload/select Header Logo (`school_settings` + `gallery_media` `SITE_LOGO` action) with instant realtime sync to the public Header.
+  - **SaaS Application Shell**: Fixed collapsible left sidebar (`252px` / `72px` icon mode), mobile off-canvas drawer, sticky top bar with quick module search, live notifications popover, breadcrumbs, and dedicated sub-routes (zero horizontal navigation tabs).
+  - **Overview Dashboard (`/admin/dashboard`)**: Real-time KPI cards, `SimpleBarChart` analytics for class distribution & monthly fee collection, pending action queue (admissions, attendance corrections, unread messages), and recent audit logs.
+  - **Dedicated Sub-Routes**: `/admissions`, `/students`, `/classes`, `/sessions`, `/subjects`, `/enrollments`, `/exams`, `/marks`, `/result-approval`, `/published-results`, `/merit-lists`, `/grading`, `/attendance`, `/fee-structures`, `/invoices`, `/payments`, `/refunds`, `/teachers`, `/guardians`, `/users`, `/homework`, `/notices`, `/events`, `/certificates`, `/gallery`, `/reports`, `/audit-logs`, `/cms`, `/settings`.
+  - **User & Role Management (`/admin/dashboard/users`)**: View portal user roles (`user_roles`) and provision new accounts via `/api/erp/users`.
 
 ---
 
@@ -164,5 +161,18 @@ This document lists all verified features, user roles, public and administrative
 
 | Role | Access Level | Permissions |
 |---|---|---|
-| **Public Visitor** | Anonymous | Read published public pages, submit admission applications (with passport photo), submit contact inquiries, search teachers and notices, download public files. |
-| **Supervisor / Admin / Super Admin / Editor** | Authenticated (`user_roles`) | Full content-management CRUD across all CMS sections (Teachers, Notices, Multi-Image Gallery & Hero Banner, Downloads, Admissions, News & Events, Contact Messages, Storage Uploads). |
+| **Public Visitor** | Anonymous | Read published public pages, submit admission applications (with passport photo), track application status via phone/birth-reg verification, submit contact inquiries, verify QR Student IDs & Certificates (`/verify`), download public files. |
+| **Student / Guardian** | Authenticated (`student` / `guardian` in `user_roles`) | Sign in at `/portal/login` → `/student-portal`; view historical enrollments, published results & PDF marksheets, attendance, fee invoices, server-verified payment receipts, homework, signed documents & certificates, and notifications. |
+| **Teacher** | Authenticated (`teacher` in `user_roles`) | Sign in at `/portal/login` → `/teacher-portal`; manage assigned classes, daily attendance & correction requests, exam marks entry, homework assignments, routines & reports. |
+| **Supervisor / Admin / Super Admin / Editor** | Authenticated (`user_roles`) | Full CMS + ERP CRUD across all sub-routes (`/admin/dashboard/*`): Teachers, Notices (with PDF upload), Gallery, Downloads (with PDF upload), Admissions Approval, Students & Promotions, Academics, Exams & Merit Ranking, Attendance Corrections, Fees, Refunds & Bank Counter Receipts, Homework, Certificates, User Roles, Notifications & Audit Logs. |
+
+---
+
+## 5. Complete Digital School ERP + SIS Modules
+
+- **Unified Portal Login (`/portal/login`)**: Clean light SaaS role sign-in routing to `/admin/dashboard`, `/teacher-portal`, or `/student-portal`.
+- **Teacher Portal (`/teacher-portal` + 12 sub-routes)**: Overview dashboard plus `/profile`, `/classes`, `/subjects`, `/students`, `/routine`, `/attendance`, `/attendance-history`, `/marks` (assigned subjects, historical rolls, dynamic components, CSV export/import, debounced auto-save draft, submit & lock), `/results`, `/homework`, `/reports`, and `/performance`.
+- **Student & Guardian Portal (`/student-portal` + 13 sub-routes)**: Guardian multi-ward switcher in top header, **QR Code Scanner Modal** (`QrCodeScannerModal`), Overview plus `/profile` (with QR ID Card & permitted contact updates), `/results`, `/exam-history`, `/marksheet` (individual PDF Marksheet + cumulative Transcript), `/routine`, `/homework`, `/invoices`, `/payments` (SSLCommerz checkout), `/payment-history`, `/receipts` (Digital Receipt PDF), `/attendance`, `/notices`, and `/documents` (signed private docs & verifiable certificates).
+- **Public Result Search (`/results`)**: Rate-limited public search backed by `/api/results/search` (`GET` metadata + `POST` DOB-verified `lookup_published_result()` RPC).
+- **Public QR Verification (`/verify`)**: Rate-limited non-PII verification lookup via `/api/verify/[code]` for Student ID cards and school certificates.
+- **Public Online Admission (`/admission-portal`)**: Session-aware application form with duplicate birth-registration prevention, private document upload (`/api/admissions/upload-doc`), printable receipt, and status lookup.

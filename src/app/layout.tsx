@@ -1,7 +1,28 @@
 import type { Metadata } from 'next';
 import Script from 'next/script';
+import { Inter, JetBrains_Mono, Noto_Sans_Bengali } from 'next/font/google';
 import './globals.css';
 import { I18nProvider } from '@/lib/i18n/context';
+
+const inter = Inter({
+  subsets: ['latin'],
+  variable: '--font-inter',
+  display: 'swap',
+});
+
+const notoSansBengali = Noto_Sans_Bengali({
+  subsets: ['bengali', 'latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-noto-bengali',
+  display: 'swap',
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-mono-code',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://madanpur-rahmania.edu.bd'),
@@ -36,8 +57,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="bn" className="scroll-smooth" suppressHydrationWarning>
-      <body className="antialiased selection:bg-amber-400 selection:text-slate-900" suppressHydrationWarning>
+    <html
+      lang="bn"
+      className={`scroll-smooth ${inter.variable} ${notoSansBengali.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
+    >
+      <body className="antialiased selection:bg-emerald-600 selection:text-white" suppressHydrationWarning>
         <Script id="fetch-guard" strategy="beforeInteractive">
           {`(function(){try{var f=window.fetch;Object.defineProperty(window,'fetch',{get:function(){return f;},set:function(v){f=v;},configurable:true,enumerable:true});}catch(e){}})();`}
         </Script>

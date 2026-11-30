@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { useI18n } from '@/lib/i18n/context';
 import {
@@ -16,6 +16,8 @@ import {
   FileBadge,
   Printer,
   MapPin,
+  CheckCircle2,
+  ShieldCheck,
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase/client';
 import { broadcastTableUpdate } from '@/lib/supabase/realtime';
@@ -23,6 +25,8 @@ import { uploadImageToStorage, resolveStorageUrl } from '@/lib/supabase/storage'
 import { AdmissionReceipt, type AdmissionReceiptData } from './AdmissionReceipt';
 
 const INITIAL_FORM = {
+  session_id: '',
+  academic_year: 2026,
   student_name_bn: '',
   student_name_en: '',
   applying_for_class: 'Class 6',
@@ -33,28 +37,61 @@ const INITIAL_FORM = {
   father_name: '',
   mother_name: '',
   guardian_phone: '',
+  guardian_email: '',
   present_address: '',
   previous_school_name: '',
   previous_exam_gpa: '',
   student_photo_url: '',
+  birth_certificate_url: '',
+  birth_certificate_name: '',
+  extra_doc_ref: '',
+  extra_doc_name: '',
 };
 
 export function AdmissionPortalView() {
   const { locale } = useI18n();
   const isEn = locale === 'en';
 
+  const [sessions, setSessions] = useState<Array<{ id: string; name: string; is_current: boolean }>>([]);
   const [form, setForm] = useState(INITIAL_FORM);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState('');
+  const [isUploadingBirthDoc, setIsUploadingBirthDoc] = useState(false);
+  const [isUploadingExtraDoc, setIsUploadingExtraDoc] = useState(false);
+  const [docError, setDocError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedRecord, setSubmittedRecord] = useState<AdmissionReceiptData | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
 
   // Status Lookup State
   const [searchAppNo, setSearchAppNo] = useState('');
-  const [searchResult, setSearchResult] = useState<AdmissionReceiptData | 'not_found' | null>(null);
+  const [searchVerify, setSearchVerify] = useState('');
+  const [searchResult, setSearchResult] = useState<(AdmissionReceiptData & { review_notes?: string; enrolled_student_code?: string }) | 'not_found' | null>(null);
   const [isSearching, setIsSearching] = useState(false);
   const [showSearchReceipt, setShowSearchReceipt] = useState(false);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let active = true;
+    (supabase.from('academic_sessions') as any)
+      .select('id, name, is_current, status')
+      .in('status', ['active', 'upcoming'])
+      .order('start_date', { ascending: false })
+      .then(({ data }: any) => {
+        if (!active || !Array.isArray(data) || data.length === 0) return;
+        setSessions(data);
+        const preferred = data.find((s: any) => s.is_current) || data[0];
+        const parsedYear = Number(preferred.name?.match(/\d{4}/)?.[0]) || 2026;
+        setForm((prev) => ({
+          ...prev,
+          session_id: prev.session_id || preferred.id,
+          academic_year: parsedYear,
+        }));
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
@@ -66,6 +103,58 @@ export function AdmissionPortalView() {
       }
       return { ...prev, [name]: value };
     });
+  };
+
+  const handlePrivateDocUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    kind: 'birth_certificate' | 'supporting_doc'
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (kind === 'birth_certificate') setIsUploadingBirthDoc(true);
+    else setIsUploadingExtraDoc(true);
+    setDocError('');
+
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('kind', kind);
+      const res = await fetch('/api/admissions/upload-doc', {
+        method: 'POST',
+        body: fd,
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error || 'Document upload failed.');
+      }
+
+      if (kind === 'birth_certificate') {
+        setForm((prev) => ({
+          ...prev,
+          birth_certificate_url: json.privateRef,
+          birth_certificate_name: json.fileName || file.name,
+        }));
+      } else {
+        setForm((prev) => ({
+          ...prev,
+          extra_doc_ref: json.privateRef,
+          extra_doc_name: json.fileName || file.name,
+        }));
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : '';
+      setDocError(
+        msg ||
+          (isEn
+            ? 'Private document upload failed.'
+            : 'প্রাইভেট ডকুমেন্ট আপলোডে সমস্যা হয়েছে।')
+      );
+    } finally {
+      setIsUploadingBirthDoc(false);
+      setIsUploadingExtraDoc(false);
+    }
   };
 
   const handleStudentPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -120,35 +209,46 @@ export function AdmissionPortalView() {
     setIsSubmitting(true);
 
     try {
-      // Duplicate check for same birth registration
+      // Duplicate check for same active/non-rejected birth registration
       const { data: existingApp } = await (supabase.from('student_admissions') as any)
-        .select('application_no')
+        .select('application_no, status')
         .eq('birth_registration_no', cleanBirthReg)
+        .neq('status', 'rejected')
         .limit(1)
         .maybeSingle();
 
       if (existingApp?.application_no) {
         setErrorMsg(
           isEn
-            ? `An application already exists for this Birth Registration No. (Tracking ID: ${existingApp.application_no}). Use Status Search above to view or print it.`
-            : `এই জন্ম নিবন্ধন নম্বরে ইতিমধ্যে আবেদন জমা দেওয়া হয়েছে (ট্র্যাকিং নম্বর: ${existingApp.application_no})। উপরের অনুসন্ধান বক্স থেকে রসিদ দেখতে পারবেন।`
+            ? `An active application already exists for this Birth Registration No. (Tracking ID: ${existingApp.application_no}). Use Status Search above to view or print it.`
+            : `এই জন্ম নিবন্ধন নম্বরে ইতিমধ্যে সক্রিয় আবেদন জমা রয়েছে (ট্র্যাকিং নম্বর: ${existingApp.application_no})। উপরের অনুসন্ধান বক্স থেকে রসিদ দেখতে পারবেন।`
         );
         setSearchAppNo(existingApp.application_no);
         setIsSubmitting(false);
         return;
       }
 
-      const appNo = `MRHS-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+      const { data: authData } = await supabase.auth.getUser();
+      const applicantUserId = authData?.user?.id || null;
+
+      const selectedSession = sessions.find((s) => s.id === form.session_id);
+      const academicYear =
+        Number(selectedSession?.name?.match(/\d{4}/)?.[0]) || form.academic_year || 2026;
+      const appNo = `MRHS-${academicYear}-${Math.floor(1000 + Math.random() * 9000)}`;
       const cleanFather = form.father_name.trim();
       const cleanMother = form.mother_name.trim();
       const cleanAddress = form.present_address.trim();
       const cleanPrevSchool = form.previous_school_name.trim() || null;
       const cleanPrevGpa = form.previous_exam_gpa.trim() || null;
       const streamValue = form.applying_for_class === 'Class 9' ? form.desired_stream : 'General';
+      const extraDocuments = form.extra_doc_ref
+        ? [{ title: 'Academic Marksheet / Supporting Certificate', ref: form.extra_doc_ref, fileName: form.extra_doc_name }]
+        : [];
 
       const upgradedPayload = {
         application_no: appNo,
-        academic_year: 2026,
+        academic_year: academicYear,
+        session_id: form.session_id || null,
         student_name_bn: form.student_name_bn.trim(),
         student_name_en: form.student_name_en.trim(),
         gender: form.gender,
@@ -160,10 +260,14 @@ export function AdmissionPortalView() {
         father_name: cleanFather,
         mother_name: cleanMother,
         guardian_phone: cleanPhone,
+        guardian_email: form.guardian_email.trim() || null,
         present_address: cleanAddress,
         previous_school_name: cleanPrevSchool,
         previous_exam_gpa: cleanPrevGpa,
         student_photo_url: form.student_photo_url || null,
+        birth_certificate_url: form.birth_certificate_url || null,
+        extra_documents: extraDocuments,
+        applicant_user_id: applicantUserId,
         status: 'submitted',
         payment_status: 'unpaid',
         payment_amount: 0,
@@ -171,10 +275,11 @@ export function AdmissionPortalView() {
 
       let { error } = await (supabase.from('student_admissions') as any).insert(upgradedPayload);
 
-      // Compatibility fallback if remote DB hasn't run migration 009 yet
+      // Compatibility fallback if remote DB hasn't run migration 012 yet
       if (error && (error.code === 'PGRST204' || error.code === '42703')) {
         const legacyCompatPayload = {
           application_no: appNo,
+          academic_year: academicYear,
           student_name_bn: form.student_name_bn.trim(),
           student_name_en: form.student_name_en.trim(),
           gender: form.gender,
@@ -182,6 +287,7 @@ export function AdmissionPortalView() {
           birth_registration_no: cleanBirthReg,
           applying_for_class: form.applying_for_class,
           desired_stream: streamValue,
+          guardian_name: cleanFather,
           father_name: cleanFather,
           mother_name: cleanMother,
           guardian_phone: cleanPhone,
@@ -208,7 +314,7 @@ export function AdmissionPortalView() {
       broadcastTableUpdate('student_admissions');
       setSubmittedRecord({
         application_no: appNo,
-        academic_year: 2026,
+        academic_year: academicYear,
         student_name_bn: form.student_name_bn.trim(),
         student_name_en: form.student_name_en.trim(),
         applying_for_class: form.applying_for_class,
@@ -241,13 +347,32 @@ export function AdmissionPortalView() {
 
   const handleSearchStatus = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!searchAppNo.trim() || !isSupabaseConfigured) return;
+    if (!searchAppNo.trim() || !searchVerify.trim()) return;
 
     setIsSearching(true);
     setSearchResult(null);
     setShowSearchReceipt(false);
 
     try {
+      const appNoParam = encodeURIComponent(searchAppNo.trim().toUpperCase());
+      const verifyParam = encodeURIComponent(searchVerify.replace(/[\s-]+/g, ''));
+      const res = await fetch(`/api/admissions/lookup?appNo=${appNoParam}&verify=${verifyParam}`, {
+        method: 'GET',
+        cache: 'no-store',
+      });
+
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.found && json?.data) {
+          setSearchResult({
+            ...json.data,
+            student_photo_url: resolveStorageUrl(json.data.student_photo_url),
+          });
+          return;
+        }
+      }
+
+      // Fallback if authenticated admin checks status locally
       const { data } = await (supabase.from('student_admissions') as any)
         .select('*')
         .eq('application_no', searchAppNo.trim().toUpperCase())
@@ -329,14 +454,22 @@ export function AdmissionPortalView() {
               </p>
             </div>
 
-            <form onSubmit={handleSearchStatus} className="flex gap-2 w-full md:w-auto">
+            <form onSubmit={handleSearchStatus} className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
               <input
                 type="text"
                 required
                 value={searchAppNo}
                 onChange={(e) => setSearchAppNo(e.target.value)}
                 placeholder="MRHS-2026-XXXX"
-                className="flex-1 md:w-48 px-3.5 py-2.5 text-xs font-mono uppercase rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                className="flex-1 sm:w-40 px-3.5 py-2.5 text-xs font-mono uppercase rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500"
+              />
+              <input
+                type="text"
+                required
+                value={searchVerify}
+                onChange={(e) => setSearchVerify(e.target.value)}
+                placeholder={isEn ? 'Guardian Phone / Birth Reg.' : 'মোবাইল / জন্ম নিবন্ধন নম্বর'}
+                className="flex-1 sm:w-48 px-3.5 py-2.5 text-xs font-mono rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500"
               />
               <button
                 type="submit"
@@ -378,6 +511,11 @@ export function AdmissionPortalView() {
                         <span className="text-emerald-700 font-sans uppercase">
                           {searchResult.status || 'submitted'}
                         </span>
+                        {searchResult.enrolled_student_code && (
+                          <span className="ml-2 text-amber-700 font-mono font-bold">
+                            (ID: {searchResult.enrolled_student_code})
+                          </span>
+                        )}
                       </div>
                       <div className="font-semibold text-slate-900 text-sm">
                         {searchResult.student_name_bn} ({searchResult.student_name_en})
@@ -385,6 +523,11 @@ export function AdmissionPortalView() {
                       <div className="text-slate-600">
                         {searchResult.applying_for_class} · {searchResult.father_name || searchResult.guardian_name}
                       </div>
+                      {searchResult.review_notes && (
+                        <div className="text-slate-700 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 mt-1">
+                          <strong>{isEn ? 'Remarks:' : 'অফিসিয়াল মন্তব্য:'}</strong> {searchResult.review_notes}
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -552,6 +695,26 @@ export function AdmissionPortalView() {
                     />
                   </div>
 
+                  {sessions.length > 0 && (
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                        {isEn ? 'Admission Session *' : 'ভর্তির শিক্ষাবর্ষ *'}
+                      </label>
+                      <select
+                        name="session_id"
+                        value={form.session_id}
+                        onChange={handleChange}
+                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                      >
+                        {sessions.map((ses) => (
+                          <option key={ses.id} value={ses.id}>
+                            {ses.name} {ses.is_current ? (isEn ? '(Current)' : '(চলমান)') : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                       {isEn ? 'Applying for Class *' : 'ভর্তিচ্ছু শ্রেণি *'}
@@ -659,7 +822,7 @@ export function AdmissionPortalView() {
                     />
                   </div>
 
-                  <div className="sm:col-span-1">
+                  <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                       {isEn ? 'Previous GPA / Result' : 'পূর্ববর্তী পরীক্ষার ফলাফল / GPA'}
                     </label>
@@ -673,6 +836,64 @@ export function AdmissionPortalView() {
                     />
                   </div>
                 </div>
+
+                {/* Private Admission Document Uploads */}
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[#0F2C59]">
+                    <ShieldCheck className="w-4 h-4 text-emerald-700" />
+                    <span>
+                      {isEn
+                        ? 'Private Document Upload (Birth Certificate & Academic Transcript — Protected Storage)'
+                        : 'প্রাইভেট ডকুমেন্ট আপলোড (জন্ম নিবন্ধন সনদ ও পূর্ববর্তী নম্বরপত্র — সুরক্ষিত স্টোরেজ)'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg bg-white border border-slate-300 hover:border-[#0F2C59] cursor-pointer text-xs">
+                      <span className="truncate text-slate-700 font-medium">
+                        {isUploadingBirthDoc
+                          ? isEn ? 'Uploading...' : 'আপলোড হচ্ছে...'
+                          : form.birth_certificate_name
+                          ? `✓ ${form.birth_certificate_name}`
+                          : isEn ? 'Birth Certificate Copy (PDF/JPG/PNG)' : 'জন্ম নিবন্ধন সনদের কপি (PDF/ছবি)'}
+                      </span>
+                      {form.birth_certificate_url ? (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                      ) : (
+                        <Upload className="w-4 h-4 text-slate-500 shrink-0" />
+                      )}
+                      <input
+                        type="file"
+                        accept="application/pdf,image/jpeg,image/png,image/webp"
+                        onChange={(e) => handlePrivateDocUpload(e, 'birth_certificate')}
+                        disabled={isUploadingBirthDoc}
+                        className="hidden"
+                      />
+                    </label>
+
+                    <label className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg bg-white border border-slate-300 hover:border-[#0F2C59] cursor-pointer text-xs">
+                      <span className="truncate text-slate-700 font-medium">
+                        {isUploadingExtraDoc
+                          ? isEn ? 'Uploading...' : 'আপলোড হচ্ছে...'
+                          : form.extra_doc_name
+                          ? `✓ ${form.extra_doc_name}`
+                          : isEn ? 'Previous Marksheet / TC (Optional)' : 'পূর্ববর্তী নম্বরপত্র / ছাড়পত্র (ঐচ্ছিক)'}
+                      </span>
+                      {form.extra_doc_ref ? (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                      ) : (
+                        <Upload className="w-4 h-4 text-slate-500 shrink-0" />
+                      )}
+                      <input
+                        type="file"
+                        accept="application/pdf,image/jpeg,image/png,image/webp"
+                        onChange={(e) => handlePrivateDocUpload(e, 'supporting_doc')}
+                        disabled={isUploadingExtraDoc}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+                  {docError && <div className="text-xs text-rose-600">{docError}</div>}
+                </div>
               </div>
 
               {/* Block 3: Parents & Present Address / Location */}
@@ -684,7 +905,7 @@ export function AdmissionPortalView() {
                   </span>
                 </h3>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                       {isEn ? "Father's Name *" : 'পিতার নাম *'}
@@ -728,6 +949,20 @@ export function AdmissionPortalView() {
                       onChange={handleChange}
                       placeholder="01XXXXXXXXX"
                       className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                      {isEn ? 'Guardian Email (Optional)' : 'অভিভাবকের ইমেইল (ঐচ্ছিক)'}
+                    </label>
+                    <input
+                      type="email"
+                      name="guardian_email"
+                      value={form.guardian_email}
+                      onChange={handleChange}
+                      placeholder="guardian@example.com"
+                      className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500"
                     />
                   </div>
                 </div>

@@ -55,6 +55,7 @@ The application uses Supabase PostgreSQL & Supabase Storage as the single source
    - `saveSchoolRecord()`, `updateSchoolRecord()`, and `deleteSchoolRecord()` mutate Supabase directly, throw real errors on failure, enforce single-active hero banners, and clean up associated Storage files on delete.
 2. **Supabase Storage Pipeline (`src/lib/supabase/storage.ts`)**:
    - `uploadImageToStorage()` uploads images into the public `gallery` bucket under structured folders (`gallery/`, `teachers/`, `admissions/`).
+   - `uploadPrivateStudentDoc()` + `POST /api/admissions/upload-doc` write sensitive student & admission documents (`birth_certificate`, `transfer_certificate`, `marksheet`) into the private `private-student-docs` bucket (`public = false`), accessed strictly via `POST /api/erp/documents/signed-url` (60s signed URLs gated by `verifyServerAuth` + ownership/role checks).
    - `resolveStorageUrl()` resolves both relative object keys and full `http(s)://` URLs safely for `next/image`.
 3. **Real-Time & Next.js Revalidation**:
    - Mutations emit `CustomEvent` + `BroadcastChannel` (`mrhs_school_sync`) and trigger `POST /api/revalidate` (`src/app/api/revalidate/route.ts`), running `revalidatePath('/', 'layout')` and all public routes immediately alongside Supabase `postgres_changes`.
@@ -63,10 +64,13 @@ The application uses Supabase PostgreSQL & Supabase Storage as the single source
 
 ## 4. Authentication Architecture (`src/lib/supabase/auth.ts`)
 
-- **Path**: `/admin/login` → `/admin/dashboard`
+- **Admin & CMS Path**: `/admin/login` → `/admin/dashboard`
+- **Unified Portal Path**: `/portal/login` → `/admin/dashboard` | `/teacher-portal` | `/student-portal`
 - **Method**: Supabase Email/Password Auth via `supabase.auth.signInWithPassword`.
-- **Role Verification**: `getCurrentCmsSession()` verifies the authenticated user against `public.user_roles` (with signed `app_metadata.role` fallback), permitting `super_admin`, `admin`, `supervisor`, and `editor` full CMS dashboard access.
-- **Session Guard**: `/admin/dashboard` verifies the session and CMS role on mount before loading or displaying administrative data, redirecting unauthorized visitors to `/admin/login`.
+- **Role Verification**: `getCurrentCmsSession()` / `getCurrentPortalSession()` verifies authenticated users against `public.user_roles`, while backend API routes enforce `verifyServerAuth(req, allowedRoles)` (`src/lib/supabase/server-auth.ts`) using `SUPABASE_SERVICE_ROLE_KEY` (`src/lib/supabase/admin.ts`).
+- **Rate Limiting & Audit Logging**: Public lookup routes (`/api/admissions/lookup`, `/api/verify/[code]`, `/api/results/search`) use IP rate limiting (`src/lib/security/rate-limit.ts`). ERP mutations record tamper-evident `audit_logs` (`src/lib/erp/audit.ts`), while exam/result actions write append-only `result_audit_logs` (`src/lib/erp/exam-helpers.ts`).
+- **Server-Side Result Calculation & Access Guards**: Exam configuration (`/api/erp/exams`), grading scales (`/api/erp/exams/grading-scales`), teacher-guarded marks entry (`/api/erp/exams/marks`), approval/publishing/reopening/correction (`/api/erp/exams/calculate`), and tabulation/merit reports (`/api/erp/exams/reports`) execute all GPA, component-pass, optional bonus, rounding, and merit tie-breaking calculations exclusively on the server (`src/lib/erp/grading.ts`) without trusting client totals.
+- **Server-Side Payment Verification**: `/api/payments/init` computes authoritative due balances from `fee_invoices`, `/api/payments/ipn` verifies SSLCommerz Validator API or HMAC before marking invoices paid, and `/api/payments/verify` supports admin-only bank counter receipts.
 
 ---
 
@@ -78,7 +82,12 @@ All variables are declared in `.env.example`. **Never commit actual secret value
 |---|---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Client (Public) | Optional (for Cloud DB) | Supabase project URL (e.g., `https://<id>.supabase.co`) |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Client (Public) | Optional (for Cloud DB) | Supabase anonymous public API key |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server Only | Optional | Supabase service role key for administrative backend tasks |
+| `NEXT_PUBLIC_APP_URL` | Client (Public) | Optional | Base application URL used for SSLCommerz callbacks & QR links |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server Only | Required for ERP APIs | Supabase service role key for server-side ERP workflows |
+| `SSLCZ_STORE_ID` | Server Only | Optional (Payments) | SSLCommerz Merchant Store ID |
+| `SSLCZ_STORE_PASSWORD` | Server Only | Optional (Payments) | SSLCommerz Merchant Store Password |
+| `SSLCZ_IS_SANDBOX` | Server Only | Optional (Payments) | `'true'` for SSLCommerz sandbox mode, `'false'` for production |
+| `PAYMENT_WEBHOOK_SECRET` | Server Only | Optional (Payments) | HMAC secret verifying webhook signatures |
 | `DISABLE_HMR` | Server/Dev | Optional | Set to `'true'` in AI Studio sandbox to prevent HMR WebSocket flickering |
 
 ---

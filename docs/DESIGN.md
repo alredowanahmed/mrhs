@@ -97,3 +97,23 @@ This document specifies the exact visual language, color tokens, typography rule
   - **Global Navigation Strip (`bg-slate-50 border-t border-slate-200`)**: Horizontal single-line navigation links wired to `t.nav` in `src/lib/i18n/dictionaries.ts` with active route styling and responsive mobile drawer below `md`.
 - **Notice Ticker (`NoticeTicker.tsx`, `bg-amber-50`)**: Thin announcement strip below the header displaying the latest published/pinned circular from `notices`, linking directly to `/notices`.
 
+---
+
+## 8. Enterprise SaaS ERP Portal Design System (`.erp-portal`)
+
+All three authenticated portals (**Admin Dashboard**, **Teacher Portal**, **Student & Guardian Portal**) and portal login screens (`/portal/login`, `/admin/login`) use a dedicated light enterprise SaaS design system strictly scoped inside `.erp-portal` (without altering public website navy styling):
+
+- **Color Tokens**:
+  - Primary Canvas Background: `#F5F7FA`
+  - Cards & Panels: `#FFFFFF` (`1px solid #E2E8F0`)
+  - Primary Brand Green (exclusively primary actions & active navigation states): `#15803D` (hover `#166534`, active tint `#F0FDF4`, border `#BBF7D0`)
+  - Primary Text: `#172033`
+  - Secondary / Muted Text: `#64748B`
+  - Semantic Status: Success `#16A34A`, Warning `#D97706`, Error `#DC2626`
+- **Typography**: `Noto Sans Bengali`, `Plus Jakarta Sans`, and `JetBrains Mono` (`tabular-nums` for IDs, rolls, marks, dates, and `৳` amounts).
+- **Application Shell (`src/components/erp/ui/ErpShell.tsx`)**:
+  - Fixed collapsible left sidebar (`252px` expanded / `72px` icon-only collapsed persisted in `localStorage`) with collapsible navigation groups and dedicated Next.js sub-routes.
+  - Compact `64px` sticky top header with school crest/name/EIIN, quick module search, real notifications popover, and profile dropdown.
+  - Scrollable content canvas (`max-w-[1440px]`) with dynamic breadcrumbs and `PageHeader`.
+  - Mobile off-canvas left drawer (`>= 40px` touch targets, zero horizontal overflow).
+

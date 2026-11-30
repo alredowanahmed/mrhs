@@ -128,3 +128,131 @@ export async function deleteStorageObjectByUrl(
     // Non-blocking storage cleanup
   }
 }
+
+export const DOCUMENTS_BUCKET = 'documents';
+
+const ALLOWED_DOCUMENT_TYPES = new Set([
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+]);
+
+/**
+ * Uploads PDFs or academic documents to the Supabase `documents` bucket.
+ */
+export async function uploadDocumentToStorage(
+  file: File,
+  folder: 'notices' | 'downloads' | 'homework' | 'student-docs',
+  options?: { maxSizeMb?: number }
+): Promise<{ publicUrl: string; storageKey: string; sizeBytes: number; contentType: string }> {
+  if (!isSupabaseConfigured) {
+    throw new Error('Supabase কনফিগার করা হয়নি। ডকুমেন্ট আপলোডের জন্য Supabase এনভায়রনমেন্ট ভেরিয়েবল প্রয়োজন।');
+  }
+
+  const maxSizeMb = options?.maxSizeMb ?? 20;
+  if (!ALLOWED_DOCUMENT_TYPES.has(file.type) && !file.name.toLowerCase().endsWith('.pdf')) {
+    throw new Error('শুধুমাত্র PDF, Word (DOC/DOCX) অথবা ইমেজ ফাইল আপলোড করা যাবে।');
+  }
+
+  if (file.size > maxSizeMb * 1024 * 1024) {
+    throw new Error(`ফাইলের আকার সর্বোচ্চ ${maxSizeMb} মেগাবাইট হতে পারবে।`);
+  }
+
+  const rawExt = (file.name.split('.').pop() || 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const ext = rawExt || 'pdf';
+  const uniqueId =
+    typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID().slice(0, 8)
+      : Math.random().toString(36).slice(2, 10);
+  const storageKey = `${folder}/${folder}_${Date.now()}_${uniqueId}.${ext}`;
+  const contentType = file.type || 'application/pdf';
+
+  const { error: uploadError } = await supabase.storage
+    .from(DOCUMENTS_BUCKET)
+    .upload(storageKey, file, {
+      upsert: false,
+      cacheControl: '3600',
+      contentType,
+    });
+
+  if (uploadError) {
+    throw new Error(uploadError.message || 'ডকুমেন্ট আপলোড ব্যর্থ হয়েছে। Migration 010 চালানো হয়েছে কিনা দেখুন।');
+  }
+
+  const { data: urlData } = supabase.storage.from(DOCUMENTS_BUCKET).getPublicUrl(storageKey);
+  if (!urlData?.publicUrl) {
+    throw new Error('আপলোডকৃত ডকুমেন্টের URL পাওয়া যায়নি।');
+  }
+
+  return {
+    publicUrl: urlData.publicUrl,
+    storageKey,
+    sizeBytes: file.size,
+    contentType,
+  };
+}
+
+export const PRIVATE_STUDENT_DOCS_BUCKET = 'private-student-docs';
+export const PRIVATE_REF_PREFIX = `${PRIVATE_STUDENT_DOCS_BUCKET}:`;
+
+export function isPrivateStorageRef(refOrUrl: string | null | undefined): boolean {
+  if (!refOrUrl) return false;
+  return refOrUrl.trim().startsWith(PRIVATE_REF_PREFIX);
+}
+
+/**
+ * Uploads sensitive student documents (birth certificate, TC, marksheet)
+ * into the private `private-student-docs` bucket and returns an opaque ref
+ * (`private-student-docs:<objectPath>`) that can only be viewed via short-lived signed URLs.
+ */
+export async function uploadPrivateStudentDoc(
+  file: File,
+  folder: 'student-docs' | 'admissions' = 'student-docs',
+  options?: { maxSizeMb?: number }
+): Promise<{ privateRef: string; storageKey: string; sizeBytes: number; contentType: string }> {
+  if (!isSupabaseConfigured) {
+    throw new Error('Supabase কনফিগার করা হয়নি।');
+  }
+  const maxSizeMb = options?.maxSizeMb ?? 20;
+  if (!ALLOWED_DOCUMENT_TYPES.has(file.type) && !file.name.toLowerCase().endsWith('.pdf')) {
+    throw new Error('শুধুমাত্র PDF, Word (DOC/DOCX) অথবা ইমেজ ফাইল আপলোড করা যাবে।');
+  }
+  if (file.size > maxSizeMb * 1024 * 1024) {
+    throw new Error(`ফাইলের আকার সর্বোচ্চ ${maxSizeMb} মেগাবাইট হতে পারবে।`);
+  }
+
+  const rawExt = (file.name.split('.').pop() || 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const ext = rawExt || 'pdf';
+  const uniqueId =
+    typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID().slice(0, 8)
+      : Math.random().toString(36).slice(2, 10);
+  const storageKey = `${folder}/${folder}_${Date.now()}_${uniqueId}.${ext}`;
+  const contentType = file.type || 'application/pdf';
+
+  const { error: uploadError } = await supabase.storage
+    .from(PRIVATE_STUDENT_DOCS_BUCKET)
+    .upload(storageKey, file, {
+      upsert: false,
+      cacheControl: '3600',
+      contentType,
+    });
+
+  if (uploadError) {
+    throw new Error(
+      uploadError.message ||
+        'প্রাইভেট ডকুমেন্ট আপলোড ব্যর্থ হয়েছে। Migration 012 (private-student-docs) চালানো হয়েছে কিনা দেখুন।'
+    );
+  }
+
+  return {
+    privateRef: `${PRIVATE_REF_PREFIX}${storageKey}`,
+    storageKey,
+    sizeBytes: file.size,
+    contentType,
+  };
+}
+
