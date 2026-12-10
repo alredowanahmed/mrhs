@@ -452,6 +452,7 @@ export interface Database {
           payment_amount: number;
           payment_method: string | null;
           transaction_id: string | null;
+          payment_sender_number: string | null;
           paid_at: string | null;
           submission_date: string;
           reviewed_by: string | null;
@@ -485,6 +486,7 @@ export interface Database {
           payment_amount?: number;
           payment_method?: string | null;
           transaction_id?: string | null;
+          payment_sender_number?: string | null;
           paid_at?: string | null;
           submission_date?: string;
           reviewed_by?: string | null;
@@ -497,6 +499,7 @@ export interface Database {
           payment_amount?: number;
           payment_method?: string | null;
           transaction_id?: string | null;
+          payment_sender_number?: string | null;
           paid_at?: string | null;
           student_photo_url?: string | null;
           reviewed_by?: string | null;
@@ -518,6 +521,13 @@ export interface Database {
           address_bn: string | null;
           address_en: string | null;
           logo_url: string | null;
+          admission_fee_enabled: boolean;
+          admission_fee_amount: number;
+          bkash_number: string | null;
+          bkash_account_type: 'merchant' | 'personal' | 'agent';
+          nagad_number: string | null;
+          nagad_account_type: 'merchant' | 'personal' | 'agent';
+          payment_instructions_bn: string | null;
           updated_at: string;
         };
         Insert: {
@@ -534,6 +544,13 @@ export interface Database {
           address_bn?: string | null;
           address_en?: string | null;
           logo_url?: string | null;
+          admission_fee_enabled?: boolean;
+          admission_fee_amount?: number;
+          bkash_number?: string | null;
+          bkash_account_type?: 'merchant' | 'personal' | 'agent';
+          nagad_number?: string | null;
+          nagad_account_type?: 'merchant' | 'personal' | 'agent';
+          payment_instructions_bn?: string | null;
           updated_at?: string;
         };
         Update: {
@@ -549,9 +566,113 @@ export interface Database {
           address_bn?: string | null;
           address_en?: string | null;
           logo_url?: string | null;
+          admission_fee_enabled?: boolean;
+          admission_fee_amount?: number;
+          bkash_number?: string | null;
+          bkash_account_type?: 'merchant' | 'personal' | 'agent';
+          nagad_number?: string | null;
+          nagad_account_type?: 'merchant' | 'personal' | 'agent';
+          payment_instructions_bn?: string | null;
+          updated_at?: string;
+        };
+      };
+      faculty_update_config: {
+        Row: {
+          id: string;
+          pin_hash: string | null;
+          updated_by: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          pin_hash?: string | null;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          pin_hash?: string | null;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+      };
+      teacher_profile_submissions: {
+        Row: {
+          id: string;
+          teacher_id: string;
+          submitted_name_bn: string;
+          submitted_name_en: string;
+          submitted_designation_bn: string;
+          submitted_designation_en: string;
+          submitted_department: string;
+          submitted_subject: string | null;
+          submitted_qualification_bn: string | null;
+          submitted_qualification_en: string | null;
+          submitted_phone: string | null;
+          submitted_email: string | null;
+          submitted_experience: string | null;
+          submitted_joining_year: string | null;
+          submitted_bio: string | null;
+          submitted_photo_url: string | null;
+          teacher_note: string | null;
+          previous_snapshot: Json;
+          status: 'pending' | 'approved' | 'rejected';
+          admin_note: string | null;
+          reviewed_by: string | null;
+          reviewed_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          teacher_id: string;
+          submitted_name_bn: string;
+          submitted_name_en: string;
+          submitted_designation_bn: string;
+          submitted_designation_en: string;
+          submitted_department: string;
+          submitted_subject?: string | null;
+          submitted_qualification_bn?: string | null;
+          submitted_qualification_en?: string | null;
+          submitted_phone?: string | null;
+          submitted_email?: string | null;
+          submitted_experience?: string | null;
+          submitted_joining_year?: string | null;
+          submitted_bio?: string | null;
+          submitted_photo_url?: string | null;
+          teacher_note?: string | null;
+          previous_snapshot?: Json;
+          status?: 'pending' | 'approved' | 'rejected';
+          admin_note?: string | null;
+          reviewed_by?: string | null;
+          reviewed_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          submitted_name_bn?: string;
+          submitted_name_en?: string;
+          submitted_designation_bn?: string;
+          submitted_designation_en?: string;
+          submitted_department?: string;
+          submitted_subject?: string | null;
+          submitted_qualification_bn?: string | null;
+          submitted_qualification_en?: string | null;
+          submitted_phone?: string | null;
+          submitted_email?: string | null;
+          submitted_experience?: string | null;
+          submitted_joining_year?: string | null;
+          submitted_bio?: string | null;
+          submitted_photo_url?: string | null;
+          teacher_note?: string | null;
+          previous_snapshot?: Json;
+          status?: 'pending' | 'approved' | 'rejected';
+          admin_note?: string | null;
+          reviewed_by?: string | null;
+          reviewed_at?: string | null;
           updated_at?: string;
         };
       };
     };
   };
 }
+

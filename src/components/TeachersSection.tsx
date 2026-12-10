@@ -10,6 +10,8 @@ import {
   Award,
   BookOpen,
   Calendar,
+  ChevronLeft,
+  ChevronRight,
   Eye,
   GraduationCap,
   Landmark,
@@ -135,6 +137,8 @@ function normalizeTeacherList(data: TeacherItem[]): TeacherItem[] {
 export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
   const { locale } = useI18n();
   const showcaseRef = useRef<HTMLDivElement | null>(null);
+  const tablistRef = useRef<HTMLDivElement | null>(null);
+  const tabButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   const [teachers, setTeachers] = useState<TeacherItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -260,6 +264,25 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
     () => parseTeacherProfileMeta(activeTeacher),
     [activeTeacher]
   );
+
+  useEffect(() => {
+    if (!activeTeacher) return;
+    const container = tablistRef.current;
+    const btn = tabButtonRefs.current[activeTeacher.id];
+    if (!container || !btn) return;
+    const targetLeft = btn.offsetLeft - container.clientWidth / 2 + btn.clientWidth / 2;
+    if (typeof container.scrollTo === 'function') {
+      container.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+    } else {
+      container.scrollLeft = Math.max(0, targetLeft);
+    }
+  }, [activeTeacher]);
+
+  const handleStepTeacher = (delta: -1 | 1) => {
+    if (teachers.length <= 1) return;
+    const nextIdx = (safeActiveIndex + delta + teachers.length) % teachers.length;
+    setActiveTeacherId(teachers[nextIdx].id);
+  };
 
   const headTeacher = useMemo(() => {
     return teachers.find((item) => {
@@ -412,112 +435,183 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
         <div
           id="teachers-showcase"
           ref={showcaseRef}
-          className="relative min-h-[540px] sm:min-h-[580px] lg:h-[calc(100svh-140px)] lg:min-h-[540px] lg:max-h-[780px] w-full overflow-hidden text-white bg-[#091220]"
+          className="relative flex flex-col md:justify-between w-full overflow-hidden text-white bg-[#091220] md:min-h-[580px] lg:h-[calc(100svh-140px)] lg:min-h-[540px] lg:max-h-[780px]"
         >
-          {/* Stacked Portrait Layers (700ms Opacity Crossfade, Centered Head-Safe Framing) */}
-          {teachers.map((teacher, idx) => {
-            const isActive = idx === safeActiveIndex;
-            const photoUrl = teacher.photo_url;
-            const hasUsablePhoto = Boolean(photoUrl && !brokenPhotoIds[teacher.id]);
-            const displayName = locale === 'en' ? teacher.name_en : teacher.name_bn;
+          {/* Desktop Full-Bleed Portrait Layers (700ms Opacity Crossfade, Centered Head-Safe Framing) */}
+          <div className="hidden md:block absolute inset-0 z-0">
+            {teachers.map((teacher, idx) => {
+              const isActive = idx === safeActiveIndex;
+              const photoUrl = teacher.photo_url;
+              const hasUsablePhoto = Boolean(photoUrl && !brokenPhotoIds[teacher.id]);
+              const displayName = locale === 'en' ? teacher.name_en : teacher.name_bn;
 
-            return (
-              <div
-                key={`bg-${teacher.id}`}
-                aria-hidden={!isActive}
-                className={`absolute inset-0 bg-[#091220] transition-opacity duration-700 ease-out motion-reduce:transition-none ${
-                  isActive ? 'opacity-100' : 'opacity-0 pointer-events-none'
-                }`}
-              >
-                {hasUsablePhoto && photoUrl ? (
-                  <div className="relative mx-auto h-full w-full md:max-w-[540px] lg:max-w-[580px]">
-                    {canOptimizeWithNextImage(photoUrl) ? (
-                      <Image
-                        src={photoUrl}
-                        alt={isActive ? displayName : ''}
-                        fill
-                        sizes="(max-width: 768px) 100vw, 580px"
-                        priority={idx === 0 || isActive}
-                        loading={idx === 0 || isActive ? 'eager' : 'lazy'}
-                        referrerPolicy="no-referrer"
-                        onError={() => markPhotoBroken(teacher.id)}
-                        className="object-cover object-[50%_14%]"
-                      />
-                    ) : (
+              return (
+                <div
+                  key={`bg-${teacher.id}`}
+                  aria-hidden={!isActive}
+                  className={`absolute inset-0 bg-[#091220] transition-opacity duration-700 ease-out motion-reduce:transition-none ${
+                    isActive ? 'opacity-100' : 'opacity-0 pointer-events-none'
+                  }`}
+                >
+                  {hasUsablePhoto && photoUrl ? (
+                    <div className="relative mx-auto h-full w-full md:max-w-[540px] lg:max-w-[580px]">
+                      {canOptimizeWithNextImage(photoUrl) ? (
+                        <Image
+                          src={photoUrl}
+                          alt={isActive ? displayName : ''}
+                          fill
+                          sizes="580px"
+                          priority={idx === 0 || isActive}
+                          loading={idx === 0 || isActive ? 'eager' : 'lazy'}
+                          referrerPolicy="no-referrer"
+                          onError={() => markPhotoBroken(teacher.id)}
+                          className="object-cover object-[50%_14%]"
+                        />
+                      ) : (
+                        <div
+                          role="img"
+                          aria-label={isActive ? displayName : ''}
+                          className="absolute inset-0 bg-cover bg-[position:50%_14%]"
+                          style={{ backgroundImage: `url(${JSON.stringify(photoUrl)})` }}
+                        />
+                      )}
+                      {/* Seamless Studio Edge Feathering into #091220 Canvas */}
                       <div
-                        role="img"
-                        aria-label={isActive ? displayName : ''}
-                        className="absolute inset-0 bg-cover bg-[position:50%_14%]"
-                        style={{ backgroundImage: `url(${JSON.stringify(photoUrl)})` }}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-y-0 left-0 w-28 bg-gradient-to-r from-[#091220] to-transparent"
                       />
-                    )}
-                    {/* Seamless Studio Edge Feathering into #091220 Canvas */}
-                    <div
-                      aria-hidden="true"
-                      className="hidden md:block pointer-events-none absolute inset-y-0 left-0 w-28 bg-gradient-to-r from-[#091220] to-transparent"
-                    />
-                    <div
-                      aria-hidden="true"
-                      className="hidden md:block pointer-events-none absolute inset-y-0 right-0 w-28 bg-gradient-to-l from-[#091220] to-transparent"
-                    />
-                  </div>
-                ) : (
-                  <div className="absolute inset-0 bg-gradient-to-br from-[#0F2C59] via-[#0B1F3F] to-[#060E1B] flex items-center justify-center">
-                    <div className="flex flex-col items-center justify-center opacity-20 select-none">
-                      <div className="w-28 h-28 sm:w-40 sm:h-40 rounded-full border border-white/25 flex items-center justify-center mb-4">
-                        <span className="text-3xl sm:text-5xl font-light tracking-widest text-white">
-                          {formatTeacherInitials(teacher.name_en, teacher.name_bn)}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-y-0 right-0 w-28 bg-gradient-to-l from-[#091220] to-transparent"
+                      />
+                    </div>
+                  ) : (
+                    <div className="absolute inset-0 bg-gradient-to-br from-[#0F2C59] via-[#0B1F3F] to-[#060E1B] flex items-center justify-center">
+                      <div className="flex flex-col items-center justify-center opacity-20 select-none">
+                        <div className="w-40 h-40 rounded-full border border-white/25 flex items-center justify-center mb-4">
+                          <span className="text-5xl font-light tracking-widest text-white">
+                            {formatTeacherInitials(teacher.name_en, teacher.name_bn)}
+                          </span>
+                        </div>
+                        <span className="text-xs uppercase tracking-[0.25em] text-white/75">
+                          MRHS Faculty · EIIN 112380
                         </span>
                       </div>
-                      <span className="text-xs uppercase tracking-[0.25em] text-white/75">
-                        MRHS Faculty · EIIN 112380
-                      </span>
                     </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
+                  )}
+                </div>
+              );
+            })}
 
-          {/* Balanced Dark Vignette Overlay for Crisp Typography Contrast */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#091220]/45 via-transparent to-[#091220]/85"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#091220]/75 via-transparent to-[#091220]/75"
-          />
+            {/* Balanced Dark Vignette Overlay for Crisp Typography Contrast on Desktop */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#091220]/45 via-transparent to-[#091220]/85"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#091220]/75 via-transparent to-[#091220]/75"
+            />
+          </div>
 
           {/* Content Layer */}
-          <div className="relative z-10 flex h-full max-w-[1440px] mx-auto flex-col justify-between px-5 pb-4 pt-6 sm:px-10 sm:pb-6 sm:pt-8 lg:px-16 lg:pb-7 lg:pt-10">
-            {/* Top Zone: Static Institutional Heading (Left) + Animated Teacher Credentials (Right) */}
-            <div className="flex flex-col gap-5 md:flex-row md:items-start md:justify-between md:gap-12">
+          <div className="relative z-10 flex flex-1 h-full max-w-[1440px] w-full mx-auto flex-col justify-between px-4 pb-5 pt-5 sm:px-6 md:px-10 md:pb-6 md:pt-8 lg:px-16 lg:pb-7 lg:pt-10">
+            {/* Top Zone: Static Institutional Heading (Left) + Mobile Portrait Stage + Animated Teacher Credentials (Right) */}
+            <div className="flex flex-col md:flex-row md:items-start md:justify-between md:gap-12">
               {/* Left Column */}
-              <div className="max-w-md lg:max-w-lg">
-                <p className="text-[11px] sm:text-xs font-medium uppercase tracking-[0.2em] text-white/80 mb-2.5 drop-shadow-[0_1px_4px_rgba(0,0,0,0.45)]">
+              <div className="order-1 max-w-md lg:max-w-lg">
+                <p className="text-[10px] sm:text-xs font-medium uppercase tracking-[0.18em] sm:tracking-[0.2em] text-white/80 mb-1.5 sm:mb-2.5 drop-shadow-[0_1px_4px_rgba(0,0,0,0.45)]">
                   {locale === 'en'
                     ? `Madanpur Rahmania High School · ${teachers.length} Faculty`
                     : `মদনপুর রহমানিয়া উচ্চ বিদ্যালয় · ${teachers.length} জন শিক্ষক`}
                 </p>
-                <h2 className="text-3xl sm:text-4xl lg:text-5xl xl:text-[54px] font-normal leading-[1.15] tracking-tight text-white text-balance drop-shadow-[0_2px_12px_rgba(0,0,0,0.5)]">
+                <h2 className="text-2xl sm:text-4xl lg:text-5xl xl:text-[54px] font-normal leading-[1.15] tracking-tight text-white text-balance drop-shadow-[0_2px_12px_rgba(0,0,0,0.5)]">
                   {locale === 'en'
                     ? 'Our Esteemed Teachers'
                     : 'আমাদের সম্মানিত শিক্ষকবৃন্দ'}
                 </h2>
-                <p className="mt-2.5 sm:mt-3.5 max-w-md text-xs sm:text-sm lg:text-base font-light leading-relaxed text-white/90 drop-shadow-[0_1px_6px_rgba(0,0,0,0.5)]">
+                <p className="mt-1.5 sm:mt-3.5 max-w-md text-xs sm:text-sm lg:text-base font-light leading-relaxed text-white/85 md:text-white/90 drop-shadow-[0_1px_6px_rgba(0,0,0,0.5)]">
                   {locale === 'en'
                     ? 'Our teachers work tirelessly to nurture knowledge, practical skills, and ethical character among every student.'
                     : 'শিক্ষার্থীদের জ্ঞান, দক্ষতা ও নৈতিক বিকাশে আমাদের শিক্ষকবৃন্দ নিরলসভাবে কাজ করে যাচ্ছেন।'}
                 </p>
               </div>
 
+              {/* Mobile-Only Clean Unobstructed Portrait Stage (Zero Text Over Face) */}
+              <div className="order-2 md:hidden relative -mx-4 sm:-mx-6 mt-3.5 h-[260px] sm:h-[310px] overflow-hidden bg-[#091220]">
+                {teachers.map((teacher, idx) => {
+                  const isActive = idx === safeActiveIndex;
+                  const photoUrl = teacher.photo_url;
+                  const hasUsablePhoto = Boolean(photoUrl && !brokenPhotoIds[teacher.id]);
+                  const displayName = locale === 'en' ? teacher.name_en : teacher.name_bn;
+
+                  return (
+                    <div
+                      key={`mob-bg-${teacher.id}`}
+                      aria-hidden={!isActive}
+                      className={`absolute inset-0 bg-[#091220] transition-opacity duration-700 ease-out motion-reduce:transition-none ${
+                        isActive ? 'opacity-100' : 'opacity-0 pointer-events-none'
+                      }`}
+                    >
+                      {hasUsablePhoto && photoUrl ? (
+                        canOptimizeWithNextImage(photoUrl) ? (
+                          <Image
+                            src={photoUrl}
+                            alt={isActive ? displayName : ''}
+                            fill
+                            sizes="100vw"
+                            priority={idx === 0 || isActive}
+                            loading={idx === 0 || isActive ? 'eager' : 'lazy'}
+                            referrerPolicy="no-referrer"
+                            onError={() => markPhotoBroken(teacher.id)}
+                            className="object-cover object-[50%_12%]"
+                          />
+                        ) : (
+                          <div
+                            role="img"
+                            aria-label={isActive ? displayName : ''}
+                            className="absolute inset-0 bg-cover bg-[position:50%_12%]"
+                            style={{ backgroundImage: `url(${JSON.stringify(photoUrl)})` }}
+                          />
+                        )
+                      ) : (
+                        <div className="absolute inset-0 bg-gradient-to-br from-[#0F2C59] via-[#0B1F3F] to-[#060E1B] flex items-center justify-center">
+                          <div className="flex flex-col items-center justify-center opacity-30 select-none">
+                            <div className="w-24 h-24 rounded-full border border-white/25 flex items-center justify-center mb-3">
+                              <span className="text-3xl font-light tracking-widest text-white">
+                                {formatTeacherInitials(teacher.name_en, teacher.name_bn)}
+                              </span>
+                            </div>
+                            <span className="text-[11px] uppercase tracking-[0.2em] text-white/75">
+                              MRHS Faculty · EIIN 112380
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#091220] via-transparent to-[#091220]/30"
+                />
+              </div>
+
               {/* Right Column: Active Teacher Bio & Credentials */}
               <div
                 key={activeTeacher.id}
-                className="max-w-sm lg:max-w-md md:pt-1 text-white animate-teacher-fade-in drop-shadow-[0_1px_8px_rgba(0,0,0,0.65)]"
+                className="order-3 mt-2.5 md:mt-0 max-w-full md:max-w-sm lg:max-w-md md:pt-1 text-white animate-teacher-fade-in md:drop-shadow-[0_1px_8px_rgba(0,0,0,0.65)]"
               >
-                <p className="text-sm sm:text-base font-light leading-relaxed text-white/95 line-clamp-4">
+                <div className="md:hidden mb-2">
+                  <h3 className="text-lg font-semibold text-white leading-snug">
+                    {locale === 'en' ? activeTeacher.name_en : activeTeacher.name_bn}
+                  </h3>
+                  <p className="text-xs font-medium text-sky-300 mt-0.5">
+                    {locale === 'en' ? activeTeacher.designation_en : activeTeacher.designation_bn}
+                  </p>
+                </div>
+
+                <p className="text-[13px] sm:text-base font-light leading-relaxed text-white/90 md:text-white/95 line-clamp-4">
                   {activeMeta.bioText ||
                     (locale === 'en'
                       ? `${activeTeacher.name_en} serves as ${activeTeacher.designation_en}${activeSubject ? ` in ${activeSubject}` : ''} at Madanpur Rahmania High School.`
@@ -531,7 +625,7 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
                   activeMeta.experience ||
                   activeMeta.joiningYear ||
                   activeAssignments) && (
-                  <dl className="mt-4 pt-3.5 border-t border-white/20 space-y-1.5 text-xs sm:text-[13px] text-white/85">
+                  <dl className="mt-3 pt-3 sm:mt-4 sm:pt-3.5 border-t border-white/20 space-y-1.5 text-xs sm:text-[13px] text-white/85">
                     {(activeSubject || activeDepartment) && (
                       <div className="flex items-start gap-2">
                         <BookOpen className="w-3.5 h-3.5 mt-0.5 text-white/75 shrink-0" />
@@ -577,11 +671,11 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
                   </dl>
                 )}
 
-                <div className="mt-4 flex flex-wrap items-center gap-5 text-xs sm:text-sm font-medium">
+                <div className="mt-3 sm:mt-4 flex flex-wrap items-center gap-5 text-xs sm:text-sm font-medium">
                   <button
                     type="button"
                     onClick={() => setDetailTeacher(activeTeacher)}
-                    className="inline-flex items-center gap-1.5 text-white hover:text-white/80 underline underline-offset-4 decoration-white/50 hover:decoration-white transition-colors"
+                    className="min-h-[40px] inline-flex items-center gap-1.5 text-white hover:text-white/80 underline underline-offset-4 decoration-white/50 hover:decoration-white transition-colors"
                   >
                     <Eye className="w-3.5 h-3.5" />
                     <span>{locale === 'en' ? 'View Full Profile' : 'বিস্তারিত প্রোফাইল'}</span>
@@ -590,7 +684,7 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
                   {isHighlight && (
                     <Link
                       href="/teachers"
-                      className="inline-flex items-center gap-1.5 text-white/85 hover:text-white transition-colors"
+                      className="min-h-[40px] inline-flex items-center gap-1.5 text-white/85 hover:text-white transition-colors"
                     >
                       <span>
                         {locale === 'en'
@@ -605,83 +699,111 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
             </div>
 
             {/* Bottom Zone: Avatar Selector Row + Meta Footer */}
-            <div className="mt-4 flex flex-col gap-3.5 sm:gap-4">
-              {/* Circular Avatar Selector Row */}
-              <div
-                role="tablist"
-                aria-label={locale === 'en' ? 'Select Teacher Profile' : 'শিক্ষক প্রোফাইল নির্বাচন করুন'}
-                className="flex items-center gap-2.5 sm:gap-3 overflow-x-auto pt-1 pb-1.5 pl-1 pr-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_94%,transparent_100%)]"
-              >
-                {teachers.map((teacher, idx) => {
-                  const isActive = idx === safeActiveIndex;
-                  const photoUrl = teacher.photo_url;
-                  const hasPhoto = Boolean(photoUrl && !brokenPhotoIds[teacher.id]);
-                  const label = locale === 'en' ? teacher.name_en : teacher.name_bn;
+            <div className="mt-4 flex flex-col gap-3 sm:gap-4">
+              {/* Circular Avatar Selector Row with Prev/Next Controls */}
+              <div className="flex items-center gap-2">
+                {teachers.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => handleStepTeacher(-1)}
+                    aria-label={locale === 'en' ? 'Previous teacher' : 'পূর্ববর্তী শিক্ষক'}
+                    className="h-10 w-10 sm:h-11 sm:w-11 rounded-full border border-white/20 bg-white/5 hover:bg-white/15 flex items-center justify-center shrink-0 transition-colors"
+                  >
+                    <ChevronLeft className="w-4 h-4 text-white" />
+                  </button>
+                )}
 
-                  return (
-                    <button
-                      key={teacher.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      aria-label={label}
-                      title={`${label} — ${locale === 'en' ? teacher.designation_en : teacher.designation_bn}`}
-                      onClick={() => setActiveTeacherId(teacher.id)}
-                      className="group relative flex flex-col items-center gap-1.5 shrink-0 focus:outline-none"
-                    >
-                      <span
-                        className={`h-1 w-1 sm:h-1.5 sm:w-1.5 rounded-full bg-white transition-opacity duration-300 motion-reduce:transition-none ${
-                          isActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-50'
-                        }`}
-                      />
-                      <span
-                        className={`relative block h-10 w-10 sm:h-12 sm:w-12 rounded-full overflow-hidden border transition-all duration-300 motion-reduce:transition-none ${
-                          isActive
-                            ? 'border-white ring-2 ring-white/50 scale-105'
-                            : 'border-white/30 opacity-75 group-hover:opacity-100 group-hover:border-white/70'
-                        }`}
+                <div
+                  ref={tablistRef}
+                  role="tablist"
+                  aria-label={locale === 'en' ? 'Select Teacher Profile' : 'শিক্ষক প্রোফাইল নির্বাচন করুন'}
+                  className="flex-1 min-w-0 flex items-center gap-2.5 sm:gap-3 overflow-x-auto pt-1 pb-1.5 px-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                >
+                  {teachers.map((teacher, idx) => {
+                    const isActive = idx === safeActiveIndex;
+                    const photoUrl = teacher.photo_url;
+                    const hasPhoto = Boolean(photoUrl && !brokenPhotoIds[teacher.id]);
+                    const label = locale === 'en' ? teacher.name_en : teacher.name_bn;
+
+                    return (
+                      <button
+                        key={teacher.id}
+                        ref={(el) => {
+                          tabButtonRefs.current[teacher.id] = el;
+                        }}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        aria-label={label}
+                        title={`${label} — ${locale === 'en' ? teacher.designation_en : teacher.designation_bn}`}
+                        onClick={() => setActiveTeacherId(teacher.id)}
+                        className="group relative flex flex-col items-center gap-1.5 shrink-0 focus:outline-none"
                       >
-                        {hasPhoto && photoUrl ? (
-                          canOptimizeWithNextImage(photoUrl) ? (
-                            <Image
-                              src={photoUrl}
-                              alt={label}
-                              fill
-                              sizes="48px"
-                              referrerPolicy="no-referrer"
-                              onError={() => markPhotoBroken(teacher.id)}
-                              className="object-cover object-top"
-                            />
+                        <span
+                          className={`h-1 w-1 sm:h-1.5 sm:w-1.5 rounded-full bg-white transition-opacity duration-300 motion-reduce:transition-none ${
+                            isActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-50'
+                          }`}
+                        />
+                        <span
+                          className={`relative block h-11 w-11 sm:h-12 sm:w-12 rounded-full overflow-hidden border transition-all duration-300 motion-reduce:transition-none ${
+                            isActive
+                              ? 'border-white ring-2 ring-white/50 scale-105'
+                              : 'border-white/30 opacity-75 group-hover:opacity-100 group-hover:border-white/70'
+                          }`}
+                        >
+                          {hasPhoto && photoUrl ? (
+                            canOptimizeWithNextImage(photoUrl) ? (
+                              <Image
+                                src={photoUrl}
+                                alt={label}
+                                fill
+                                sizes="48px"
+                                referrerPolicy="no-referrer"
+                                onError={() => markPhotoBroken(teacher.id)}
+                                className="object-cover object-top"
+                              />
+                            ) : (
+                              <span
+                                className="block w-full h-full bg-cover bg-top"
+                                style={{ backgroundImage: `url(${JSON.stringify(photoUrl)})` }}
+                              />
+                            )
                           ) : (
-                            <span
-                              className="block w-full h-full bg-cover bg-top"
-                              style={{ backgroundImage: `url(${JSON.stringify(photoUrl)})` }}
-                            />
-                          )
-                        ) : (
-                          <span className="flex h-full w-full items-center justify-center bg-[#0F2C59]/90 text-xs font-medium text-white tracking-wide">
-                            {formatTeacherInitials(teacher.name_en, teacher.name_bn)}
-                          </span>
-                        )}
-                      </span>
-                    </button>
-                  );
-                })}
+                            <span className="flex h-full w-full items-center justify-center bg-[#0F2C59]/90 text-xs font-medium text-white tracking-wide">
+                              {formatTeacherInitials(teacher.name_en, teacher.name_bn)}
+                            </span>
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {teachers.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => handleStepTeacher(1)}
+                    aria-label={locale === 'en' ? 'Next teacher' : 'পরবর্তী শিক্ষক'}
+                    className="h-10 w-10 sm:h-11 sm:w-11 rounded-full border border-white/20 bg-white/5 hover:bg-white/15 flex items-center justify-center shrink-0 transition-colors"
+                  >
+                    <ChevronRight className="w-4 h-4 text-white" />
+                  </button>
+                )}
               </div>
 
               {/* Editorial Meta Footer */}
-              <div className="border-t border-white/20 pt-3.5 sm:pt-4 flex flex-wrap items-center justify-between gap-4 text-sm font-medium">
-                <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+              <div className="border-t border-white/20 pt-3 sm:pt-4 flex flex-wrap items-center justify-between gap-3 sm:gap-4 text-sm font-medium">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-baseline gap-x-6 gap-y-0.5 min-w-0">
                   <span
                     key={`name-${activeTeacher.id}`}
-                    className="text-base sm:text-lg font-medium text-white animate-teacher-fade-in"
+                    className="text-sm sm:text-lg font-medium text-white truncate animate-teacher-fade-in"
                   >
                     {locale === 'en' ? activeTeacher.name_en : activeTeacher.name_bn}
                   </span>
 
                   <span
                     key={`des-${activeTeacher.id}`}
-                    className="hidden sm:inline text-white/80 font-normal animate-teacher-fade-only"
+                    className="text-xs sm:text-sm text-white/75 sm:text-white/80 font-normal animate-teacher-fade-only"
                   >
                     {locale === 'en' ? activeTeacher.designation_en : activeTeacher.designation_bn}
                   </span>
@@ -702,7 +824,7 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
                 <button
                   type="button"
                   onClick={() => setDetailTeacher(activeTeacher)}
-                  className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-white hover:text-white/80 transition-colors"
+                  className="min-h-[40px] inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-white hover:text-white/80 transition-colors shrink-0"
                 >
                   <span>{locale === 'en' ? 'Profile Details' : 'বিস্তারিত প্রোফাইল'}</span>
                   <ArrowRight className="w-4 h-4" />
@@ -735,7 +857,7 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
               </div>
 
               <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
-                <div className="relative min-w-[260px]">
+                <div className="relative w-full sm:min-w-[260px]">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                   <input
                     type="text"
@@ -750,11 +872,11 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
                   />
                 </div>
 
-                <div className="inline-flex bg-slate-200/80 p-1 rounded-xl text-xs font-semibold text-slate-700 self-start">
+                <div className="flex w-full sm:w-auto max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden bg-slate-200/80 p-1 rounded-xl text-xs font-semibold text-slate-700 self-start">
                   <button
                     type="button"
                     onClick={() => setDesignationFilter('all')}
-                    className={`px-3 py-1.5 rounded-lg transition-all whitespace-nowrap shrink-0 tabular-nums ${
+                    className={`flex-1 sm:flex-none px-3 py-1.5 min-h-[36px] rounded-lg transition-all whitespace-nowrap shrink-0 tabular-nums ${
                       designationFilter === 'all'
                         ? 'bg-white text-slate-900 shadow-sm font-bold'
                         : 'hover:text-slate-900'
@@ -765,7 +887,7 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
                   <button
                     type="button"
                     onClick={() => setDesignationFilter('head')}
-                    className={`px-3 py-1.5 rounded-lg transition-all whitespace-nowrap shrink-0 tabular-nums ${
+                    className={`flex-1 sm:flex-none px-3 py-1.5 min-h-[36px] rounded-lg transition-all whitespace-nowrap shrink-0 tabular-nums ${
                       designationFilter === 'head'
                         ? 'bg-white text-slate-900 shadow-sm font-bold'
                         : 'hover:text-slate-900'
@@ -776,7 +898,7 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
                   <button
                     type="button"
                     onClick={() => setDesignationFilter('assistant')}
-                    className={`px-3 py-1.5 rounded-lg transition-all whitespace-nowrap shrink-0 tabular-nums ${
+                    className={`flex-1 sm:flex-none px-3 py-1.5 min-h-[36px] rounded-lg transition-all whitespace-nowrap shrink-0 tabular-nums ${
                       designationFilter === 'assistant'
                         ? 'bg-white text-slate-900 shadow-sm font-bold'
                         : 'hover:text-slate-900'
@@ -824,7 +946,7 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
                                 sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
                                 referrerPolicy="no-referrer"
                                 onError={() => markPhotoBroken(teacher.id)}
-                                className="object-cover object-top"
+                                className="object-cover object-[50%_14%]"
                               />
                             ) : (
                               <div
@@ -897,18 +1019,18 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
                         </div>
                       </div>
 
-                      <div className="bg-slate-50/80 px-5 py-3 border-t border-slate-100 flex items-center justify-between gap-3 text-xs">
+                      <div className="bg-slate-50/80 px-5 py-2.5 border-t border-slate-100 flex items-center justify-between gap-3 text-xs">
                         <button
                           type="button"
                           onClick={() => handleSelectShowcaseTeacher(teacher.id)}
-                          className="font-semibold text-sky-800 hover:text-sky-950 transition-colors"
+                          className="min-h-[38px] inline-flex items-center font-semibold text-sky-800 hover:text-sky-950 transition-colors"
                         >
                           {locale === 'en' ? 'Show in Showcase' : 'শোকেসে দেখুন'}
                         </button>
                         <button
                           type="button"
                           onClick={() => setDetailTeacher(teacher)}
-                          className="inline-flex items-center gap-1 font-semibold text-slate-700 hover:text-slate-950 transition-colors"
+                          className="min-h-[38px] inline-flex items-center gap-1 font-semibold text-slate-700 hover:text-slate-950 transition-colors"
                         >
                           <span>{locale === 'en' ? 'Details' : 'বিস্তারিত'}</span>
                           <ArrowRight className="w-3.5 h-3.5" />
@@ -930,15 +1052,15 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
           aria-modal="true"
           aria-labelledby="teacher-detail-modal-title"
           onClick={() => setDetailTeacher(null)}
-          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white text-slate-900 rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl border border-slate-200 my-auto"
+            className="bg-white text-slate-900 rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl border border-slate-200 my-4 sm:my-auto"
           >
             <div className="flex flex-col sm:flex-row">
               {/* Modal Portrait Column */}
-              <div className="relative w-full sm:w-64 h-64 sm:h-auto min-h-[260px] bg-[#0B1F3F] shrink-0">
+              <div className="relative w-full sm:w-64 h-60 sm:h-auto min-h-[240px] bg-[#0B1F3F] shrink-0">
                 {detailTeacher.photo_url && !brokenPhotoIds[detailTeacher.id] ? (
                   canOptimizeWithNextImage(detailTeacher.photo_url) ? (
                     <Image
@@ -948,13 +1070,13 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
                       sizes="256px"
                       referrerPolicy="no-referrer"
                       onError={() => markPhotoBroken(detailTeacher.id)}
-                      className="object-cover object-top"
+                      className="object-cover object-[50%_14%]"
                     />
                   ) : (
                     <div
                       role="img"
                       aria-label={locale === 'en' ? detailTeacher.name_en : detailTeacher.name_bn}
-                      className="w-full h-full bg-cover bg-top"
+                      className="w-full h-full bg-cover bg-[position:50%_14%]"
                       style={{ backgroundImage: `url(${JSON.stringify(detailTeacher.photo_url)})` }}
                     />
                   )
@@ -971,7 +1093,7 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
               </div>
 
               {/* Modal Body */}
-              <div className="flex-1 p-6 sm:p-7 space-y-4">
+              <div className="flex-1 p-5 sm:p-7 space-y-4">
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <p className="text-xs font-semibold text-sky-800 uppercase tracking-wider">
@@ -994,7 +1116,7 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
                     type="button"
                     onClick={() => setDetailTeacher(null)}
                     aria-label={locale === 'en' ? 'Close profile modal' : 'বন্ধ করুন'}
-                    className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors shrink-0"
+                    className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors shrink-0"
                   >
                     <X className="w-4 h-4" />
                   </button>

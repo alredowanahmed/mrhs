@@ -2182,7 +2182,14 @@ export function AdminErpExamsTab({ onToast, view = 'all' }: AdminErpExamsTabProp
                     setSelectedExamId('');
                     reloadDashboard();
                   } catch (err: any) {
-                    onToast('পরীক্ষা মোছা যায়নি: ' + (err?.message || ''));
+                    const msg = String(err?.message || '');
+                    if (msg.includes('result_audit_logs is immutable')) {
+                      onToast(
+                        'পরীক্ষা মোছা যায়নি: অনুগ্রহ করে Supabase SQL Editor-এ 014_fix_result_audit_fk_cascade.sql রান করুন।'
+                      );
+                    } else {
+                      onToast('পরীক্ষা মোছা যায়নি: ' + msg);
+                    }
                   } finally {
                     setIsDeletingExam(false);
                   }

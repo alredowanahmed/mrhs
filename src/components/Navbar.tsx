@@ -27,6 +27,7 @@ export function Navbar() {
     t,
     tEn,
     displayMode,
+    setDisplayMode,
     locale,
     fontScale,
     setFontScale,
@@ -417,6 +418,17 @@ export function Navbar() {
             </div>
             <button
               type="button"
+              onClick={() => setDisplayMode(displayMode === 'bilingual' ? locale : 'bilingual')}
+              className={`inline-flex items-center px-2.5 py-1 rounded-md border text-[11px] font-semibold ${
+                displayMode === 'bilingual'
+                  ? 'bg-amber-400 text-slate-950 border-amber-400 font-bold'
+                  : 'bg-white border-slate-200 text-slate-700'
+              }`}
+            >
+              দ্বিভাষিক
+            </button>
+            <button
+              type="button"
               onClick={() => setContrast(contrast === 'normal' ? 'high' : 'normal')}
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white border border-slate-200 text-[11px] text-slate-700"
             >
@@ -494,7 +506,7 @@ export function Navbar() {
       {/* Site-wide Search Dialog Modal */}
       {isSearchOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center pt-20 px-4 bg-slate-950/75 backdrop-blur-sm animate-fade-in"
+          className="fixed inset-0 z-50 flex items-start justify-center pt-6 sm:pt-20 px-4 bg-slate-950/75 backdrop-blur-sm animate-fade-in"
           onClick={() => setIsSearchOpen(false)}
         >
           <div

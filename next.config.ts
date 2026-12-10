@@ -58,6 +58,10 @@ export default function createNextConfig(phase: string): NextConfig {
       ],
     },
     transpilePackages: ['motion'],
+    experimental: {
+      webpackBuildWorker: true,
+      webpackMemoryOptimizations: true,
+    },
     async redirects() {
       return [
         {

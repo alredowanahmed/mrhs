@@ -20,6 +20,7 @@ import {
   erpTr,
 } from '../ui/erp-styles';
 import { EmptyState, PageHeader, StatusBadge } from '../ui/ErpPrimitives';
+import { AdminTeacherSubmissionsPanel } from './AdminTeacherSubmissionsPanel';
 
 export function AdminCmsTeachersView() {
   const {
@@ -34,6 +35,8 @@ export function AdminCmsTeachersView() {
     setDeletingTeacher,
     handleToggleTeacherActive,
     handleToggleTeacherPublish,
+    showToast,
+    loadAllDashboardData,
   } = useAdminPortal();
 
   const headCount = teachers.filter(
@@ -52,6 +55,11 @@ export function AdminCmsTeachersView() {
             <span>নতুন শিক্ষক যুক্ত করুন</span>
           </button>
         }
+      />
+
+      <AdminTeacherSubmissionsPanel
+        onToast={showToast}
+        onProfileApplied={() => loadAllDashboardData(false)}
       />
 
       {/* Search & Filter */}

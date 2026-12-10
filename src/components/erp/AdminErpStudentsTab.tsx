@@ -601,7 +601,14 @@ export function AdminErpStudentsTab({ onToast, view = 'all' }: AdminErpStudentsT
       setDeletingStudent(null);
       loadData();
     } catch (err: any) {
-      onToast('শিক্ষার্থী মুছতে সমস্যা হয়েছে: ' + (err?.message || ''));
+      const msg = String(err?.message || '');
+      if (msg.includes('result_audit_logs is immutable')) {
+        onToast(
+          'শিক্ষার্থী মুছতে সমস্যা হয়েছে: অনুগ্রহ করে Supabase SQL Editor-এ 014_fix_result_audit_fk_cascade.sql রান করুন।'
+        );
+      } else {
+        onToast('শিক্ষার্থী মুছতে সমস্যা হয়েছে: ' + msg);
+      }
     } finally {
       setIsMutatingDelete(false);
     }

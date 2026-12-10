@@ -247,7 +247,14 @@ export function AdminErpAcademicsTab({
       setDeleteTarget(null);
       loadAcademics();
     } catch (err: any) {
-      onToast('মুছে ফেলা যায়নি: ' + (err?.message || 'সম্পর্কিত রেকর্ড থাকতে পারে'));
+      const msg = String(err?.message || '');
+      if (msg.includes('result_audit_logs is immutable')) {
+        onToast(
+          'মুছে ফেলা যায়নি: ডাটাবেজে অডিট লগ ট্রিগার আপডেট প্রয়োজন। অনুগ্রহ করে Supabase SQL Editor-এ 014_fix_result_audit_fk_cascade.sql রান করুন।'
+        );
+      } else {
+        onToast('মুছে ফেলা যায়নি: ' + (msg || 'সম্পর্কিত রেকর্ড থাকতে পারে'));
+      }
     } finally {
       setIsDeleting(false);
     }

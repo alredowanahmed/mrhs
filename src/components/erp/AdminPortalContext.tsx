@@ -205,7 +205,14 @@ interface AdminPortalContextValue {
   admissionRollInput: string;
   setAdmissionRollInput: (v: string) => void;
   isApprovingAdmission: boolean;
+  isVerifyingAdmissionPayment: boolean;
   handleUpdateAdmissionStatus: (appId: string, nextStatus: string, reviewNotes?: string) => Promise<void>;
+  handleVerifyAdmissionPayment: (
+    appId: string,
+    action: 'mark_paid' | 'mark_failed' | 'mark_unpaid',
+    verifiedAmount?: number,
+    note?: string
+  ) => Promise<void>;
   handleOpenAdmissionPrivateDoc: (refOrUrl: string, admissionId: string) => Promise<void>;
   handleRejectAdmission: (appId: string, reviewNotes?: string) => Promise<void>;
   handleApproveAdmissionAndEnroll: (appId: string) => Promise<void>;
@@ -361,6 +368,13 @@ export function AdminPortalProvider({ children }: { children: React.ReactNode })
     address_bn: '',
     address_en: '',
     logo_url: '',
+    admission_fee_enabled: false,
+    admission_fee_amount: 0,
+    bkash_number: '',
+    bkash_account_type: 'merchant',
+    nagad_number: '',
+    nagad_account_type: 'merchant',
+    payment_instructions_bn: '',
   });
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
@@ -447,6 +461,7 @@ export function AdminPortalProvider({ children }: { children: React.ReactNode })
   const [admissionFeeInput, setAdmissionFeeInput] = useState('500');
   const [admissionRollInput, setAdmissionRollInput] = useState('');
   const [isApprovingAdmission, setIsApprovingAdmission] = useState(false);
+  const [isVerifyingAdmissionPayment, setIsVerifyingAdmissionPayment] = useState(false);
 
   // Inquiries
   const [inquiries, setInquiries] = useState<any[]>([]);
@@ -1157,11 +1172,25 @@ export function AdminPortalProvider({ children }: { children: React.ReactNode })
       showToast('অন্তত বাংলা অথবা ইংরেজি বিদ্যালয়ের নাম দিন');
       return;
     }
+    const cleanBkash = (schoolSettingsForm.bkash_number || '').replace(/[\s-]+/g, '');
+    const cleanNagad = (schoolSettingsForm.nagad_number || '').replace(/[\s-]+/g, '');
+    if (cleanBkash && !/^01[3-9]\d{8}$/.test(cleanBkash)) {
+      showToast('সঠিক ১১ ডিজিটের বিকাশ নম্বর দিন (যেমন: 017XXXXXXXX)');
+      return;
+    }
+    if (cleanNagad && !/^01[3-9]\d{8}$/.test(cleanNagad)) {
+      showToast('সঠিক ১১ ডিজিটের নগদ নম্বর দিন (যেমন: 017XXXXXXXX)');
+      return;
+    }
     setIsSavingSettings(true);
     try {
-      const saved = await upsertSchoolSettings(schoolSettingsForm);
+      const saved = await upsertSchoolSettings({
+        ...schoolSettingsForm,
+        bkash_number: cleanBkash || null,
+        nagad_number: cleanNagad || null,
+      });
       setSchoolSettingsForm(saved);
-      showToast('প্রতিষ্ঠানের তথ্য ও হেডার সেটিংস সংরক্ষিত হয়েছে');
+      showToast('প্রতিষ্ঠানের তথ্য, হেডার ও পেমেন্ট সেটিংস সংরক্ষিত হয়েছে');
     } catch (err: any) {
       showToast('সেটিংস সংরক্ষণ ব্যর্থ: ' + (err?.message || ''));
     } finally {
@@ -1470,6 +1499,75 @@ export function AdminPortalProvider({ children }: { children: React.ReactNode })
       showToast('ভর্তি অনুমোদন ব্যর্থ: ' + (err?.message || ''));
     } finally {
       setIsApprovingAdmission(false);
+    }
+  };
+
+  const handleVerifyAdmissionPayment = async (
+    appId: string,
+    action: 'mark_paid' | 'mark_failed' | 'mark_unpaid',
+    verifiedAmount?: number,
+    note?: string
+  ) => {
+    if (action === 'mark_failed' && !note?.trim()) {
+      showToast('পেমেন্ট বাতিল বা ভুল TrxID চিহ্নিত করতে রিভিউ নোট লিখুন।');
+      return;
+    }
+    setIsVerifyingAdmissionPayment(true);
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch('/api/erp/admissions/verify-payment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify({
+          admissionId: appId,
+          action,
+          verifiedAmount,
+          note: note?.trim() || undefined,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error || 'Payment verification failed');
+      }
+      const nextPayStatus = json.paymentStatus || (action === 'mark_paid' ? 'paid' : action === 'mark_failed' ? 'failed' : 'unpaid');
+      const updatedRecord = json.admission || {};
+      setAdmissions((prev) =>
+        prev.map((a) =>
+          a.id === appId
+            ? {
+                ...a,
+                payment_status: nextPayStatus,
+                payment_amount: updatedRecord.payment_amount ?? a.payment_amount,
+                paid_at: updatedRecord.paid_at ?? a.paid_at,
+                review_notes: updatedRecord.review_notes ?? a.review_notes,
+              }
+            : a
+        )
+      );
+      if (viewingAdmission && viewingAdmission.id === appId) {
+        setViewingAdmission((prev: any) =>
+          prev
+            ? {
+                ...prev,
+                payment_status: nextPayStatus,
+                payment_amount: updatedRecord.payment_amount ?? prev.payment_amount,
+                paid_at: updatedRecord.paid_at ?? prev.paid_at,
+                review_notes: updatedRecord.review_notes ?? prev.review_notes,
+              }
+            : null
+        );
+      }
+      showToast(
+        action === 'mark_paid'
+          ? 'ভর্তি আবেদন ফি সফলভাবে যাচাইকৃত (Paid) হয়েছে'
+          : action === 'mark_failed'
+          ? 'পেমেন্ট যাচাই ব্যর্থ (Failed) হিসেবে চিহ্নিত হয়েছে'
+          : 'পেমেন্ট স্ট্যাটাস অপরিশোধিত (Unpaid) করা হয়েছে'
+      );
+    } catch (err: any) {
+      showToast('পেমেন্ট যাচাই ত্রুটি: ' + (err?.message || ''));
+    } finally {
+      setIsVerifyingAdmissionPayment(false);
     }
   };
 
@@ -1961,7 +2059,9 @@ export function AdminPortalProvider({ children }: { children: React.ReactNode })
     admissionRollInput,
     setAdmissionRollInput,
     isApprovingAdmission,
+    isVerifyingAdmissionPayment,
     handleUpdateAdmissionStatus,
+    handleVerifyAdmissionPayment,
     handleOpenAdmissionPrivateDoc,
     handleRejectAdmission,
     handleApproveAdmissionAndEnroll,

@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Image from 'next/image';
 import {
   AlertCircle,
@@ -18,6 +18,7 @@ import {
   Trash2,
   Upload,
   Users,
+  Wallet,
   X,
 } from 'lucide-react';
 import { uploadDocumentToStorage, resolveStorageUrl } from '@/lib/supabase/storage';
@@ -98,7 +99,9 @@ export function AdminCmsModals() {
     admissionRollInput,
     setAdmissionRollInput,
     isApprovingAdmission,
+    isVerifyingAdmissionPayment,
     handleUpdateAdmissionStatus,
+    handleVerifyAdmissionPayment,
     handleOpenAdmissionPrivateDoc,
     handleRejectAdmission,
     handleApproveAdmissionAndEnroll,
@@ -156,6 +159,8 @@ export function AdminCmsModals() {
     setDeletingTestimonial,
     handleExecuteDeleteTestimonial,
   } = useAdminPortal();
+
+  const [paymentFeeDraft, setPaymentFeeDraft] = useState<{ id: string; amount: string } | null>(null);
 
   return (
     <>
@@ -1522,6 +1527,148 @@ export function AdminCmsModals() {
                 </div>
               </div>
             )}
+
+            <div className={`${erpSubCard} p-4 space-y-3 text-xs border border-[#E2E8F0]`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-bold text-[#172033] flex items-center gap-1.5">
+                  <Wallet className="w-4 h-4 text-[#15803D]" />
+                  <span>ভর্তি আবেদন ফি ও বিকাশ / নগদ যাচাই (MFS Payment)</span>
+                </div>
+                <span
+                  className={`px-2.5 py-0.5 rounded-md text-[11px] font-bold border ${
+                    viewingAdmission.payment_status === 'paid'
+                      ? 'bg-[#F0FDF4] text-[#16A34A] border-[#BBF7D0]'
+                      : viewingAdmission.payment_status === 'pending'
+                      ? 'bg-[#FFFBEB] text-[#D97706] border-[#FDE68A]'
+                      : viewingAdmission.payment_status === 'failed'
+                      ? 'bg-[#FEF2F2] text-[#DC2626] border-[#FECACA]'
+                      : 'bg-[#F8FAFC] text-[#475569] border-[#E2E8F0]'
+                  }`}
+                >
+                  {viewingAdmission.payment_status === 'paid'
+                    ? 'যাচাইকৃত (Paid)'
+                    : viewingAdmission.payment_status === 'pending'
+                    ? 'TrxID যাচাই বাকি (Pending)'
+                    : viewingAdmission.payment_status === 'failed'
+                    ? 'ভুল TrxID / বাতিল (Failed)'
+                    : 'স্কুল অফিসে দেয় (Unpaid)'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 bg-white rounded-lg border border-[#E2E8F0] p-3">
+                <div>
+                  <div className="text-[10px] text-[#64748B] font-bold uppercase">পেমেন্ট মাধ্যম</div>
+                  <div className="font-semibold text-[#172033] mt-0.5">
+                    {viewingAdmission.payment_method === 'bkash'
+                      ? 'বিকাশ (bKash)'
+                      : viewingAdmission.payment_method === 'nagad'
+                      ? 'নগদ (Nagad)'
+                      : 'স্কুল অফিস'}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] text-[#64748B] font-bold uppercase">আবেদন ফি</div>
+                  <div className="font-mono font-bold text-[#172033] tabular-nums mt-0.5">
+                    ৳{Number(viewingAdmission.payment_amount || 0)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] text-[#64748B] font-bold uppercase">প্রেরক নম্বর</div>
+                  <div className="font-mono font-semibold text-[#172033] tabular-nums mt-0.5">
+                    {viewingAdmission.payment_sender_number || '—'}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] text-[#64748B] font-bold uppercase">Transaction ID (TrxID)</div>
+                  <div className="font-mono font-bold text-[#0F2C59] mt-0.5 break-all">
+                    {viewingAdmission.transaction_id || '—'}
+                  </div>
+                </div>
+              </div>
+
+              {viewingAdmission.paid_at && (
+                <div className="text-[11px] text-[#15803D] font-medium">
+                  পেমেন্ট যাচাইয়ের সময়: {new Date(viewingAdmission.paid_at).toLocaleString('bn-BD')}
+                </div>
+              )}
+
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1">
+                <div className="sm:w-40">
+                  <label className="sr-only" htmlFor="verify-admission-fee-amount">
+                    যাচাইকৃত ফি (BDT)
+                  </label>
+                  <input
+                    id="verify-admission-fee-amount"
+                    type="number"
+                    min={0}
+                    value={
+                      paymentFeeDraft && paymentFeeDraft.id === viewingAdmission.id
+                        ? paymentFeeDraft.amount
+                        : String(viewingAdmission.payment_amount || '')
+                    }
+                    onChange={(e) =>
+                      setPaymentFeeDraft({ id: viewingAdmission.id, amount: e.target.value })
+                    }
+                    placeholder="ফি (৳)"
+                    className={`${erpInput} font-mono tabular-nums`}
+                  />
+                </div>
+                <button
+                  type="button"
+                  disabled={isVerifyingAdmissionPayment}
+                  onClick={() => {
+                    const rawAmount =
+                      paymentFeeDraft && paymentFeeDraft.id === viewingAdmission.id
+                        ? paymentFeeDraft.amount
+                        : String(viewingAdmission.payment_amount || '');
+                    const parsed = rawAmount.trim() !== '' ? Number(rawAmount) : undefined;
+                    handleVerifyAdmissionPayment(
+                      viewingAdmission.id,
+                      'mark_paid',
+                      Number.isFinite(parsed) ? parsed : undefined,
+                      viewingAdmission.review_notes
+                    );
+                  }}
+                  className={erpBtnPrimary}
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>{isVerifyingAdmissionPayment ? 'যাচাই হচ্ছে...' : 'পেমেন্ট যাচাই সম্পন্ন (Paid)'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isVerifyingAdmissionPayment}
+                  onClick={() =>
+                    handleVerifyAdmissionPayment(
+                      viewingAdmission.id,
+                      'mark_failed',
+                      undefined,
+                      viewingAdmission.review_notes
+                    )
+                  }
+                  className={erpBtnDanger}
+                >
+                  ভুল TrxID / বাতিল (Failed)
+                </button>
+                <button
+                  type="button"
+                  disabled={isVerifyingAdmissionPayment}
+                  onClick={() =>
+                    handleVerifyAdmissionPayment(
+                      viewingAdmission.id,
+                      'mark_unpaid',
+                      undefined,
+                      viewingAdmission.review_notes
+                    )
+                  }
+                  className={erpBtnSecondary}
+                >
+                  অপরিশোধিত (Unpaid)
+                </button>
+              </div>
+              <p className="text-[11px] text-[#64748B]">
+                টিপস: ভুল TrxID বা বাতিল (Failed) চিহ্নিত করার আগে নিচের অফিসিয়াল রিভিউ নোটে কারণ লিখুন, যাতে অভিভাবক স্ট্যাটাস চেক করে সঠিক TrxID পুনরায় জমা দিতে পারেন।
+              </p>
+            </div>
 
             <div className={`${erpSubCard} p-4 space-y-3 text-xs`}>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">

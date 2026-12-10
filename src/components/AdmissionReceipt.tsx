@@ -24,6 +24,11 @@ export interface AdmissionReceiptData {
   student_photo_url?: string | null;
   status?: string;
   payment_status?: string;
+  payment_amount?: number;
+  payment_method?: string | null;
+  transaction_id?: string | null;
+  payment_sender_number?: string | null;
+  paid_at?: string | null;
   submission_date?: string;
 }
 
@@ -43,10 +48,22 @@ const STATUS_LABELS: Record<string, { bn: string; en: string }> = {
 };
 
 const PAYMENT_LABELS: Record<string, { bn: string; en: string }> = {
-  unpaid: { bn: 'অপরিশোধিত (কার্যালয়ে/ভবিষ্যৎ গেটওয়েতে প্রদেয়)', en: 'Unpaid (Payable at Office / Upcoming Gateway)' },
-  pending: { bn: 'অপেক্ষমান', en: 'Pending' },
-  paid: { bn: 'পরিশোধিত', en: 'Paid' },
-  failed: { bn: 'ব্যর্থ', en: 'Failed' },
+  unpaid: {
+    bn: 'অপরিশোধিত — স্কুল কাউন্টারে নগদ প্রদেয় (Payable at School Counter)',
+    en: 'Unpaid — Payable at School Counter',
+  },
+  pending: {
+    bn: 'অনলাইন পেমেন্ট যাচাই অপেক্ষমাণ (Pending Verification)',
+    en: 'Online Payment Pending Verification',
+  },
+  paid: {
+    bn: 'পরিশোধিত (Verified Paid)',
+    en: 'Verified Paid',
+  },
+  failed: {
+    bn: 'পেমেন্ট যাচাই ব্যর্থ (দয়া করে সঠিক TrxID দিন বা অফিসে পরিশোধ করুন)',
+    en: 'Payment Verification Failed (Please resubmit TrxID or pay at office)',
+  },
   refunded: { bn: 'ফেরতকৃত', en: 'Refunded' },
 };
 
@@ -243,8 +260,54 @@ export function AdmissionReceipt({
             <dt className="text-xs text-slate-500">
               {isEn ? 'Fee / Payment Status' : 'আবেদন ফি / পেমেন্ট অবস্থা'}
             </dt>
-            <dd className="font-medium text-slate-800 mt-0.5">
-              {isEn ? paymentInfo.en : paymentInfo.bn}
+            <dd className="mt-1 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                    data.payment_status === 'paid'
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : data.payment_status === 'pending'
+                      ? 'bg-amber-100 text-amber-800'
+                      : data.payment_status === 'failed'
+                      ? 'bg-rose-100 text-rose-800'
+                      : 'bg-slate-100 text-slate-700'
+                  }`}
+                >
+                  {isEn ? paymentInfo.en : paymentInfo.bn}
+                </span>
+                {typeof data.payment_amount === 'number' && data.payment_amount > 0 && (
+                  <span className="font-mono font-bold text-slate-900 tabular-nums text-xs">
+                    ৳{data.payment_amount}
+                  </span>
+                )}
+              </div>
+              {(data.payment_method || data.transaction_id || data.payment_sender_number) && (
+                <div className="text-xs text-slate-600 font-mono tabular-nums flex flex-wrap gap-x-4 gap-y-1">
+                  {data.payment_method && (
+                    <span>
+                      {isEn ? 'Method:' : 'মাধ্যম:'}{' '}
+                      <strong className="uppercase text-slate-800">
+                        {data.payment_method === 'school_office'
+                          ? isEn
+                            ? 'School-Counter Cash'
+                            : 'স্কুল কাউন্টারে নগদ'
+                          : data.payment_method}
+                      </strong>
+                    </span>
+                  )}
+                  {data.transaction_id && (
+                    <span>
+                      TrxID: <strong className="text-[#0F2C59]">{data.transaction_id}</strong>
+                    </span>
+                  )}
+                  {data.payment_sender_number && (
+                    <span>
+                      {isEn ? 'Sender:' : 'প্রেরক:'}{' '}
+                      <strong className="text-slate-800">{data.payment_sender_number}</strong>
+                    </span>
+                  )}
+                </div>
+              )}
             </dd>
           </div>
         </dl>

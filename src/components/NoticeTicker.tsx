@@ -29,9 +29,9 @@ export function NoticeTicker() {
       className="bg-amber-50 border-b border-amber-200 text-slate-800 text-xs sm:text-[13px] py-2 px-3 sm:px-6 lg:px-8"
     >
       <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-3 sm:gap-4">
-        <div className="flex items-center gap-1.5 flex-shrink-0 font-bold text-amber-900 bg-amber-200/80 px-2.5 py-0.5 rounded">
+        <div className="flex items-center gap-1.5 flex-shrink-0 font-bold text-amber-900 bg-amber-200/80 px-2 sm:px-2.5 py-0.5 rounded">
           <Bell className="w-3.5 h-3.5 text-amber-800 shrink-0" aria-hidden="true" />
-          <span className="whitespace-nowrap">{t.notices.latestCirculars}:</span>
+          <span className="hidden sm:inline whitespace-nowrap">{t.notices.latestCirculars}:</span>
         </div>
 
         <Link

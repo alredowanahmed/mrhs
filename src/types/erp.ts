@@ -205,6 +205,10 @@ export interface AdmissionApplicationRecord {
     | 'enrolled';
   payment_status?: string;
   payment_amount?: number;
+  payment_method?: string | null;
+  transaction_id?: string | null;
+  payment_sender_number?: string | null;
+  paid_at?: string | null;
   review_notes?: string | null;
   student_id?: string | null;
   submission_date?: string;

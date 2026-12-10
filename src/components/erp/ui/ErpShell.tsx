@@ -503,7 +503,7 @@ export function ErpShell({
               </button>
 
               {notifOpen && (
-                <div className="absolute right-0 mt-1.5 w-80 max-w-[90vw] bg-white border border-[#E2E8F0] rounded-xl shadow-lg overflow-hidden z-40">
+                <div className="fixed inset-x-3 top-16 sm:inset-x-auto sm:absolute sm:right-0 sm:top-full sm:mt-1.5 sm:w-80 bg-white border border-[#E2E8F0] rounded-xl shadow-lg overflow-hidden z-40">
                   <div className="px-3.5 py-2.5 border-b border-[#E2E8F0] flex items-center justify-between">
                     <span className="text-xs font-bold text-[#172033]">সাম্প্রতিক বিজ্ঞপ্তি ও আপডেট</span>
                     <span className="text-[11px] font-mono text-[#64748B] tabular-nums">

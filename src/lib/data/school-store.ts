@@ -123,6 +123,13 @@ export interface SchoolSettingsRecord {
   address_bn?: string | null;
   address_en?: string | null;
   logo_url?: string | null;
+  admission_fee_enabled?: boolean;
+  admission_fee_amount?: number | null;
+  bkash_number?: string | null;
+  bkash_account_type?: 'merchant' | 'personal' | 'agent' | null;
+  nagad_number?: string | null;
+  nagad_account_type?: 'merchant' | 'personal' | 'agent' | null;
+  payment_instructions_bn?: string | null;
   updated_at?: string;
 }
 
@@ -348,7 +355,7 @@ export async function upsertSchoolSettings(
     throw new Error('Supabase কনফিগার করা হয়নি।');
   }
 
-  const payload: Record<string, any> = {
+  const corePayload: Record<string, any> = {
     id: settings.id || DEFAULT_SETTINGS_ID,
     school_name_bn: settings.school_name_bn ?? '',
     school_name_en: settings.school_name_en ?? '',
@@ -365,12 +372,28 @@ export async function upsertSchoolSettings(
     updated_at: new Date().toISOString(),
   };
 
+  const extendedPayload: Record<string, any> = {
+    ...corePayload,
+    admission_fee_enabled: Boolean(settings.admission_fee_enabled),
+    admission_fee_amount: Number(settings.admission_fee_amount) > 0 ? Number(settings.admission_fee_amount) : 0,
+    bkash_number: settings.bkash_number?.trim() || null,
+    bkash_account_type: settings.bkash_account_type || 'merchant',
+    nagad_number: settings.nagad_number?.trim() || null,
+    nagad_account_type: settings.nagad_account_type || 'merchant',
+    payment_instructions_bn: settings.payment_instructions_bn?.trim() || null,
+  };
+
   const { data, error } = await (supabase.from('school_settings') as any)
-    .upsert(payload, { onConflict: 'id' })
+    .upsert(extendedPayload, { onConflict: 'id' })
     .select()
     .single();
 
   if (error) {
+    if (error.code === 'PGRST204' || error.code === '42703') {
+      throw new Error(
+        'বিকাশ/নগদ ও ভর্তি ফি কলাম সংরক্ষণের আগে Supabase SQL Editor-এ 016_admission_mfs_payments.sql মাইগ্রেশনটি রান করুন।'
+      );
+    }
     throw new Error(error.message || 'Failed to save school settings');
   }
 
