@@ -1,26 +1,27 @@
 import type { Metadata } from 'next';
 import Script from 'next/script';
-import { Inter, JetBrains_Mono, Noto_Sans_Bengali } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
 import { I18nProvider } from '@/lib/i18n/context';
 
-const inter = Inter({
-  subsets: ['latin'],
+const inter = localFont({
+  src: './fonts/inter-latin.woff2',
   variable: '--font-inter',
+  weight: '100 900',
   display: 'swap',
 });
 
-const notoSansBengali = Noto_Sans_Bengali({
-  subsets: ['bengali', 'latin'],
-  weight: ['400', '500', '600', '700'],
+const notoSansBengali = localFont({
+  src: './fonts/noto-sans-bengali.woff2',
   variable: '--font-noto-bengali',
+  weight: '100 900',
   display: 'swap',
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+const jetbrainsMono = localFont({
+  src: './fonts/jetbrains-mono-latin.woff2',
   variable: '--font-mono-code',
+  weight: '100 800',
   display: 'swap',
 });
 

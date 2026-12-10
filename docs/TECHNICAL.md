@@ -120,5 +120,6 @@ npm run clean
 - **`remotePatterns`**: Registered for `e.top4top.io`, `l.top4top.io`, `*.top4top.io`, `picsum.photos`, and `*.supabase.co` to support optimized image delivery via `next/image`.
 - **`transpilePackages`**: Includes `motion` for proper Next.js 15 App Router compilation.
 - **`redirects`**: Maps `/admin` → `/admin/dashboard`.
+- **`next/font/local` Self-Hosted Fonts (`src/app/fonts/`)**: `Inter`, `Noto Sans Bengali`, and `JetBrains Mono` variable WOFF2 files are self-hosted via `next/font/local` in `src/app/layout.tsx`, eliminating build-time `fonts.googleapis.com` network fetches that can fail on regional CDN URL variations.
 - **Fetch Defense (`layout.tsx`)**: Global defensive getter/setter wrapper on `window.fetch` to prevent Chrome extensions from crashing on read-only window properties.
 - **Faculty Profile Verification APIs (`/api/faculty-update/*`, `/api/erp/teachers/submissions`)**: Rate-limited Group PIN verification (`scrypt` hash in `faculty_update_config` or `FACULTY_UPDATE_PIN` server env override), short-lived HMAC-SHA256 bearer tokens held solely in client memory (`src/lib/security/faculty-update-auth.ts`), magic-byte-validated portrait uploads via service-role Storage (`gallery/teachers/`), and Admin-authenticated diff review/approval with `revalidatePath` + `audit_logs`.
