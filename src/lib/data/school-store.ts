@@ -129,6 +129,10 @@ export interface SchoolSettingsRecord {
   bkash_account_type?: 'merchant' | 'personal' | 'agent' | null;
   nagad_number?: string | null;
   nagad_account_type?: 'merchant' | 'personal' | 'agent' | null;
+  upay_number?: string | null;
+  upay_account_type?: 'merchant' | 'personal' | 'agent' | null;
+  rocket_number?: string | null;
+  rocket_account_type?: 'merchant' | 'personal' | 'agent' | null;
   payment_instructions_bn?: string | null;
   updated_at?: string;
 }
@@ -196,14 +200,58 @@ const PUBLIC_PROXY_TABLES = new Set<RealtimeTable>([
   'school_settings',
 ]);
 
-async function fetchPublicViaApiProxy<T>(table: RealtimeTable): Promise<T[] | null> {
+const PUBLIC_CACHE_TTL_MS = 60_000;
+const publicDataCache = new Map<string, { data: any[]; expiresAt: number }>();
+const inflightPublicRequests = new Map<string, Promise<any[]>>();
+const freshTableUntil = new Map<string, number>();
+
+export function invalidatePublicDataCache(table?: RealtimeTable): void {
+  if (table) {
+    for (const key of Array.from(publicDataCache.keys())) {
+      if (key.startsWith(`${table}:`)) publicDataCache.delete(key);
+    }
+    freshTableUntil.set(table, Date.now() + 90_000);
+  } else {
+    publicDataCache.clear();
+  }
+}
+
+let cacheSyncBound = false;
+function ensureCrossTabCacheInvalidator(): void {
+  if (cacheSyncBound || typeof window === 'undefined') return;
+  cacheSyncBound = true;
+  window.addEventListener('mrhs_db_update', (e: Event) => {
+    const tbl = (e as CustomEvent)?.detail?.table as RealtimeTable | '*' | undefined;
+    invalidatePublicDataCache(tbl && tbl !== '*' ? tbl : undefined);
+  });
+  if ('BroadcastChannel' in window) {
+    try {
+      const ch = new BroadcastChannel('mrhs_database_sync');
+      ch.onmessage = (event) => {
+        const tbl = event.data?.table as RealtimeTable | '*' | undefined;
+        invalidatePublicDataCache(tbl && tbl !== '*' ? tbl : undefined);
+      };
+    } catch {
+      // ignore restricted contexts
+    }
+  }
+}
+
+async function fetchPublicViaApiProxy<T>(
+  table: RealtimeTable,
+  bypassEdgeCache = false
+): Promise<T[] | null> {
   if (typeof window === 'undefined' || !PUBLIC_PROXY_TABLES.has(table)) {
     return null;
   }
   try {
-    const res = await fetch(`/api/public-data?table=${encodeURIComponent(table)}`, {
+    const isLocallyFresh = bypassEdgeCache || (freshTableUntil.get(table) || 0) > Date.now();
+    const url = isLocallyFresh
+      ? `/api/public-data?table=${encodeURIComponent(table)}&fresh=1`
+      : `/api/public-data?table=${encodeURIComponent(table)}`;
+    const res = await fetch(url, {
       method: 'GET',
-      cache: 'no-store',
+      ...(isLocallyFresh ? { cache: 'no-store' as const } : {}),
     });
     if (!res.ok) return null;
     const json = await res.json();
@@ -216,38 +264,67 @@ async function fetchPublicViaApiProxy<T>(table: RealtimeTable): Promise<T[] | nu
 export interface FetchSchoolDataOptions {
   onlyPublished?: boolean;
   throwOnError?: boolean;
+  bypassCache?: boolean;
 }
 
 /**
  * Fetches live records directly from Supabase PostgreSQL.
- * Uses stateless anonymous client for public reads (immune to expired localStorage JWTs),
- * with automatic Next.js /api/public-data fallback if browser-direct requests fail.
+ * For public reads in the browser, uses in-flight deduplication + 60s in-memory cache
+ * + Edge-cached `/api/public-data` (falling back to stateless `publicSupabase`),
+ * slashing redundant Supabase queries and Egress usage.
  */
 export async function getSchoolData<T>(
   table: RealtimeTable,
   options?: FetchSchoolDataOptions
 ): Promise<T[]> {
   clearLegacyLocalStoreCache();
+  ensureCrossTabCacheInvalidator();
 
   if (table === 'school_settings' && schoolSettingsTableMissing) {
     return [];
   }
 
   const isPublicRead =
-    Boolean(options?.onlyPublished) ||
-    table === 'school_settings' ||
-    table === 'public_downloads' ||
-    table === 'events';
+    !options?.bypassCache &&
+    (Boolean(options?.onlyPublished) ||
+      table === 'school_settings' ||
+      table === 'public_downloads' ||
+      table === 'events');
 
-  if (!isSupabaseConfigured) {
-    if (isPublicRead) {
-      const proxied = await fetchPublicViaApiProxy<T>(table);
-      if (proxied !== null) return proxied;
+  const cacheKey = `${table}:${options?.onlyPublished ? 'pub' : 'all'}`;
+
+  if (isPublicRead && typeof window !== 'undefined') {
+    const cached = publicDataCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.data as T[];
     }
-    return [];
+    const existingInflight = inflightPublicRequests.get(cacheKey);
+    if (existingInflight) {
+      return (await existingInflight) as T[];
+    }
   }
 
-  const client = isPublicRead ? publicSupabase : supabase;
+  const runFetch = async (): Promise<T[]> => {
+    if (isPublicRead && typeof window !== 'undefined' && PUBLIC_PROXY_TABLES.has(table)) {
+      const proxied = await fetchPublicViaApiProxy<T>(table, options?.bypassCache);
+      if (proxied !== null) {
+        publicDataCache.set(cacheKey, {
+          data: proxied,
+          expiresAt: Date.now() + PUBLIC_CACHE_TTL_MS,
+        });
+        return proxied;
+      }
+    }
+
+    if (!isSupabaseConfigured) {
+      if (isPublicRead) {
+        const proxied = await fetchPublicViaApiProxy<T>(table, options?.bypassCache);
+        if (proxied !== null) return proxied;
+      }
+      return [];
+    }
+
+    const client = isPublicRead ? publicSupabase : supabase;
 
   try {
     let query = (client.from(table) as any).select('*');
@@ -318,21 +395,29 @@ export async function getSchoolData<T>(
     }
 
     const rows = Array.isArray(data) ? data : [];
-    if (isPublicRead && table === 'teachers') {
-      return rows.map((row: Record<string, any>) => {
-        const {
-          phone: _phone,
-          mobile_number: _mobile,
-          user_id: _userId,
-          ...publicRow
-        } = row;
-        return publicRow as T;
+    const normalizedRows =
+      isPublicRead && table === 'teachers'
+        ? rows.map((row: Record<string, any>) => {
+            const {
+              phone: _phone,
+              mobile_number: _mobile,
+              user_id: _userId,
+              ...publicRow
+            } = row;
+            return publicRow as T;
+          })
+        : (rows as T[]);
+
+    if (isPublicRead && typeof window !== 'undefined') {
+      publicDataCache.set(cacheKey, {
+        data: normalizedRows,
+        expiresAt: Date.now() + PUBLIC_CACHE_TTL_MS,
       });
     }
-    return rows as T[];
+    return normalizedRows;
   } catch (err: any) {
     if (isPublicRead) {
-      const proxied = await fetchPublicViaApiProxy<T>(table);
+      const proxied = await fetchPublicViaApiProxy<T>(table, options?.bypassCache);
       if (proxied !== null) return proxied;
     }
     console.error(`Supabase query exception for ${table}:`, err);
@@ -341,6 +426,17 @@ export async function getSchoolData<T>(
     }
     return [];
   }
+  };
+
+  if (isPublicRead && typeof window !== 'undefined') {
+    const promise = runFetch().finally(() => {
+      inflightPublicRequests.delete(cacheKey);
+    });
+    inflightPublicRequests.set(cacheKey, promise);
+    return promise;
+  }
+
+  return runFetch();
 }
 
 export const DEFAULT_SETTINGS_ID = '00000000-0000-0000-0000-000000000001';
@@ -372,7 +468,7 @@ export async function upsertSchoolSettings(
     updated_at: new Date().toISOString(),
   };
 
-  const extendedPayload: Record<string, any> = {
+  const baseMfsPayload: Record<string, any> = {
     ...corePayload,
     admission_fee_enabled: Boolean(settings.admission_fee_enabled),
     admission_fee_amount: Number(settings.admission_fee_amount) > 0 ? Number(settings.admission_fee_amount) : 0,
@@ -383,20 +479,43 @@ export async function upsertSchoolSettings(
     payment_instructions_bn: settings.payment_instructions_bn?.trim() || null,
   };
 
-  const { data, error } = await (supabase.from('school_settings') as any)
+  const extendedPayload: Record<string, any> = {
+    ...baseMfsPayload,
+    upay_number: settings.upay_number?.trim() || null,
+    upay_account_type: settings.upay_account_type || 'merchant',
+    rocket_number: settings.rocket_number?.trim() || null,
+    rocket_account_type: settings.rocket_account_type || 'merchant',
+  };
+
+  let { data, error } = await (supabase.from('school_settings') as any)
     .upsert(extendedPayload, { onConflict: 'id' })
     .select()
     .single();
 
+  if (
+    error &&
+    (error.code === 'PGRST204' || error.code === '42703') &&
+    !extendedPayload.upay_number &&
+    !extendedPayload.rocket_number
+  ) {
+    const fallbackRes = await (supabase.from('school_settings') as any)
+      .upsert(baseMfsPayload, { onConflict: 'id' })
+      .select()
+      .single();
+    data = fallbackRes.data;
+    error = fallbackRes.error;
+  }
+
   if (error) {
     if (error.code === 'PGRST204' || error.code === '42703') {
       throw new Error(
-        'বিকাশ/নগদ ও ভর্তি ফি কলাম সংরক্ষণের আগে Supabase SQL Editor-এ 016_admission_mfs_payments.sql মাইগ্রেশনটি রান করুন।'
+        'বিকাশ/নগদ/উপায়/রকেট ও ভর্তি ফি কলাম সংরক্ষণের আগে Supabase SQL Editor-এ 016_admission_mfs_payments.sql ও 017_shifts_upay_rocket_and_fee_updates.sql মাইগ্রেশন রান করুন।'
       );
     }
     throw new Error(error.message || 'Failed to save school settings');
   }
 
+  invalidatePublicDataCache('school_settings');
   broadcastTableUpdate('school_settings');
   void triggerNextRevalidation();
 
@@ -446,6 +565,7 @@ export async function saveSchoolRecord<T extends Record<string, any>>(
     throw new Error(error.message || `Failed to create record in ${table}`);
   }
 
+  invalidatePublicDataCache(table);
   broadcastTableUpdate(table);
   void triggerNextRevalidation();
   const createdId = (data?.id || data?.image_id || null) as string | null;
@@ -491,6 +611,7 @@ export async function updateSchoolRecord<T extends Record<string, any> = Record<
     throw new Error(error.message || `Failed to update record in ${table}`);
   }
 
+  invalidatePublicDataCache(table);
   broadcastTableUpdate(table);
   void triggerNextRevalidation();
   void recordClientAudit('UPDATE_RECORD', table, id, { updated_fields: Object.keys(payload) });
@@ -525,6 +646,7 @@ export async function deleteSchoolRecord(
     await deleteStorageObjectByUrl(associatedImageUrl);
   }
 
+  invalidatePublicDataCache(table);
   broadcastTableUpdate(table);
   void triggerNextRevalidation();
   void recordClientAudit('DELETE_RECORD', table, id);

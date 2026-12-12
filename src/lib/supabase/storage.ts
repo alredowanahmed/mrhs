@@ -1,6 +1,8 @@
 import { supabase, publicSupabase, isSupabaseConfigured } from './client';
+import { compressImageFile, type ImageCompressionPreset } from '@/lib/media/compress';
 
 export const DEFAULT_MEDIA_BUCKET = 'gallery';
+const IMMUTABLE_CACHE_SECONDS = '31536000'; // 1 year (all filenames carry unique timestamp + UUID)
 
 /**
  * Resolves any stored path or URL into a browser-safe image URL.
@@ -51,15 +53,22 @@ export function extractStorageKey(
 }
 
 /**
- * Uploads an image file directly to Supabase Storage and returns its public URL.
- * Throws a real error if Supabase is unconfigured or storage rejects the upload
- * (no silent base64 fallback).
+ * Automatically compresses images in-browser (WebP/JPEG) before uploading
+ * to Supabase Storage and sets long-lived immutable cache headers to minimize
+ * Storage footprint and monthly Egress usage.
  */
 export async function uploadImageToStorage(
   file: File,
   folder: 'gallery' | 'teachers' | 'admissions' | 'branding',
-  options?: { maxSizeMb?: number; bucket?: string }
-): Promise<{ publicUrl: string; storageKey: string }> {
+  options?: { maxSizeMb?: number; bucket?: string; skipCompression?: boolean }
+): Promise<{
+  publicUrl: string;
+  storageKey: string;
+  originalBytes: number;
+  compressedBytes: number;
+  wasCompressed: boolean;
+  savedPercent: number;
+}> {
   if (!isSupabaseConfigured) {
     throw new Error('Supabase কনফিগার করা হয়নি। স্টোরেজ আপলোডের জন্য Supabase এনভায়রনমেন্ট ভেরিয়েবল প্রয়োজন।');
   }
@@ -71,12 +80,35 @@ export async function uploadImageToStorage(
     throw new Error('শুধুমাত্র ইমেজ ফাইল (JPG, PNG, WEBP, GIF) আপলোড করা যাবে।');
   }
 
-  if (file.size > maxSizeMb * 1024 * 1024) {
+  if (file.size > 35 * 1024 * 1024) {
+    throw new Error('ছবির মূল ফাইল সাইজ সর্বোচ্চ ৩৫ মেগাবাইট হতে পারবে।');
+  }
+
+  const presetMap: Record<typeof folder, ImageCompressionPreset> = {
+    gallery: 'gallery',
+    teachers: 'teacher',
+    admissions: 'admission',
+    branding: 'branding',
+  };
+
+  const compressed = options?.skipCompression
+    ? {
+        file,
+        originalBytes: file.size,
+        compressedBytes: file.size,
+        wasCompressed: false,
+        savedPercent: 0,
+      }
+    : await compressImageFile(file, presetMap[folder]);
+
+  const uploadTarget = compressed.file;
+
+  if (uploadTarget.size > maxSizeMb * 1024 * 1024) {
     throw new Error(`ছবির ফাইল সাইজ সর্বোচ্চ ${maxSizeMb} মেগাবাইট হতে পারবে।`);
   }
 
-  const rawExt = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const ext = rawExt || 'jpg';
+  const rawExt = (uploadTarget.name.split('.').pop() || 'webp').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const ext = rawExt || 'webp';
   const uniqueId =
     typeof crypto !== 'undefined' && crypto.randomUUID
       ? crypto.randomUUID().slice(0, 8)
@@ -84,10 +116,10 @@ export async function uploadImageToStorage(
   const storageKey = `${folder}/${folder}_${Date.now()}_${uniqueId}.${ext}`;
   const storageClient = folder === 'admissions' ? publicSupabase : supabase;
 
-  const { error: uploadError } = await storageClient.storage.from(bucket).upload(storageKey, file, {
+  const { error: uploadError } = await storageClient.storage.from(bucket).upload(storageKey, uploadTarget, {
     upsert: false,
-    cacheControl: '3600',
-    contentType: file.type,
+    cacheControl: IMMUTABLE_CACHE_SECONDS,
+    contentType: uploadTarget.type || file.type,
   });
 
   if (uploadError) {
@@ -108,6 +140,10 @@ export async function uploadImageToStorage(
   return {
     publicUrl: urlData.publicUrl,
     storageKey,
+    originalBytes: compressed.originalBytes,
+    compressedBytes: compressed.compressedBytes,
+    wasCompressed: compressed.wasCompressed,
+    savedPercent: compressed.savedPercent,
   };
 }
 
@@ -142,12 +178,19 @@ const ALLOWED_DOCUMENT_TYPES = new Set([
 
 /**
  * Uploads PDFs or academic documents to the Supabase `documents` bucket.
+ * Automatically compresses image scans (JPG/PNG/WEBP) before upload.
  */
 export async function uploadDocumentToStorage(
   file: File,
   folder: 'notices' | 'downloads' | 'homework' | 'student-docs',
   options?: { maxSizeMb?: number }
-): Promise<{ publicUrl: string; storageKey: string; sizeBytes: number; contentType: string }> {
+): Promise<{
+  publicUrl: string;
+  storageKey: string;
+  sizeBytes: number;
+  contentType: string;
+  wasCompressed?: boolean;
+}> {
   if (!isSupabaseConfigured) {
     throw new Error('Supabase কনফিগার করা হয়নি। ডকুমেন্ট আপলোডের জন্য Supabase এনভায়রনমেন্ট ভেরিয়েবল প্রয়োজন।');
   }
@@ -157,24 +200,29 @@ export async function uploadDocumentToStorage(
     throw new Error('শুধুমাত্র PDF, Word (DOC/DOCX) অথবা ইমেজ ফাইল আপলোড করা যাবে।');
   }
 
-  if (file.size > maxSizeMb * 1024 * 1024) {
+  const compressed = file.type.startsWith('image/')
+    ? await compressImageFile(file, 'document_scan')
+    : { file, wasCompressed: false };
+  const uploadTarget = compressed.file;
+
+  if (uploadTarget.size > maxSizeMb * 1024 * 1024) {
     throw new Error(`ফাইলের আকার সর্বোচ্চ ${maxSizeMb} মেগাবাইট হতে পারবে।`);
   }
 
-  const rawExt = (file.name.split('.').pop() || 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const rawExt = (uploadTarget.name.split('.').pop() || 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '');
   const ext = rawExt || 'pdf';
   const uniqueId =
     typeof crypto !== 'undefined' && crypto.randomUUID
       ? crypto.randomUUID().slice(0, 8)
       : Math.random().toString(36).slice(2, 10);
   const storageKey = `${folder}/${folder}_${Date.now()}_${uniqueId}.${ext}`;
-  const contentType = file.type || 'application/pdf';
+  const contentType = uploadTarget.type || 'application/pdf';
 
   const { error: uploadError } = await supabase.storage
     .from(DOCUMENTS_BUCKET)
-    .upload(storageKey, file, {
+    .upload(storageKey, uploadTarget, {
       upsert: false,
-      cacheControl: '3600',
+      cacheControl: IMMUTABLE_CACHE_SECONDS,
       contentType,
     });
 
@@ -190,8 +238,9 @@ export async function uploadDocumentToStorage(
   return {
     publicUrl: urlData.publicUrl,
     storageKey,
-    sizeBytes: file.size,
+    sizeBytes: uploadTarget.size,
     contentType,
+    wasCompressed: compressed.wasCompressed,
   };
 }
 
@@ -207,12 +256,19 @@ export function isPrivateStorageRef(refOrUrl: string | null | undefined): boolea
  * Uploads sensitive student documents (birth certificate, TC, marksheet)
  * into the private `private-student-docs` bucket and returns an opaque ref
  * (`private-student-docs:<objectPath>`) that can only be viewed via short-lived signed URLs.
+ * Automatically compresses image scans before uploading.
  */
 export async function uploadPrivateStudentDoc(
   file: File,
   folder: 'student-docs' | 'admissions' = 'student-docs',
   options?: { maxSizeMb?: number }
-): Promise<{ privateRef: string; storageKey: string; sizeBytes: number; contentType: string }> {
+): Promise<{
+  privateRef: string;
+  storageKey: string;
+  sizeBytes: number;
+  contentType: string;
+  wasCompressed?: boolean;
+}> {
   if (!isSupabaseConfigured) {
     throw new Error('Supabase কনফিগার করা হয়নি।');
   }
@@ -220,24 +276,30 @@ export async function uploadPrivateStudentDoc(
   if (!ALLOWED_DOCUMENT_TYPES.has(file.type) && !file.name.toLowerCase().endsWith('.pdf')) {
     throw new Error('শুধুমাত্র PDF, Word (DOC/DOCX) অথবা ইমেজ ফাইল আপলোড করা যাবে।');
   }
-  if (file.size > maxSizeMb * 1024 * 1024) {
+
+  const compressed = file.type.startsWith('image/')
+    ? await compressImageFile(file, 'document_scan')
+    : { file, wasCompressed: false };
+  const uploadTarget = compressed.file;
+
+  if (uploadTarget.size > maxSizeMb * 1024 * 1024) {
     throw new Error(`ফাইলের আকার সর্বোচ্চ ${maxSizeMb} মেগাবাইট হতে পারবে।`);
   }
 
-  const rawExt = (file.name.split('.').pop() || 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const rawExt = (uploadTarget.name.split('.').pop() || 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '');
   const ext = rawExt || 'pdf';
   const uniqueId =
     typeof crypto !== 'undefined' && crypto.randomUUID
       ? crypto.randomUUID().slice(0, 8)
       : Math.random().toString(36).slice(2, 10);
   const storageKey = `${folder}/${folder}_${Date.now()}_${uniqueId}.${ext}`;
-  const contentType = file.type || 'application/pdf';
+  const contentType = uploadTarget.type || 'application/pdf';
 
   const { error: uploadError } = await supabase.storage
     .from(PRIVATE_STUDENT_DOCS_BUCKET)
-    .upload(storageKey, file, {
+    .upload(storageKey, uploadTarget, {
       upsert: false,
-      cacheControl: '3600',
+      cacheControl: IMMUTABLE_CACHE_SECONDS,
       contentType,
     });
 
@@ -251,8 +313,9 @@ export async function uploadPrivateStudentDoc(
   return {
     privateRef: `${PRIVATE_REF_PREFIX}${storageKey}`,
     storageKey,
-    sizeBytes: file.size,
+    sizeBytes: uploadTarget.size,
     contentType,
+    wasCompressed: compressed.wasCompressed,
   };
 }
 

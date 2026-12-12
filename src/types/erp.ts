@@ -22,6 +22,8 @@ export interface ClassSection {
   class_id: string;
   name_bn: string;
   name_en: string;
+  shift?: 'morning' | 'day' | 'combined';
+  gender_group?: 'boys' | 'girls' | 'combined';
   stream: 'General' | 'Science' | 'Business Studies' | 'Humanities';
   capacity: number;
   class_teacher_id?: string | null;
@@ -394,7 +396,7 @@ export interface FeeStructure {
   title_bn: string;
   title_en: string;
   amount: number;
-  frequency: 'one_time' | 'monthly' | 'annual';
+  frequency: 'one_time' | 'monthly' | 'annual' | 'per_exam';
   is_active: boolean;
 }
 
@@ -420,7 +422,7 @@ export interface PaymentTransaction {
   invoice_id: string;
   student_id?: string | null;
   admission_id?: string | null;
-  gateway: 'sslcommerz' | 'bkash' | 'nagad' | 'shurjopay' | 'bank_counter';
+  gateway: 'sslcommerz' | 'bkash' | 'nagad' | 'upay' | 'rocket' | 'shurjopay' | 'bank_counter';
   tran_id: string;
   val_id?: string | null;
   amount: number;

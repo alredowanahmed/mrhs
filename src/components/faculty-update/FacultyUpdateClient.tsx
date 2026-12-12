@@ -22,6 +22,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { canOptimizeWithNextImage } from '@/lib/data/teacher-profile';
+import { compressImageFile, formatFileBytes } from '@/lib/media/compress';
 
 export interface FacultyPrefillTeacher {
   id: string;
@@ -157,6 +158,7 @@ export function FacultyUpdateClient() {
   });
 
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [photoCompressedMsg, setPhotoCompressedMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [submittedReceipt, setSubmittedReceipt] = useState<{
@@ -215,6 +217,7 @@ export function FacultyUpdateClient() {
     setSelectedTeacherId(teacher.id);
     setSubmittedReceipt(null);
     setFormError(null);
+    setPhotoCompressedMsg(null);
 
     if (pending) {
       setFormState({
@@ -294,8 +297,9 @@ export function FacultyUpdateClient() {
     setFormError(null);
     setUploadingPhoto(true);
     try {
+      const compressed = await compressImageFile(file, 'teacher');
       const fd = new FormData();
-      fd.append('file', file);
+      fd.append('file', compressed.file);
       const res = await fetch('/api/faculty-update/upload-photo', {
         method: 'POST',
         headers: {
@@ -314,6 +318,14 @@ export function FacultyUpdateClient() {
         return;
       }
       setFormState((prev) => ({ ...prev, photo_url: json.publicUrl }));
+      setFormError(null);
+      if (compressed.wasCompressed) {
+        setPhotoCompressedMsg(
+          `অটো-কম্প্রেস সম্পন্ন: ${formatFileBytes(compressed.originalBytes)} → ${formatFileBytes(compressed.compressedBytes)}`
+        );
+      } else {
+        setPhotoCompressedMsg(null);
+      }
     } catch {
       setFormError('ছবি আপলোডের সময় নেটওয়ার্ক ত্রুটি হয়েছে।');
     } finally {
@@ -792,7 +804,10 @@ export function FacultyUpdateClient() {
                         {formState.photo_url && (
                           <button
                             type="button"
-                            onClick={() => setFormState((prev) => ({ ...prev, photo_url: '' }))}
+                            onClick={() => {
+                              setFormState((prev) => ({ ...prev, photo_url: '' }));
+                              setPhotoCompressedMsg(null);
+                            }}
                             className="text-xs font-medium text-red-600 hover:underline cursor-pointer"
                           >
                             ছবি সরান
@@ -800,8 +815,13 @@ export function FacultyUpdateClient() {
                         )}
                       </div>
                       <p className="text-[11px] text-slate-500 leading-relaxed">
-                        পরিষ্কার সামনের দিকের পাসপোর্ট/পোর্ট্রেট ছবি দিন (JPG, PNG বা WEBP · সর্বোচ্চ ৫ মেগাবাইট)।
+                        পরিষ্কার সামনের দিকের পাসপোর্ট/পোর্ট্রেট ছবি দিন — বড় ছবি আপলোড করলে স্বয়ংক্রিয়ভাবে সাইজ কমে যাবে (JPG, PNG বা WEBP)।
                       </p>
+                      {photoCompressedMsg && (
+                        <p className="text-[11px] font-medium text-emerald-700">
+                          ✓ {photoCompressedMsg}
+                        </p>
+                      )}
                     </div>
                   </div>
                 </div>

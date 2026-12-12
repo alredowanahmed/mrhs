@@ -210,9 +210,13 @@ export function AdminTeacherSubmissionsPanel({
     };
     void loadInitial();
 
-    const unsub = subscribeToTable('teacher_profile_submissions' as any, () => {
-      if (active) void loadInitial();
-    });
+    const unsub = subscribeToTable(
+      'teacher_profile_submissions' as any,
+      () => {
+        if (active) void loadInitial();
+      },
+      { remote: true }
+    );
     return () => {
       active = false;
       unsub();

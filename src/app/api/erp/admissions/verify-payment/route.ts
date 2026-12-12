@@ -96,7 +96,12 @@ export async function POST(req: NextRequest) {
       try {
         const rawMethod = String(admission.payment_method || '').toLowerCase();
         const gateway =
-          rawMethod === 'bkash' || rawMethod === 'nagad' ? rawMethod : 'manual';
+          rawMethod === 'bkash' ||
+          rawMethod === 'nagad' ||
+          rawMethod === 'upay' ||
+          rawMethod === 'rocket'
+            ? rawMethod
+            : 'manual';
         const tranId =
           (admission.transaction_id && String(admission.transaction_id).trim()) ||
           `MFS-MANUAL-${admission.application_no}-${Date.now()}`;

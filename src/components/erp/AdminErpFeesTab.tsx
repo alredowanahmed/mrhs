@@ -38,6 +38,33 @@ interface AdminErpFeesTabProps {
   viewMode?: 'all' | 'structures' | 'invoices' | 'payments' | 'refunds';
 }
 
+const FEE_TYPE_LABELS: Record<FeeStructure['fee_type'], string> = {
+  tuition: 'টিউশন ফি',
+  session: 'সেশন চার্জ',
+  exam: 'পরীক্ষার ফি',
+  admission: 'ভর্তি ফি',
+  library: 'লাইব্রেরি ফি',
+  lab: 'ল্যাব ফি',
+  other: 'অন্যান্য',
+};
+
+const FREQUENCY_LABELS: Record<FeeStructure['frequency'], string> = {
+  monthly: 'মাসিক (Monthly)',
+  annual: 'বাৎসরিক / ইয়ার্লি (Yearly)',
+  per_exam: 'প্রতি পরীক্ষা (Per Exam)',
+  one_time: 'এককালীন (One-Time)',
+};
+
+const DEFAULT_FREQUENCY_BY_TYPE: Record<FeeStructure['fee_type'], FeeStructure['frequency']> = {
+  tuition: 'monthly',
+  session: 'annual',
+  exam: 'annual',
+  admission: 'one_time',
+  library: 'annual',
+  lab: 'annual',
+  other: 'annual',
+};
+
 export function AdminErpFeesTab({ onToast, view, viewMode }: AdminErpFeesTabProps) {
   const activeView = view ?? viewMode ?? 'all';
   const [loading, setLoading] = useState(true);
@@ -157,7 +184,14 @@ export function AdminErpFeesTab({ onToast, view, viewMode }: AdminErpFeesTabProp
       setFeeForm((p) => ({ ...p, title_bn: '', title_en: '' }));
       loadFees();
     } catch (err: any) {
-      onToast('ত্রুটি: ' + (err?.message || ''));
+      const msg = String(err?.message || '');
+      if (msg.includes('fee_structures_frequency_check') || msg.includes('frequency')) {
+        onToast(
+          'প্রতি পরীক্ষা (Per Exam) ফ্রিকোয়েন্সি চালু করতে Supabase SQL Editor-এ 017_shifts_upay_rocket_and_fee_updates.sql মাইগ্রেশনটি রান করুন।'
+        );
+      } else {
+        onToast('ত্রুটি: ' + msg);
+      }
     }
   };
 
@@ -289,11 +323,14 @@ export function AdminErpFeesTab({ onToast, view, viewMode }: AdminErpFeesTabProp
                         className={`${erpSubCard} flex items-center justify-between gap-2 px-3.5 py-2.5`}
                       >
                         <div className="min-w-0">
-                          <span className="font-semibold text-[#172033]">{fs.title_bn}</span>
-                          <span className="ml-2 text-[#64748B] text-[11px]">
-                            ({fs.fee_type} · {fs.frequency}
-                            {cls ? ` · ${cls.name_bn}` : ''})
-                          </span>
+                          <div className="font-semibold text-[#172033]">{fs.title_bn}</div>
+                          <div className="text-[#64748B] text-[11px] mt-0.5">
+                            {FEE_TYPE_LABELS[fs.fee_type] || fs.fee_type} ·{' '}
+                            <span className="font-medium text-[#15803D]">
+                              {FREQUENCY_LABELS[fs.frequency] || fs.frequency}
+                            </span>
+                            {cls ? ` · ${cls.name_bn}` : ' · সকল শ্রেণি'}
+                          </div>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           <span className="font-mono font-bold text-[#15803D] tabular-nums">
@@ -321,7 +358,7 @@ export function AdminErpFeesTab({ onToast, view, viewMode }: AdminErpFeesTabProp
                 <input
                   type="text"
                   required
-                  placeholder="ফি শিরোনাম (যেমন: মাসিক বেতন) *"
+                  placeholder="ফি শিরোনাম (যেমন: মাসিক বেতন / সেশন ফি) *"
                   value={feeForm.title_bn}
                   onChange={(e) => setFeeForm({ ...feeForm, title_bn: e.target.value })}
                   className={erpInput}
@@ -329,6 +366,7 @@ export function AdminErpFeesTab({ onToast, view, viewMode }: AdminErpFeesTabProp
                 <input
                   type="number"
                   required
+                  min={0}
                   placeholder="পরিমাণ (BDT)"
                   value={feeForm.amount}
                   onChange={(e) => setFeeForm({ ...feeForm, amount: e.target.value })}
@@ -336,14 +374,50 @@ export function AdminErpFeesTab({ onToast, view, viewMode }: AdminErpFeesTabProp
                 />
                 <select
                   value={feeForm.fee_type}
-                  onChange={(e: any) => setFeeForm({ ...feeForm, fee_type: e.target.value })}
+                  onChange={(e) => {
+                    const nextType = e.target.value as FeeStructure['fee_type'];
+                    setFeeForm({
+                      ...feeForm,
+                      fee_type: nextType,
+                      frequency: DEFAULT_FREQUENCY_BY_TYPE[nextType] || 'annual',
+                    });
+                  }}
                   className={erpSelect}
                 >
-                  <option value="tuition">টিউশন ফি (Tuition)</option>
-                  <option value="admission">ভর্তি ফি (Admission)</option>
-                  <option value="exam">পরীক্ষার ফি (Exam)</option>
-                  <option value="session">সেশন চার্জ</option>
+                  <option value="tuition">টিউশন ফি (মাসিক)</option>
+                  <option value="session">সেশন চার্জ (ইয়ার্লি)</option>
+                  <option value="exam">পরীক্ষার ফি (ইয়ার্লি / প্রতি পরীক্ষা)</option>
+                  <option value="admission">ভর্তি ফি (এককালীন)</option>
+                  <option value="library">লাইব্রেরি ফি</option>
+                  <option value="lab">ল্যাব ফি</option>
                   <option value="other">অন্যান্য</option>
+                </select>
+                <select
+                  value={feeForm.frequency}
+                  onChange={(e) =>
+                    setFeeForm({
+                      ...feeForm,
+                      frequency: e.target.value as FeeStructure['frequency'],
+                    })
+                  }
+                  className={erpSelect}
+                >
+                  <option value="monthly">মাসিক পেমেন্ট (Monthly)</option>
+                  <option value="annual">বাৎসরিক / ইয়ার্লি পেমেন্ট (Yearly)</option>
+                  <option value="per_exam">প্রতি পরীক্ষা পেমেন্ট (Per Exam)</option>
+                  <option value="one_time">এককালীন পেমেন্ট (One-Time)</option>
+                </select>
+                <select
+                  value={feeForm.class_id}
+                  onChange={(e) => setFeeForm({ ...feeForm, class_id: e.target.value })}
+                  className={erpSelect}
+                >
+                  <option value="">সকল শ্রেণি (All Classes)</option>
+                  {classes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name_bn}
+                    </option>
+                  ))}
                 </select>
                 <button type="submit" className={erpBtnPrimary}>
                   <Plus className="w-3.5 h-3.5" />

@@ -5,28 +5,44 @@ import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
-const SubmitMfsPaymentSchema = z.object({
-  applicationNo: z.string().trim().min(4).max(40),
-  verify: z.string().trim().min(6).max(30),
-  paymentMethod: z.enum(['bkash', 'nagad']),
-  senderNumber: z
-    .string()
-    .trim()
-    .transform((v) => v.replace(/[\s-]+/g, ''))
-    .refine((v) => /^01[3-9]\d{8}$/.test(v), 'সঠিক ১১ ডিজিটের বিকাশ/নগদ প্রেরক নম্বর দিন।'),
-  transactionId: z
-    .string()
-    .trim()
-    .transform((v) => v.toUpperCase())
-    .refine(
-      (v) => /^[A-Z0-9]{6,25}$/.test(v),
-      'সঠিক Transaction ID (TrxID) লিখুন (কমপক্ষে ৬ অক্ষর/সংখ্যা)।'
-    ),
-});
+const SubmitMfsPaymentSchema = z
+  .object({
+    applicationNo: z.string().trim().min(4).max(40),
+    verify: z.string().trim().min(6).max(30),
+    paymentMethod: z.enum(['bkash', 'nagad', 'upay', 'rocket']),
+    senderNumber: z
+      .string()
+      .trim()
+      .transform((v) => v.replace(/[\s-]+/g, '')),
+    transactionId: z
+      .string()
+      .trim()
+      .transform((v) => v.toUpperCase())
+      .refine(
+        (v) => /^[A-Z0-9]{6,25}$/.test(v),
+        'সঠিক Transaction ID (TrxID) লিখুন (কমপক্ষে ৬ অক্ষর/সংখ্যা)।'
+      ),
+  })
+  .superRefine((val, ctx) => {
+    const validSender =
+      val.paymentMethod === 'rocket'
+        ? /^01[3-9]\d{8,9}$/.test(val.senderNumber)
+        : /^01[3-9]\d{8}$/.test(val.senderNumber);
+    if (!validSender) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['senderNumber'],
+        message:
+          val.paymentMethod === 'rocket'
+            ? 'সঠিক ১১ বা ১২ ডিজিটের রকেট প্রেরক নম্বর দিন।'
+            : 'সঠিক ১১ ডিজিটের বিকাশ/নগদ/উপায় প্রেরক নম্বর দিন।',
+      });
+    }
+  });
 
 /**
  * Allows an applicant who initially chose "Pay at School Office" (or needs to resubmit a failed TrxID)
- * to attach bKash/Nagad payment proof after verifying ownership via Tracking ID + Phone/Birth Reg.
+ * to attach bKash/Nagad/Upay/Rocket payment proof after verifying ownership via Tracking ID + Phone/Birth Reg.
  */
 export async function POST(req: NextRequest) {
   const ip = getClientIp(req.headers);

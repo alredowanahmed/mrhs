@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
       .upload(storageKey, buffer, {
         upsert: false,
         contentType: file.type || 'application/pdf',
-        cacheControl: '3600',
+        cacheControl: '31536000',
       });
 
     if (uploadErr) {

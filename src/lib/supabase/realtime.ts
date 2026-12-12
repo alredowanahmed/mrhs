@@ -2,10 +2,10 @@
 
 import { supabase, isSupabaseConfigured } from './client';
 
-export type RealtimeTable = 
-  | 'gallery_media' 
-  | 'notices' 
-  | 'public_downloads' 
+export type RealtimeTable =
+  | 'gallery_media'
+  | 'notices'
+  | 'public_downloads'
   | 'student_admissions'
   | 'teachers'
   | 'contact_messages'
@@ -13,49 +13,119 @@ export type RealtimeTable =
   | 'events'
   | 'school_settings';
 
+export interface SubscribeTableOptions {
+  /**
+   * Enable remote Supabase Postgres WebSocket sync (should ONLY be used inside authenticated
+   * Admin/ERP portals so anonymous public visitors consume 0 Realtime connections).
+   */
+  remote?: boolean;
+}
+
+const remoteSubscribers = new Map<string, Set<() => void>>();
+let sharedRemoteChannel: ReturnType<typeof supabase.channel> | null = null;
+let sharedRemoteChannelKey = '';
+let channelRebuildTimer: ReturnType<typeof setTimeout> | null = null;
+
+function rebuildSharedRemoteChannel(): void {
+  if (!isSupabaseConfigured) return;
+
+  const activeTables = Array.from(remoteSubscribers.entries())
+    .filter(([, callbacks]) => callbacks.size > 0)
+    .map(([table]) => table)
+    .sort();
+
+  const nextKey = activeTables.join('|');
+  if (nextKey === sharedRemoteChannelKey && sharedRemoteChannel) {
+    return;
+  }
+
+  if (sharedRemoteChannel) {
+    const oldChannel = sharedRemoteChannel;
+    sharedRemoteChannel = null;
+    sharedRemoteChannelKey = '';
+    supabase.removeChannel(oldChannel).catch(() => {});
+  }
+
+  if (activeTables.length === 0) {
+    return;
+  }
+
+  try {
+    let channel = supabase.channel(`mrhs_shared_sync_${Math.random().toString(36).slice(2, 7)}`);
+    for (const table of activeTables) {
+      channel = channel.on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table },
+        () => {
+          const cbs = remoteSubscribers.get(table);
+          if (!cbs) return;
+          cbs.forEach((fn) => {
+            try {
+              fn();
+            } catch {
+              // ignore callback error
+            }
+          });
+        }
+      );
+    }
+    channel.subscribe();
+    sharedRemoteChannel = channel;
+    sharedRemoteChannelKey = nextKey;
+  } catch {
+    sharedRemoteChannel = null;
+    sharedRemoteChannelKey = '';
+  }
+}
+
+function scheduleRemoteChannelSync(): void {
+  if (channelRebuildTimer) {
+    clearTimeout(channelRebuildTimer);
+  }
+  channelRebuildTimer = setTimeout(() => {
+    channelRebuildTimer = null;
+    rebuildSharedRemoteChannel();
+  }, 50);
+}
+
 /**
- * Subscribes to real-time changes on a Supabase table.
- * Combines Supabase PostgreSQL Realtime WebSocket subscription with
- * local BroadcastChannel for zero-latency, cross-tab, and in-window updates.
+ * Subscribes to table updates.
+ * - Always listens to zero-cost local BroadcastChannel & CustomEvent for instant same-browser updates.
+ * - Only opens a single multiplexed Supabase Realtime WebSocket when `options.remote === true`
+ *   (protecting the 200 concurrent connection limit on Supabase Free Tier).
  */
 export function subscribeToTable(
   tableName: RealtimeTable,
-  onChange: () => void
+  onChange: () => void,
+  options?: SubscribeTableOptions
 ): () => void {
   let isCleanedUp = false;
-
-  // 1. Supabase Postgres Realtime Channel (guarded for restricted iframe contexts)
-  let channel: ReturnType<typeof supabase.channel> | null = null;
-  if (isSupabaseConfigured) {
-    try {
-      const channelName = `realtime:${tableName}:${Math.random().toString(36).slice(2, 8)}`;
-      channel = supabase
-        .channel(channelName)
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: tableName },
-          () => {
-            if (!isCleanedUp) {
-              onChange();
-            }
-          }
-        )
-        .subscribe();
-    } catch {
-      channel = null;
+  const wrappedOnChange = () => {
+    if (!isCleanedUp) {
+      onChange();
     }
+  };
+
+  // 1. Optional multiplexed Supabase Postgres Realtime (Admin/ERP only)
+  const useRemote = Boolean(options?.remote && isSupabaseConfigured);
+  if (useRemote) {
+    let set = remoteSubscribers.get(tableName);
+    if (!set) {
+      set = new Set();
+      remoteSubscribers.set(tableName, set);
+    }
+    set.add(wrappedOnChange);
+    scheduleRemoteChannelSync();
   }
 
-  // 2. BroadcastChannel for instant cross-tab sync
+  // 2. BroadcastChannel for instant zero-cost cross-tab sync
   let broadcast: BroadcastChannel | null = null;
   if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
     try {
       broadcast = new BroadcastChannel('mrhs_database_sync');
       broadcast.onmessage = (event) => {
         if (event.data?.table === tableName || event.data?.table === '*') {
-          if (!isCleanedUp) {
-            onChange();
-          }
+          wrappedOnChange();
         }
       };
     } catch {
@@ -67,29 +137,33 @@ export function subscribeToTable(
   const handleCustomEvent = (e: Event) => {
     const customEvent = e as CustomEvent;
     if (customEvent.detail?.table === tableName || customEvent.detail?.table === '*') {
-      if (!isCleanedUp) {
-        onChange();
-      }
+      wrappedOnChange();
     }
   };
 
   if (typeof window !== 'undefined') {
     window.addEventListener('mrhs_db_update', handleCustomEvent);
-    window.addEventListener(`mrhs_db_${tableName}_update`, onChange);
+    window.addEventListener(`mrhs_db_${tableName}_update`, wrappedOnChange);
   }
 
-  // Cleanup handler
   return () => {
     isCleanedUp = true;
-    if (channel) {
-      supabase.removeChannel(channel).catch(() => {});
+    if (useRemote) {
+      const set = remoteSubscribers.get(tableName);
+      if (set) {
+        set.delete(wrappedOnChange);
+        if (set.size === 0) {
+          remoteSubscribers.delete(tableName);
+        }
+      }
+      scheduleRemoteChannelSync();
     }
     if (broadcast) {
       broadcast.close();
     }
     if (typeof window !== 'undefined') {
       window.removeEventListener('mrhs_db_update', handleCustomEvent);
-      window.removeEventListener(`mrhs_db_${tableName}_update`, onChange);
+      window.removeEventListener(`mrhs_db_${tableName}_update`, wrappedOnChange);
     }
   };
 }
@@ -114,14 +188,14 @@ export function broadcastTableUpdate(tableName: RealtimeTable | '*'): void {
   // 2. In-window CustomEvent
   window.dispatchEvent(
     new CustomEvent('mrhs_db_update', {
-      detail: { table: tableName, timestamp: Date.now() }
+      detail: { table: tableName, timestamp: Date.now() },
     })
   );
 
   if (tableName !== '*') {
     window.dispatchEvent(
       new CustomEvent(`mrhs_db_${tableName}_update`, {
-        detail: { timestamp: Date.now() }
+        detail: { timestamp: Date.now() },
       })
     );
   }

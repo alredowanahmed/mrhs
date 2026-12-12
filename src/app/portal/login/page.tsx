@@ -10,7 +10,7 @@ import { getCurrentPortalSession, PORTAL_ROLE_LABELS } from '@/lib/supabase/auth
 
 export default function UnifiedPortalLoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [checkingExisting, setCheckingExisting] = useState(true);
@@ -54,13 +54,20 @@ export default function UnifiedPortalLoginPage() {
 
     setLoading(true);
     try {
+      const rawIdentifier = identifier.trim();
+      const resolvedEmail = rawIdentifier.includes('@')
+        ? rawIdentifier
+        : /^MRHS-\d{4}-\d+$/i.test(rawIdentifier)
+          ? `${rawIdentifier.toLowerCase()}@student.mrhs.edu.bd`
+          : rawIdentifier;
+
       const { error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
+        email: resolvedEmail,
         password,
       });
 
       if (error) {
-        setErrorMsg(error.message || 'ইমেইল অথবা পাসওয়ার্ড সঠিক নয়।');
+        setErrorMsg(error.message || 'ইমেইল / শিক্ষার্থী আইডি অথবা পাসওয়ার্ড সঠিক নয়।');
         setLoading(false);
         return;
       }
@@ -142,15 +149,21 @@ export default function UnifiedPortalLoginPage() {
 
         <form onSubmit={handleLogin} className="space-y-4 text-xs">
           <div>
-            <label className="block text-[#172033] font-semibold mb-1.5">ইমেইল (Email)</label>
+            <label className="block text-[#172033] font-semibold mb-1.5">
+              ইমেইল অথবা শিক্ষার্থী আইডি (Email / Student ID)
+            </label>
             <input
-              type="email"
+              type="text"
+              autoComplete="username"
               required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@mrhs.edu.bd"
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
+              placeholder="MRHS-2026-1001 অথবা name@mrhs.edu.bd"
               className="w-full min-h-[44px] px-3.5 py-2.5 bg-white border border-[#E2E8F0] rounded-xl text-[#172033] placeholder-[#94A3B8] text-sm focus:outline-none focus:border-[#15803D] focus:ring-2 focus:ring-[#15803D]/15"
             />
+            <p className="mt-1 text-[11px] text-[#64748B]">
+              শিক্ষার্থী পোর্টালের জন্য আপনার Student ID (যেমন: MRHS-2026-1001) বা ইমেইল ব্যবহার করুন।
+            </p>
           </div>
 
           <div>

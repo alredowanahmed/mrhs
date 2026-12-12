@@ -967,7 +967,10 @@ export function AdminErpStudentsTab({ onToast, view = 'all' }: AdminErpStudentsT
                           <div className="text-[11px] text-[#64748B] truncate">{st.full_name_en}</div>
                           <div className="text-xs text-[#475569] font-medium mt-1 tabular-nums">
                             {cls?.name_bn || '—'}
-                            {sec ? ` (${sec.name_bn})` : ''} · রোল #{enr?.roll_number ?? '—'} · {ses?.name || '—'}
+                            {sec
+                              ? ` (${sec.name_bn}${sec.shift ? ` · ${sec.shift === 'morning' ? 'প্রভাতি' : sec.shift === 'day' ? 'দিবা' : 'সম্মিলিত'}` : ''}${sec.gender_group && sec.gender_group !== 'combined' ? ` · ${sec.gender_group === 'boys' ? 'ছাত্র' : 'ছাত্রী'}` : ''})`
+                              : ''}{' '}
+                            · রোল #{enr?.roll_number ?? '—'} · {ses?.name || '—'}
                           </div>
                         </div>
                       </div>
@@ -1116,7 +1119,9 @@ export function AdminErpStudentsTab({ onToast, view = 'all' }: AdminErpStudentsT
                     {sections
                       .filter((sec) => sec.class_id === newStudent.class_id)
                       .map((sec) => (
-                        <option key={sec.id} value={sec.id}>{sec.name_bn}</option>
+                        <option key={sec.id} value={sec.id}>
+                          {sec.name_bn} ({sec.shift === 'morning' ? 'প্রভাতি' : sec.shift === 'combined' ? 'সম্মিলিত' : 'দিবা'} · {sec.gender_group === 'boys' ? 'ছাত্র' : sec.gender_group === 'girls' ? 'ছাত্রী' : 'সম্মিলিত'})
+                        </option>
                       ))}
                   </select>
                 </div>
@@ -1665,7 +1670,9 @@ export function AdminErpStudentsTab({ onToast, view = 'all' }: AdminErpStudentsT
                     {sections
                       .filter((sec) => sec.class_id === editingStudent.current_class_id)
                       .map((sec) => (
-                        <option key={sec.id} value={sec.id}>{sec.name_bn}</option>
+                        <option key={sec.id} value={sec.id}>
+                          {sec.name_bn} ({sec.shift === 'morning' ? 'প্রভাতি' : sec.shift === 'combined' ? 'সম্মিলিত' : 'দিবা'} · {sec.gender_group === 'boys' ? 'ছাত্র' : sec.gender_group === 'girls' ? 'ছাত্রী' : 'সম্মিলিত'})
+                        </option>
                       ))}
                   </select>
                 </div>

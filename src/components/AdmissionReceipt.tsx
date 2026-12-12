@@ -291,6 +291,22 @@ export function AdmissionReceipt({
                           ? isEn
                             ? 'School-Counter Cash'
                             : 'স্কুল কাউন্টারে নগদ'
+                          : data.payment_method === 'bkash'
+                          ? isEn
+                            ? 'bKash'
+                            : 'বিকাশ (bKash)'
+                          : data.payment_method === 'nagad'
+                          ? isEn
+                            ? 'Nagad'
+                            : 'নগদ (Nagad)'
+                          : data.payment_method === 'upay'
+                          ? isEn
+                            ? 'Upay'
+                            : 'উপায় (Upay)'
+                          : data.payment_method === 'rocket'
+                          ? isEn
+                            ? 'Rocket'
+                            : 'রকেট (Rocket)'
                           : data.payment_method}
                       </strong>
                     </span>

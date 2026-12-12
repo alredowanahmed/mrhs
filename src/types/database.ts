@@ -527,6 +527,10 @@ export interface Database {
           bkash_account_type: 'merchant' | 'personal' | 'agent';
           nagad_number: string | null;
           nagad_account_type: 'merchant' | 'personal' | 'agent';
+          upay_number: string | null;
+          upay_account_type: 'merchant' | 'personal' | 'agent';
+          rocket_number: string | null;
+          rocket_account_type: 'merchant' | 'personal' | 'agent';
           payment_instructions_bn: string | null;
           updated_at: string;
         };
@@ -550,6 +554,10 @@ export interface Database {
           bkash_account_type?: 'merchant' | 'personal' | 'agent';
           nagad_number?: string | null;
           nagad_account_type?: 'merchant' | 'personal' | 'agent';
+          upay_number?: string | null;
+          upay_account_type?: 'merchant' | 'personal' | 'agent';
+          rocket_number?: string | null;
+          rocket_account_type?: 'merchant' | 'personal' | 'agent';
           payment_instructions_bn?: string | null;
           updated_at?: string;
         };
@@ -572,6 +580,10 @@ export interface Database {
           bkash_account_type?: 'merchant' | 'personal' | 'agent';
           nagad_number?: string | null;
           nagad_account_type?: 'merchant' | 'personal' | 'agent';
+          upay_number?: string | null;
+          upay_account_type?: 'merchant' | 'personal' | 'agent';
+          rocket_number?: string | null;
+          rocket_account_type?: 'merchant' | 'personal' | 'agent';
           payment_instructions_bn?: string | null;
           updated_at?: string;
         };

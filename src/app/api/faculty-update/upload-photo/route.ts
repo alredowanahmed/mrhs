@@ -106,7 +106,7 @@ export async function POST(req: NextRequest) {
     const { error: uploadErr } = await db.storage.from('gallery').upload(storageKey, buffer, {
       upsert: false,
       contentType,
-      cacheControl: '3600',
+      cacheControl: '31536000',
     });
 
     if (uploadErr) {

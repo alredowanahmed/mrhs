@@ -1,10 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { verifyServerAuth, ADMIN_ROLES } from '@/lib/supabase/server-auth';
 import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
 import { recordAuditLog } from '@/lib/erp/audit';
 
 export const dynamic = 'force-dynamic';
+
+function generateTemporaryStudentPassword(): string {
+  const token = randomBytes(6).toString('base64url').replace(/[^a-zA-Z0-9]/g, '');
+  return `Mrhs!${(token + 'A7x').slice(0, 6)}9`;
+}
 
 const ApproveSchema = z.object({
   admissionId: z.string().uuid(),
@@ -19,6 +25,7 @@ const ApproveSchema = z.object({
   admissionFeeAmount: z.number().min(0).max(500000).optional(),
   createStudentRecord: z.boolean().default(true),
   createPortalAccounts: z.boolean().default(false),
+  autoGenerateCredentials: z.boolean().default(false),
   studentEmail: z.string().email().optional().or(z.literal('')),
   studentPassword: z.string().min(8).optional().or(z.literal('')),
   guardianEmail: z.string().email().optional().or(z.literal('')),
@@ -205,6 +212,12 @@ export async function POST(req: NextRequest) {
     let createdStudent: any = null;
     let studentUserCreated = false;
     let guardianUserCreated = false;
+    let studentCredentials: {
+      studentCode: string;
+      email: string;
+      temporaryPassword: string;
+    } | null = null;
+    let portalAccountWarning: string | null = null;
 
     if (input.createStudentRecord) {
       // Duplicate prevention: Check if student already linked to this admission or same birth registration no
@@ -248,47 +261,6 @@ export async function POST(req: NextRequest) {
           );
         }
 
-        let studentUserId: string | null = null;
-        if (input.createPortalAccounts && input.studentEmail && input.studentPassword) {
-          if (!auth.isServiceRole) {
-            return NextResponse.json(
-              {
-                error:
-                  'SUPABASE_SERVICE_ROLE_KEY is required on the server to automatically create student auth accounts.',
-              },
-              { status: 503 }
-            );
-          }
-
-          const { data: newUser, error: authErr } = await auth.dbClient.auth.admin.createUser({
-            email: input.studentEmail,
-            password: input.studentPassword,
-            email_confirm: true,
-            app_metadata: { role: 'student' },
-            user_metadata: { full_name: admission.student_name_en },
-          });
-
-          if (authErr || !newUser?.user) {
-            return NextResponse.json(
-              { error: `Student auth creation failed: ${authErr?.message || 'Unknown error'}` },
-              { status: 400 }
-            );
-          }
-          studentUserId = newUser.user.id;
-          studentUserCreated = true;
-
-          await (db.from('profiles') as any).upsert({
-            id: studentUserId,
-            full_name: admission.student_name_en || admission.student_name_bn,
-            designation: 'Student',
-            phone: admission.guardian_phone || null,
-          });
-          await (db.from('user_roles') as any).upsert(
-            { user_id: studentUserId, role: 'student' },
-            { onConflict: 'user_id,role' }
-          );
-        }
-
         const year = Number(admission.academic_year) || new Date().getFullYear();
         let studentCode = '';
         try {
@@ -309,6 +281,76 @@ export async function POST(req: NextRequest) {
           studentCode = `MRHS-${year}-${String(lastNum + 1).padStart(4, '0')}`;
         }
 
+        let studentUserId: string | null = null;
+        const shouldProvisionStudentLogin =
+          input.createPortalAccounts &&
+          (input.autoGenerateCredentials || (Boolean(input.studentEmail) && Boolean(input.studentPassword)));
+
+        const resolvedStudentEmail = shouldProvisionStudentLogin
+          ? (input.studentEmail?.trim() || `${studentCode.toLowerCase()}@student.mrhs.edu.bd`)
+          : (input.studentEmail?.trim() || null);
+        const resolvedStudentPassword = shouldProvisionStudentLogin
+          ? (input.studentPassword || generateTemporaryStudentPassword())
+          : null;
+
+        if (shouldProvisionStudentLogin && resolvedStudentEmail && resolvedStudentPassword) {
+          if (!auth.isServiceRole) {
+            if (input.autoGenerateCredentials && !input.studentEmail) {
+              portalAccountWarning =
+                'শিক্ষার্থী ভর্তি সম্পন্ন হয়েছে, তবে অটো পোর্টাল লগইন তৈরির জন্য সার্ভারে SUPABASE_SERVICE_ROLE_KEY কনফিগার করা প্রয়োজন।';
+            } else {
+              return NextResponse.json(
+                {
+                  error:
+                    'SUPABASE_SERVICE_ROLE_KEY is required on the server to automatically create student auth accounts.',
+                },
+                { status: 503 }
+              );
+            }
+          } else {
+            const { data: newUser, error: authErr } = await auth.dbClient.auth.admin.createUser({
+              email: resolvedStudentEmail,
+              password: resolvedStudentPassword,
+              email_confirm: true,
+              app_metadata: { role: 'student' },
+              user_metadata: {
+                full_name: admission.student_name_en,
+                student_code: studentCode,
+              },
+            });
+
+            if (authErr || !newUser?.user) {
+              if (input.autoGenerateCredentials && !input.studentEmail) {
+                portalAccountWarning = `শিক্ষার্থী ভর্তি সম্পন্ন হয়েছে, তবে লগইন অ্যাকাউন্ট তৈরি করা যায়নি: ${authErr?.message || 'Unknown error'}`;
+              } else {
+                return NextResponse.json(
+                  { error: `Student auth creation failed: ${authErr?.message || 'Unknown error'}` },
+                  { status: 400 }
+                );
+              }
+            } else {
+              studentUserId = newUser.user.id;
+              studentUserCreated = true;
+              studentCredentials = {
+                studentCode,
+                email: resolvedStudentEmail,
+                temporaryPassword: resolvedStudentPassword,
+              };
+
+              await (db.from('profiles') as any).upsert({
+                id: studentUserId,
+                full_name: admission.student_name_en || admission.student_name_bn,
+                designation: 'Student',
+                phone: admission.guardian_phone || null,
+              });
+              await (db.from('user_roles') as any).upsert(
+                { user_id: studentUserId, role: 'student' },
+                { onConflict: 'user_id,role' }
+              );
+            }
+          }
+        }
+
         const { data: insertedStudent, error: stErr } = await (db.from('students') as any)
           .insert({
             student_code: studentCode,
@@ -320,7 +362,7 @@ export async function POST(req: NextRequest) {
             date_of_birth: admission.date_of_birth,
             birth_registration_no: admission.birth_registration_no || null,
             phone: admission.guardian_phone || null,
-            email: input.studentEmail || null,
+            email: resolvedStudentEmail,
             present_address: admission.present_address || null,
             photo_url: admission.student_photo_url || null,
             current_session_id: sessionId,
@@ -534,6 +576,8 @@ export async function POST(req: NextRequest) {
         invoice: createdInvoice,
         studentUserCreated,
         guardianUserCreated,
+        studentCredentials,
+        portalAccountWarning,
       },
       { status: 200 }
     );

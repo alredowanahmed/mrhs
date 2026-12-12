@@ -235,7 +235,7 @@ export function AdminRollManagementPanel({
               .filter((sec) => sec.class_id === effectiveClassId)
               .map((sec) => (
                 <option key={sec.id} value={sec.id}>
-                  {sec.name_bn}
+                  {sec.name_bn} ({sec.shift === 'morning' ? 'প্রভাতি' : sec.shift === 'combined' ? 'সম্মিলিত' : 'দিবা'} · {sec.gender_group === 'boys' ? 'ছাত্র' : sec.gender_group === 'girls' ? 'ছাত্রী' : 'সম্মিলিত'})
                 </option>
               ))}
           </select>

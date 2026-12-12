@@ -16,9 +16,14 @@ const PUBLIC_TABLES = new Set([
 
 export async function GET(req: NextRequest) {
   const table = req.nextUrl.searchParams.get('table') || '';
+  const bypassCache = req.nextUrl.searchParams.get('fresh') === '1';
   if (!PUBLIC_TABLES.has(table)) {
     return NextResponse.json({ error: 'Invalid public table requested' }, { status: 400 });
   }
+
+  const cacheHeaders = bypassCache
+    ? { 'Cache-Control': 'no-store' }
+    : { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' };
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -76,7 +81,7 @@ export async function GET(req: NextRequest) {
       if (isMissingSettings) {
         return NextResponse.json(
           { data: [], configured: true },
-          { status: 200, headers: { 'Cache-Control': 'no-store' } }
+          { status: 200, headers: cacheHeaders }
         );
       }
       return NextResponse.json(
@@ -182,7 +187,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json(
       { data: sanitizedData, configured: true },
-      { status: 200, headers: { 'Cache-Control': 'no-store' } }
+      { status: 200, headers: cacheHeaders }
     );
   } catch (err: any) {
     return NextResponse.json(

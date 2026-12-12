@@ -45,6 +45,67 @@ interface AdminErpAcademicsTabProps {
   view?: 'all' | 'sessions' | 'classes' | 'subjects' | 'teachers' | 'assignments' | 'teacher_accounts';
 }
 
+const SHIFT_LABELS: Record<'morning' | 'day' | 'combined', string> = {
+  morning: 'প্রভাতি (Morning)',
+  day: 'দিবা (Day)',
+  combined: 'সম্মিলিত (Combined)',
+};
+
+const SHIFT_SHORT: Record<'morning' | 'day' | 'combined', string> = {
+  morning: 'প্রভাতি',
+  day: 'দিবা',
+  combined: 'সম্মিলিত',
+};
+
+const GENDER_GROUP_LABELS: Record<'boys' | 'girls' | 'combined', string> = {
+  boys: 'ছাত্র শাখা (Boys)',
+  girls: 'ছাত্রী শাখা (Girls)',
+  combined: 'সম্মিলিত (Combined)',
+};
+
+const GENDER_GROUP_SHORT: Record<'boys' | 'girls' | 'combined', string> = {
+  boys: 'ছাত্র',
+  girls: 'ছাত্রী',
+  combined: 'সম্মিলিত',
+};
+
+const BN_SECTION_TOKEN_MAP: Record<string, string> = {
+  ক: 'A',
+  খ: 'B',
+  গ: 'C',
+  ঘ: 'D',
+  ঙ: 'E',
+  চ: 'F',
+  ছ: 'G',
+  জ: 'H',
+  '১': '1',
+  '২': '2',
+  '৩': '3',
+  '৪': '4',
+  পদ্মা: 'Padma',
+  মেঘনা: 'Meghna',
+  যমুনা: 'Jamuna',
+  সুরমা: 'Surma',
+  গোলাপ: 'Rose',
+  শাপলা: 'Shapla',
+  জবা: 'Joba',
+  বকুল: 'Bokul',
+};
+
+function deriveSectionNameEn(nameBn: string): string {
+  const cleaned = nameBn.replace(/শাখা|section/gi, '').trim();
+  if (!cleaned) return 'Section A';
+  if (BN_SECTION_TOKEN_MAP[cleaned]) {
+    const mapped = BN_SECTION_TOKEN_MAP[cleaned];
+    return mapped.length <= 2 ? `Section ${mapped}` : mapped;
+  }
+  const asciiOnly = cleaned.replace(/[^\x20-\x7E]/g, '').trim();
+  if (asciiOnly.length > 0) {
+    return asciiOnly.length <= 2 ? `Section ${asciiOnly.toUpperCase()}` : asciiOnly;
+  }
+  return cleaned;
+}
+
 export function AdminErpAcademicsTab({
   teachers,
   onToast,
@@ -68,11 +129,14 @@ export function AdminErpAcademicsTab({
 
   const [sectionForm, setSectionForm] = useState({
     class_id: '',
+    shift: 'day' as 'morning' | 'day' | 'combined',
+    gender_group: 'boys' as 'boys' | 'girls' | 'combined',
     name_bn: 'শাখা ক',
     name_en: 'Section A',
     stream: 'General',
     capacity: 60,
   });
+  const [sectionNameEnTouched, setSectionNameEnTouched] = useState(false);
 
   const [subjectForm, setSubjectForm] = useState({
     code: '',
@@ -194,10 +258,13 @@ export function AdminErpAcademicsTab({
     e.preventDefault();
     if (!editingSection) return;
     try {
+      const resolvedNameEn = (editingSection.name_en || deriveSectionNameEn(editingSection.name_bn)).trim();
       const { error } = await (supabase.from('class_sections') as any)
         .update({
+          shift: editingSection.shift || 'day',
+          gender_group: editingSection.gender_group || 'combined',
           name_bn: editingSection.name_bn.trim(),
-          name_en: (editingSection.name_en || editingSection.name_bn).trim(),
+          name_en: resolvedNameEn,
           stream: editingSection.stream,
           capacity: Number(editingSection.capacity) || 60,
         })
@@ -207,7 +274,13 @@ export function AdminErpAcademicsTab({
       setEditingSection(null);
       loadAcademics();
     } catch (err: any) {
-      onToast('শাখা আপডেট ব্যর্থ: ' + (err?.message || ''));
+      if (err?.code === '23505') {
+        onToast('একই শ্রেণি, শিফট, ছাত্র/ছাত্রী শাখা ও নামে ইতিমধ্যে একটি শাখা রয়েছে।');
+      } else if (err?.code === 'PGRST204' || err?.code === '42703') {
+        onToast('শিফট ও ছাত্র/ছাত্রী শাখা আপডেটের আগে Supabase SQL Editor-এ 017_shifts_upay_rocket_and_fee_updates.sql মাইগ্রেশনটি রান করুন।');
+      } else {
+        onToast('শাখা আপডেট ব্যর্থ: ' + (err?.message || ''));
+      }
     }
   };
 
@@ -285,20 +358,36 @@ export function AdminErpAcademicsTab({
 
   const handleCreateSection = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!sectionForm.class_id || !sectionForm.name_bn) return;
+    if (!sectionForm.class_id || !sectionForm.name_bn.trim()) return;
     try {
+      const resolvedNameEn = (
+        sectionForm.name_en.trim() || deriveSectionNameEn(sectionForm.name_bn)
+      ).trim();
       const { error } = await (supabase.from('class_sections') as any).insert({
         class_id: sectionForm.class_id,
+        shift: sectionForm.shift,
+        gender_group: sectionForm.gender_group,
         name_bn: sectionForm.name_bn.trim(),
-        name_en: (sectionForm.name_en || sectionForm.name_bn).trim(),
+        name_en: resolvedNameEn,
         stream: sectionForm.stream,
         capacity: Number(sectionForm.capacity) || 60,
       });
       if (error) throw error;
       onToast('নতুন শাখা যুক্ত হয়েছে।');
+      setSectionNameEnTouched(false);
       loadAcademics();
     } catch (err: any) {
-      onToast('ত্রুটি: ' + (err?.message || ''));
+      if (err?.code === '23505') {
+        onToast(
+          'এই শ্রেণিতে একই শিফট (দিবা/প্রভাতি), ছাত্র/ছাত্রী বিভাগ ও নামে ইতিমধ্যে একটি শাখা আছে। শাখার নাম বা শিফট/বিভাগ পরিবর্তন করুন।'
+        );
+      } else if (err?.code === 'PGRST204' || err?.code === '42703') {
+        onToast(
+          'শিফট ও ছাত্র/ছাত্রী শাখা যুক্ত করার আগে Supabase SQL Editor-এ 017_shifts_upay_rocket_and_fee_updates.sql মাইগ্রেশনটি রান করুন।'
+        );
+      } else {
+        onToast('ত্রুটি: ' + (err?.message || ''));
+      }
     }
   };
 
@@ -490,94 +579,195 @@ export function AdminErpAcademicsTab({
 
           {showClasses && (
             <SectionCard
-              title="শ্রেণি ও শাখা (Classes & Sections)"
-              subtitle="শ্রেণিভিত্তিক শাখা, বিভাগ ও আসন সংখ্যা"
+              title="শ্রেণি, শিফট ও শাখা (Classes, Shifts & Sections)"
+              subtitle="দিবা/প্রভাতি শিফট ও ছাত্র/ছাত্রী শাখাভিত্তিক আসন পরিচালনা"
               actions={<Layers className="w-4 h-4 text-[#15803D]" />}
             >
-              <div className="max-h-56 overflow-y-auto space-y-2 pr-1">
-                {sections.map((sec) => {
-                  const cls = classes.find((c) => c.id === sec.class_id);
-                  return (
-                    <div
-                      key={sec.id}
-                      className={`${erpSubCard} px-3.5 py-2.5 flex items-center justify-between gap-2`}
-                    >
-                      <div className="min-w-0">
-                        <span className="font-semibold text-[#172033]">
-                          {cls?.name_bn || 'Class'}
-                        </span>
-                        <span className="mx-1.5 text-[#94A3B8]">·</span>
-                        <span className="text-[#15803D] font-medium">{sec.name_bn}</span>
-                        <span className="ml-1.5 text-[#64748B] text-[11px]">
-                          ({sec.stream} · আসন {sec.capacity})
-                        </span>
+              <div className="max-h-64 overflow-y-auto space-y-2 pr-1">
+                {sections.length === 0 ? (
+                  <div className="py-4 text-center text-[#64748B]">কোনো শাখা এখনো যুক্ত হয়নি।</div>
+                ) : (
+                  sections.map((sec) => {
+                    const cls = classes.find((c) => c.id === sec.class_id);
+                    const shiftKey = sec.shift || 'day';
+                    const genderKey = sec.gender_group || 'combined';
+                    return (
+                      <div
+                        key={sec.id}
+                        className={`${erpSubCard} px-3.5 py-2.5 flex items-center justify-between gap-2`}
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-semibold text-[#172033]">
+                              {cls?.name_bn || 'Class'}
+                            </span>
+                            <span className="text-[#94A3B8]">·</span>
+                            <span className="text-[#15803D] font-bold">{sec.name_bn}</span>
+                            <span className="px-1.5 py-0.5 rounded bg-[#E0F2FE] text-[#0369A1] text-[10px] font-semibold">
+                              {SHIFT_SHORT[shiftKey]}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded bg-[#F0FDF4] text-[#15803D] text-[10px] font-semibold">
+                              {GENDER_GROUP_SHORT[genderKey]}
+                            </span>
+                          </div>
+                          <div className="text-[#64748B] text-[11px] mt-0.5">
+                            {sec.name_en} · {sec.stream} · আসন {sec.capacity}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditingSection({
+                                ...sec,
+                                shift: sec.shift || 'day',
+                                gender_group: sec.gender_group || 'combined',
+                              })
+                            }
+                            className="p-1.5 rounded-lg text-[#475569] hover:text-[#15803D] hover:bg-white transition-colors cursor-pointer"
+                            title="শাখা সম্পাদনা"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDeleteTarget({
+                                table: 'class_sections',
+                                id: sec.id,
+                                label: `${cls?.name_bn || ''} - ${sec.name_bn} (${SHIFT_SHORT[shiftKey]} · ${GENDER_GROUP_SHORT[genderKey]})`,
+                              })
+                            }
+                            className="p-1.5 rounded-lg text-[#DC2626] hover:bg-[#FEF2F2] transition-colors cursor-pointer"
+                            title="শাখা মুছুন"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => setEditingSection(sec)}
-                          className="p-1.5 rounded-lg text-[#475569] hover:text-[#15803D] hover:bg-white transition-colors cursor-pointer"
-                          title="শাখা সম্পাদনা"
-                        >
-                          <Edit3 className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setDeleteTarget({
-                              table: 'class_sections',
-                              id: sec.id,
-                              label: `${cls?.name_bn || ''} - ${sec.name_bn}`,
-                            })
-                          }
-                          className="p-1.5 rounded-lg text-[#DC2626] hover:bg-[#FEF2F2] transition-colors cursor-pointer"
-                          title="শাখা মুছুন"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })
+                )}
               </div>
 
               <form
                 onSubmit={handleCreateSection}
-                className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 pt-4 border-t border-[#E2E8F0]"
+                className="space-y-2.5 pt-4 border-t border-[#E2E8F0]"
               >
-                <select
-                  value={sectionForm.class_id}
-                  onChange={(e) => setSectionForm({ ...sectionForm, class_id: e.target.value })}
-                  className={erpSelect}
-                >
-                  {classes.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name_bn}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="text"
-                  required
-                  placeholder="শাখা (যেমন: ক)"
-                  value={sectionForm.name_bn}
-                  onChange={(e) => setSectionForm({ ...sectionForm, name_bn: e.target.value })}
-                  className={erpInput}
-                />
-                <select
-                  value={sectionForm.stream}
-                  onChange={(e) => setSectionForm({ ...sectionForm, stream: e.target.value })}
-                  className={erpSelect}
-                >
-                  <option value="General">General</option>
-                  <option value="Science">Science</option>
-                  <option value="Business Studies">Business</option>
-                  <option value="Humanities">Humanities</option>
-                </select>
-                <button type="submit" className={erpBtnPrimary}>
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>শাখা যুক্ত</span>
-                </button>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div>
+                    <label className={erpLabel}>শ্রেণি *</label>
+                    <select
+                      value={sectionForm.class_id}
+                      onChange={(e) => setSectionForm({ ...sectionForm, class_id: e.target.value })}
+                      className={`${erpSelect} w-full`}
+                    >
+                      {classes.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name_bn}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className={erpLabel}>শিফট (Shift) *</label>
+                    <select
+                      value={sectionForm.shift}
+                      onChange={(e) =>
+                        setSectionForm({
+                          ...sectionForm,
+                          shift: e.target.value as 'morning' | 'day' | 'combined',
+                        })
+                      }
+                      className={`${erpSelect} w-full`}
+                    >
+                      <option value="day">{SHIFT_LABELS.day}</option>
+                      <option value="morning">{SHIFT_LABELS.morning}</option>
+                      <option value="combined">{SHIFT_LABELS.combined}</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className={erpLabel}>শাখার ধরন (ছাত্র / ছাত্রী) *</label>
+                    <select
+                      value={sectionForm.gender_group}
+                      onChange={(e) =>
+                        setSectionForm({
+                          ...sectionForm,
+                          gender_group: e.target.value as 'boys' | 'girls' | 'combined',
+                        })
+                      }
+                      className={`${erpSelect} w-full`}
+                    >
+                      <option value="boys">{GENDER_GROUP_LABELS.boys}</option>
+                      <option value="girls">{GENDER_GROUP_LABELS.girls}</option>
+                      <option value="combined">{GENDER_GROUP_LABELS.combined}</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5 items-end">
+                  <div className="sm:col-span-1">
+                    <label className={erpLabel}>শাখার নাম (বাংলা) *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="যেমন: শাখা ক / খ"
+                      value={sectionForm.name_bn}
+                      onChange={(e) => {
+                        const nextBn = e.target.value;
+                        setSectionForm((prev) => ({
+                          ...prev,
+                          name_bn: nextBn,
+                          name_en: sectionNameEnTouched ? prev.name_en : deriveSectionNameEn(nextBn),
+                        }));
+                      }}
+                      className={erpInput}
+                    />
+                  </div>
+                  <div className="sm:col-span-1">
+                    <label className={erpLabel}>Section (EN) *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g., Section A"
+                      value={sectionForm.name_en}
+                      onChange={(e) => {
+                        setSectionNameEnTouched(true);
+                        setSectionForm({ ...sectionForm, name_en: e.target.value });
+                      }}
+                      className={erpInput}
+                    />
+                  </div>
+                  <div className="sm:col-span-1">
+                    <label className={erpLabel}>বিভাগ</label>
+                    <select
+                      value={sectionForm.stream}
+                      onChange={(e) => setSectionForm({ ...sectionForm, stream: e.target.value })}
+                      className={`${erpSelect} w-full`}
+                    >
+                      <option value="General">General</option>
+                      <option value="Science">Science</option>
+                      <option value="Business Studies">Business</option>
+                      <option value="Humanities">Humanities</option>
+                    </select>
+                  </div>
+                  <div className="sm:col-span-1">
+                    <label className={erpLabel}>আসন সংখ্যা</label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={sectionForm.capacity}
+                      onChange={(e) =>
+                        setSectionForm({ ...sectionForm, capacity: Number(e.target.value) || 60 })
+                      }
+                      className={`${erpInput} font-mono tabular-nums`}
+                    />
+                  </div>
+                  <button type="submit" className={`${erpBtnPrimary} w-full`}>
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>শাখা যুক্ত</span>
+                  </button>
+                </div>
               </form>
             </SectionCard>
           )}
@@ -701,6 +891,7 @@ export function AdminErpAcademicsTab({
               {assignments.map((a) => {
                 const t = teachers.find((x) => x.id === a.teacher_id);
                 const cls = classes.find((c) => c.id === a.class_id);
+                const sec = sections.find((s) => s.id === a.section_id);
                 const sub = subjects.find((s) => s.id === a.subject_id);
                 return (
                   <div
@@ -713,6 +904,11 @@ export function AdminErpAcademicsTab({
                       </span>
                       <span className="mx-1.5 text-[#94A3B8]">→</span>
                       <span className="text-[#15803D] font-medium">{cls?.name_bn}</span>
+                      {sec && (
+                        <span className="ml-1 text-[#0369A1] text-[11px]">
+                          ({sec.name_bn} · {SHIFT_SHORT[sec.shift || 'day']} · {GENDER_GROUP_SHORT[sec.gender_group || 'combined']})
+                        </span>
+                      )}
                       <span className="mx-1.5 text-[#94A3B8]">·</span>
                       <span className="text-[#475569]">{sub?.name_bn}</span>
                     </div>
@@ -752,7 +948,9 @@ export function AdminErpAcademicsTab({
               </select>
               <select
                 value={assignForm.class_id}
-                onChange={(e) => setAssignForm({ ...assignForm, class_id: e.target.value })}
+                onChange={(e) =>
+                  setAssignForm({ ...assignForm, class_id: e.target.value, section_id: '' })
+                }
                 className={erpSelect}
               >
                 {classes.map((c) => (
@@ -760,6 +958,20 @@ export function AdminErpAcademicsTab({
                     {c.name_bn}
                   </option>
                 ))}
+              </select>
+              <select
+                value={assignForm.section_id}
+                onChange={(e) => setAssignForm({ ...assignForm, section_id: e.target.value })}
+                className={erpSelect}
+              >
+                <option value="">সকল শাখা (নির্দিষ্ট শাখা নয়)</option>
+                {sections
+                  .filter((sec) => sec.class_id === assignForm.class_id)
+                  .map((sec) => (
+                    <option key={sec.id} value={sec.id}>
+                      {sec.name_bn} ({SHIFT_SHORT[sec.shift || 'day']} · {GENDER_GROUP_SHORT[sec.gender_group || 'combined']})
+                    </option>
+                  ))}
               </select>
               <select
                 value={assignForm.subject_id}
@@ -772,7 +984,7 @@ export function AdminErpAcademicsTab({
                   </option>
                 ))}
               </select>
-              <button type="submit" className={erpBtnPrimary}>
+              <button type="submit" className={`${erpBtnPrimary} sm:col-span-2`}>
                 <Plus className="w-3.5 h-3.5" />
                 <span>শিক্ষক বণ্টন করুন</span>
               </button>
@@ -867,6 +1079,42 @@ export function AdminErpAcademicsTab({
               </button>
             </div>
             <form onSubmit={handleUpdateSection} className="space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className={erpLabel}>শিফট (Shift)</label>
+                  <select
+                    value={editingSection.shift || 'day'}
+                    onChange={(e) =>
+                      setEditingSection({
+                        ...editingSection,
+                        shift: e.target.value as 'morning' | 'day' | 'combined',
+                      })
+                    }
+                    className={`${erpSelect} w-full`}
+                  >
+                    <option value="day">{SHIFT_LABELS.day}</option>
+                    <option value="morning">{SHIFT_LABELS.morning}</option>
+                    <option value="combined">{SHIFT_LABELS.combined}</option>
+                  </select>
+                </div>
+                <div>
+                  <label className={erpLabel}>শাখার ধরন (ছাত্র / ছাত্রী)</label>
+                  <select
+                    value={editingSection.gender_group || 'combined'}
+                    onChange={(e) =>
+                      setEditingSection({
+                        ...editingSection,
+                        gender_group: e.target.value as 'boys' | 'girls' | 'combined',
+                      })
+                    }
+                    className={`${erpSelect} w-full`}
+                  >
+                    <option value="boys">{GENDER_GROUP_LABELS.boys}</option>
+                    <option value="girls">{GENDER_GROUP_LABELS.girls}</option>
+                    <option value="combined">{GENDER_GROUP_LABELS.combined}</option>
+                  </select>
+                </div>
+              </div>
               <div>
                 <label className={erpLabel}>শাখার নাম (বাংলা) *</label>
                 <input
@@ -881,9 +1129,10 @@ export function AdminErpAcademicsTab({
                 />
               </div>
               <div>
-                <label className={erpLabel}>Section Name (EN)</label>
+                <label className={erpLabel}>Section Name (EN) *</label>
                 <input
                   type="text"
+                  required
                   value={editingSection.name_en}
                   onChange={(e) =>
                     setEditingSection({ ...editingSection, name_en: e.target.value })

@@ -15,6 +15,7 @@ import {
   uploadImageToStorage,
   resolveStorageUrl,
 } from '@/lib/supabase/storage';
+import { formatFileBytes } from '@/lib/media/compress';
 import { GALLERY_CATEGORIES, type GalleryMediaItem } from '@/components/GallerySection';
 import {
   getSchoolData,
@@ -206,6 +207,20 @@ interface AdminPortalContextValue {
   setAdmissionRollInput: (v: string) => void;
   isApprovingAdmission: boolean;
   isVerifyingAdmissionPayment: boolean;
+  lastApprovedCredentials: {
+    admissionId: string;
+    studentCode: string;
+    email: string;
+    temporaryPassword: string;
+  } | null;
+  setLastApprovedCredentials: React.Dispatch<
+    React.SetStateAction<{
+      admissionId: string;
+      studentCode: string;
+      email: string;
+      temporaryPassword: string;
+    } | null>
+  >;
   handleUpdateAdmissionStatus: (appId: string, nextStatus: string, reviewNotes?: string) => Promise<void>;
   handleVerifyAdmissionPayment: (
     appId: string,
@@ -215,7 +230,10 @@ interface AdminPortalContextValue {
   ) => Promise<void>;
   handleOpenAdmissionPrivateDoc: (refOrUrl: string, admissionId: string) => Promise<void>;
   handleRejectAdmission: (appId: string, reviewNotes?: string) => Promise<void>;
-  handleApproveAdmissionAndEnroll: (appId: string) => Promise<void>;
+  handleApproveAdmissionAndEnroll: (
+    appId: string,
+    options?: { autoCreatePortalAccount?: boolean }
+  ) => Promise<void>;
   handleExecuteDeleteAdmission: (appId: string) => Promise<void>;
 
   // Contact Inquiries
@@ -374,6 +392,10 @@ export function AdminPortalProvider({ children }: { children: React.ReactNode })
     bkash_account_type: 'merchant',
     nagad_number: '',
     nagad_account_type: 'merchant',
+    upay_number: '',
+    upay_account_type: 'merchant',
+    rocket_number: '',
+    rocket_account_type: 'merchant',
     payment_instructions_bn: '',
   });
   const [isSavingSettings, setIsSavingSettings] = useState(false);
@@ -462,6 +484,12 @@ export function AdminPortalProvider({ children }: { children: React.ReactNode })
   const [admissionRollInput, setAdmissionRollInput] = useState('');
   const [isApprovingAdmission, setIsApprovingAdmission] = useState(false);
   const [isVerifyingAdmissionPayment, setIsVerifyingAdmissionPayment] = useState(false);
+  const [lastApprovedCredentials, setLastApprovedCredentials] = useState<{
+    admissionId: string;
+    studentCode: string;
+    email: string;
+    temporaryPassword: string;
+  } | null>(null);
 
   // Inquiries
   const [inquiries, setInquiries] = useState<any[]>([]);
@@ -572,15 +600,15 @@ export function AdminPortalProvider({ children }: { children: React.ReactNode })
       if (showLoading) setLoading(true);
       try {
         const [gData, nData, tData, dData, newsData, evData, aData, mData, sData] = await Promise.all([
-          getSchoolData<GalleryMediaItem>('gallery_media'),
-          getSchoolData<any>('notices'),
-          getSchoolData<TeacherItem>('teachers'),
-          getSchoolData<any>('public_downloads'),
-          getSchoolData<any>('news_articles'),
-          getSchoolData<any>('events'),
-          getSchoolData<any>('student_admissions'),
-          getSchoolData<any>('contact_messages'),
-          getSchoolData<SchoolSettingsRecord>('school_settings'),
+          getSchoolData<GalleryMediaItem>('gallery_media', { bypassCache: true }),
+          getSchoolData<any>('notices', { bypassCache: true }),
+          getSchoolData<TeacherItem>('teachers', { bypassCache: true }),
+          getSchoolData<any>('public_downloads', { bypassCache: true }),
+          getSchoolData<any>('news_articles', { bypassCache: true }),
+          getSchoolData<any>('events', { bypassCache: true }),
+          getSchoolData<any>('student_admissions', { bypassCache: true }),
+          getSchoolData<any>('contact_messages', { bypassCache: true }),
+          getSchoolData<SchoolSettingsRecord>('school_settings', { bypassCache: true }),
         ]);
 
         setGalleryItems(
@@ -735,31 +763,31 @@ export function AdminPortalProvider({ children }: { children: React.ReactNode })
         unsubs.push(
           subscribeToTable('notices', () => {
             if (isMounted) loadAllDashboardData();
-          }),
+          }, { remote: true }),
           subscribeToTable('gallery_media', () => {
             if (isMounted) loadAllDashboardData();
-          }),
+          }, { remote: true }),
           subscribeToTable('teachers', () => {
             if (isMounted) loadAllDashboardData();
-          }),
+          }, { remote: true }),
           subscribeToTable('student_admissions', () => {
             if (isMounted) loadAllDashboardData();
-          }),
+          }, { remote: true }),
           subscribeToTable('contact_messages', () => {
             if (isMounted) loadAllDashboardData();
-          }),
+          }, { remote: true }),
           subscribeToTable('public_downloads', () => {
             if (isMounted) loadAllDashboardData();
-          }),
+          }, { remote: true }),
           subscribeToTable('news_articles', () => {
             if (isMounted) loadAllDashboardData();
-          }),
+          }, { remote: true }),
           subscribeToTable('events', () => {
             if (isMounted) loadAllDashboardData();
-          }),
+          }, { remote: true }),
           subscribeToTable('school_settings', () => {
             if (isMounted) loadAllDashboardData();
-          })
+          }, { remote: true })
         );
       } catch {
         if (isMounted) router.replace('/admin/login');
@@ -887,13 +915,18 @@ export function AdminPortalProvider({ children }: { children: React.ReactNode })
     if (!file) return;
     setIsUploadingTeacherPhoto(true);
     try {
-      const { publicUrl } = await uploadImageToStorage(file, 'teachers', { maxSizeMb: 5 });
+      const { publicUrl, wasCompressed, originalBytes, compressedBytes } =
+        await uploadImageToStorage(file, 'teachers', { maxSizeMb: 5 });
       if (isEditing) {
         setEditingTeacher((prev) => (prev ? { ...prev, photo_url: publicUrl } : null));
       } else {
         setTeacherForm((prev) => ({ ...prev, photo_url: publicUrl }));
       }
-      showToast('শিক্ষকের ছবি স্টোরেজে আপলোড হয়েছে');
+      showToast(
+        wasCompressed
+          ? `শিক্ষকের ছবি আপলোড হয়েছে (অটো-কম্প্রেস: ${formatFileBytes(originalBytes)} → ${formatFileBytes(compressedBytes)})`
+          : 'শিক্ষকের ছবি স্টোরেজে আপলোড হয়েছে'
+      );
     } catch (err: any) {
       showToast('ছবি আপলোড ব্যর্থ: ' + (err?.message || 'স্টোরেজ অনুমতি পরীক্ষা করুন'));
     } finally {
@@ -1155,9 +1188,14 @@ export function AdminPortalProvider({ children }: { children: React.ReactNode })
     if (!file) return;
     setIsUploadingLogo(true);
     try {
-      const { publicUrl } = await uploadImageToStorage(file, 'branding', { maxSizeMb: 5 });
+      const { publicUrl, wasCompressed, originalBytes, compressedBytes } =
+        await uploadImageToStorage(file, 'branding', { maxSizeMb: 5 });
       setSchoolSettingsForm((prev) => ({ ...prev, logo_url: publicUrl }));
-      showToast('লোগো স্টোরেজে আপলোড হয়েছে — সংরক্ষণ করুন');
+      showToast(
+        wasCompressed
+          ? `লোগো আপলোড হয়েছে (${formatFileBytes(originalBytes)} → ${formatFileBytes(compressedBytes)}) — সংরক্ষণ করুন`
+          : 'লোগো স্টোরেজে আপলোড হয়েছে — সংরক্ষণ করুন'
+      );
     } catch (err: any) {
       showToast('লোগো আপলোড ব্যর্থ: ' + (err?.message || ''));
     } finally {
@@ -1174,6 +1212,8 @@ export function AdminPortalProvider({ children }: { children: React.ReactNode })
     }
     const cleanBkash = (schoolSettingsForm.bkash_number || '').replace(/[\s-]+/g, '');
     const cleanNagad = (schoolSettingsForm.nagad_number || '').replace(/[\s-]+/g, '');
+    const cleanUpay = (schoolSettingsForm.upay_number || '').replace(/[\s-]+/g, '');
+    const cleanRocket = (schoolSettingsForm.rocket_number || '').replace(/[\s-]+/g, '');
     if (cleanBkash && !/^01[3-9]\d{8}$/.test(cleanBkash)) {
       showToast('সঠিক ১১ ডিজিটের বিকাশ নম্বর দিন (যেমন: 017XXXXXXXX)');
       return;
@@ -1182,12 +1222,22 @@ export function AdminPortalProvider({ children }: { children: React.ReactNode })
       showToast('সঠিক ১১ ডিজিটের নগদ নম্বর দিন (যেমন: 017XXXXXXXX)');
       return;
     }
+    if (cleanUpay && !/^01[3-9]\d{8}$/.test(cleanUpay)) {
+      showToast('সঠিক ১১ ডিজিটের উপায় নম্বর দিন (যেমন: 017XXXXXXXX)');
+      return;
+    }
+    if (cleanRocket && !/^01[3-9]\d{8,9}$/.test(cleanRocket)) {
+      showToast('সঠিক ১১ বা ১২ ডিজিটের রকেট নম্বর দিন (যেমন: 017XXXXXXXX বা 017XXXXXXXXX)');
+      return;
+    }
     setIsSavingSettings(true);
     try {
       const saved = await upsertSchoolSettings({
         ...schoolSettingsForm,
         bkash_number: cleanBkash || null,
         nagad_number: cleanNagad || null,
+        upay_number: cleanUpay || null,
+        rocket_number: cleanRocket || null,
       });
       setSchoolSettingsForm(saved);
       showToast('প্রতিষ্ঠানের তথ্য, হেডার ও পেমেন্ট সেটিংস সংরক্ষিত হয়েছে');
@@ -1219,18 +1269,29 @@ export function AdminPortalProvider({ children }: { children: React.ReactNode })
     try {
       const results = await Promise.all(
         files.map(async (file) => {
-          const { publicUrl } = await uploadImageToStorage(file, 'gallery', { maxSizeMb: 10 });
-          return { url: publicUrl, name: file.name };
+          const { publicUrl, originalBytes, compressedBytes, wasCompressed } =
+            await uploadImageToStorage(file, 'gallery', { maxSizeMb: 10 });
+          return { url: publicUrl, name: file.name, originalBytes, compressedBytes, wasCompressed };
         })
       );
-      setUploadedGalleryFiles((prev) => [...prev, ...results]);
+      setUploadedGalleryFiles((prev) => [
+        ...prev,
+        ...results.map((r) => ({ url: r.url, name: r.name })),
+      ]);
       if (results[0]) {
         setPhotoForm((prev) => ({
           ...prev,
           storage_path: prev.storage_path || results[0].url,
         }));
       }
-      showToast(`${results.length}টি ছবি স্টোরেজে আপলোড হয়েছে`);
+      const totalOrig = results.reduce((s, r) => s + r.originalBytes, 0);
+      const totalComp = results.reduce((s, r) => s + r.compressedBytes, 0);
+      const anyComp = results.some((r) => r.wasCompressed);
+      showToast(
+        anyComp
+          ? `${results.length}টি ছবি আপলোড হয়েছে (অটো-কম্প্রেস: ${formatFileBytes(totalOrig)} → ${formatFileBytes(totalComp)})`
+          : `${results.length}টি ছবি স্টোরেজে আপলোড হয়েছে`
+      );
     } catch (err: any) {
       showToast('ছবি আপলোড ব্যর্থ: ' + (err?.message || ''));
     } finally {
@@ -1244,9 +1305,14 @@ export function AdminPortalProvider({ children }: { children: React.ReactNode })
     if (!file || !editingGalleryItem) return;
     setIsReplacingGalleryPhoto(true);
     try {
-      const { publicUrl } = await uploadImageToStorage(file, 'gallery', { maxSizeMb: 10 });
+      const { publicUrl, wasCompressed, originalBytes, compressedBytes } =
+        await uploadImageToStorage(file, 'gallery', { maxSizeMb: 10 });
       setEditingGalleryItem((prev) => (prev ? { ...prev, storage_path: publicUrl } : null));
-      showToast('নতুন ছবি আপলোড হয়েছে — আপডেট সংরক্ষণ করুন');
+      showToast(
+        wasCompressed
+          ? `নতুন ছবি আপলোড (${formatFileBytes(originalBytes)} → ${formatFileBytes(compressedBytes)}) — আপডেট সংরক্ষণ করুন`
+          : 'নতুন ছবি আপলোড হয়েছে — আপডেট সংরক্ষণ করুন'
+      );
     } catch (err: any) {
       showToast('ছবি পরিবর্তন ব্যর্থ: ' + (err?.message || ''));
     } finally {
@@ -1463,11 +1529,15 @@ export function AdminPortalProvider({ children }: { children: React.ReactNode })
     }
   };
 
-  const handleApproveAdmissionAndEnroll = async (appId: string) => {
+  const handleApproveAdmissionAndEnroll = async (
+    appId: string,
+    options?: { autoCreatePortalAccount?: boolean }
+  ) => {
     setIsApprovingAdmission(true);
     try {
       const headers = await getAuthHeaders();
       const parsedRoll = Number(admissionRollInput);
+      const autoCreate = options?.autoCreatePortalAccount !== false;
       const res = await fetch('/api/erp/admissions/approve', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...headers },
@@ -1477,15 +1547,33 @@ export function AdminPortalProvider({ children }: { children: React.ReactNode })
           rollNumber: parsedRoll > 0 ? parsedRoll : undefined,
           admissionFeeAmount: Number(admissionFeeInput) || 0,
           createStudentRecord: true,
+          createPortalAccounts: autoCreate,
+          autoGenerateCredentials: autoCreate,
           reviewNotes: viewingAdmission?.review_notes || undefined,
         }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Approval failed');
       const finalStatus = json.status || 'enrolled';
+      if (json.studentCredentials?.email && json.studentCredentials?.temporaryPassword) {
+        setLastApprovedCredentials({
+          admissionId: appId,
+          studentCode: json.studentCredentials.studentCode || json.student?.student_code || '',
+          email: json.studentCredentials.email,
+          temporaryPassword: json.studentCredentials.temporaryPassword,
+        });
+      } else {
+        setLastApprovedCredentials(null);
+      }
       showToast(
         `ভর্তি অনুমোদিত হয়েছে! Student ID: ${json.student?.student_code || 'Created'}${
           json.invoice ? ` · চালান: ${json.invoice.invoice_no}` : ''
+        }${
+          json.studentCredentials
+            ? ' · স্টুডেন্ট পোর্টাল লগইন তৈরি হয়েছে'
+            : json.portalAccountWarning
+            ? ` · ${json.portalAccountWarning}`
+            : ''
         }`
       );
       setAdmissionRollInput('');
@@ -2060,6 +2148,8 @@ export function AdminPortalProvider({ children }: { children: React.ReactNode })
     setAdmissionRollInput,
     isApprovingAdmission,
     isVerifyingAdmissionPayment,
+    lastApprovedCredentials,
+    setLastApprovedCredentials,
     handleUpdateAdmissionStatus,
     handleVerifyAdmissionPayment,
     handleOpenAdmissionPrivateDoc,

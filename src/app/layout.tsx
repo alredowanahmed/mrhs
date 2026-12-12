@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Script from 'next/script';
 import localFont from 'next/font/local';
 import './globals.css';
 import { I18nProvider } from '@/lib/i18n/context';
@@ -63,10 +62,15 @@ export default function RootLayout({
       className={`scroll-smooth ${inter.variable} ${notoSansBengali.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
+      <head>
+        <script
+          id="fetch-guard"
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var w=window;var d=Object.getOwnPropertyDescriptor(w,'fetch');if(d&&d.configurable===false)return;var p=!d&&w.Window&&w.Window.prototype?Object.getOwnPropertyDescriptor(w.Window.prototype,'fetch'):null;var a=d||p;if(a&&a.get&&!a.set){var og=a.get,ov,ho=false;Object.defineProperty(w,'fetch',{configurable:true,enumerable:true,get:function(){return ho?ov:og.call(w);},set:function(v){ov=v;ho=true;}});}else if(!d||'value'in d){var f=w.fetch;Object.defineProperty(w,'fetch',{configurable:true,enumerable:true,get:function(){return f;},set:function(v){f=v;}});}}catch(e){}})();`,
+          }}
+        />
+      </head>
       <body className="antialiased selection:bg-emerald-600 selection:text-white" suppressHydrationWarning>
-        <Script id="fetch-guard" strategy="beforeInteractive">
-          {`(function(){try{var f=window.fetch;Object.defineProperty(window,'fetch',{get:function(){return f;},set:function(v){f=v;},configurable:true,enumerable:true});}catch(e){}})();`}
-        </Script>
         {/* Structured Data (Schema.org JSON-LD) for EducationalOrganization */}
         <script
           type="application/ld+json"
