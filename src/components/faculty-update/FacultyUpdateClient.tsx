@@ -21,7 +21,10 @@ import {
   Upload,
   UserCheck,
 } from 'lucide-react';
-import { canOptimizeWithNextImage } from '@/lib/data/teacher-profile';
+import {
+  canOptimizeWithNextImage,
+  TEACHER_BIO_MAX_LENGTH,
+} from '@/lib/data/teacher-profile';
 import { compressImageFile, formatFileBytes } from '@/lib/media/compress';
 
 export interface FacultyPrefillTeacher {
@@ -337,6 +340,12 @@ export function FacultyUpdateClient() {
   const handleSubmitProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!sessionToken || !selectedTeacher) return;
+    if (formState.bio.trim().length > TEACHER_BIO_MAX_LENGTH) {
+      setFormError(
+        `সংক্ষিপ্ত পরিচিতি (Bio) সর্বোচ্চ ${TEACHER_BIO_MAX_LENGTH} অক্ষরের মধ্যে রাখুন (বর্তমানে ${formState.bio.trim().length} অক্ষর)।`
+      );
+      return;
+    }
     setFormError(null);
     setSubmitting(true);
 
@@ -1085,11 +1094,26 @@ export function FacultyUpdateClient() {
                   <textarea
                     id="fu-bio"
                     rows={3}
+                    maxLength={TEACHER_BIO_MAX_LENGTH}
                     value={formState.bio}
                     onChange={(e) => setFormState((prev) => ({ ...prev, bio: e.target.value }))}
-                    placeholder="শিক্ষকের পাঠদান অভিজ্ঞতা, শিক্ষাজীবন ও পেশাগত পরিচিতি..."
+                    placeholder="যেমন: দীর্ঘ ১২ বছর ধরে বিজ্ঞান বিভাগে গণিত ও পদার্থবিজ্ঞান পাঠদান করছেন..."
                     className={`${inputClass} min-h-[88px]`}
                   />
+                  <div className="mt-1 flex items-center justify-between gap-2 text-[11px]">
+                    <span className="text-slate-500">
+                      প্রোফাইল কার্ড সুন্দর রাখতে ২–৩ বাক্যে সংক্ষিপ্ত পরিচিতি লিখুন।
+                    </span>
+                    <span
+                      className={`font-mono tabular-nums shrink-0 ${
+                        formState.bio.length > TEACHER_BIO_MAX_LENGTH
+                          ? 'text-red-600 font-semibold'
+                          : 'text-slate-400'
+                      }`}
+                    >
+                      {formState.bio.length}/{TEACHER_BIO_MAX_LENGTH}
+                    </span>
+                  </div>
                 </div>
 
                 <div>

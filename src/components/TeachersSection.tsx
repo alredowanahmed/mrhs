@@ -18,7 +18,6 @@ import {
   Mail,
   Search,
   ShieldCheck,
-  User,
   Users,
   X,
 } from 'lucide-react';
@@ -57,6 +56,8 @@ export interface TeacherItem {
 interface TeachersSectionProps {
   isHighlight?: boolean;
 }
+
+const MODAL_BIO_COLLAPSE_THRESHOLD = 210;
 
 function getTeacherSubject(teacher: TeacherItem, locale: string): string | null {
   const raw =
@@ -120,6 +121,11 @@ function formatAssignmentsSummary(
   return `${items.join(', ')}${suffix}`;
 }
 
+function isHeadTeacherRole(teacher: TeacherItem): boolean {
+  const desBn = teacher.designation_bn || '';
+  return desBn.includes('প্রধান শিক্ষক') && !desBn.includes('সহকারী');
+}
+
 function normalizeTeacherList(data: TeacherItem[]): TeacherItem[] {
   return [...data]
     .filter((item) => item.is_active !== false && item.is_published !== false)
@@ -134,6 +140,60 @@ function normalizeTeacherList(data: TeacherItem[]): TeacherItem[] {
     );
 }
 
+function TeacherPortrait({
+  teacher,
+  alt,
+  sizes,
+  priority = false,
+  onBroken,
+  broken,
+  initialsClassName = 'text-xl',
+}: {
+  teacher: TeacherItem;
+  alt: string;
+  sizes: string;
+  priority?: boolean;
+  onBroken: () => void;
+  broken: boolean;
+  initialsClassName?: string;
+}) {
+  const photoUrl = teacher.photo_url;
+  const hasUsablePhoto = Boolean(photoUrl && !broken);
+
+  if (hasUsablePhoto && photoUrl) {
+    if (canOptimizeWithNextImage(photoUrl)) {
+      return (
+        <Image
+          src={photoUrl}
+          alt={alt}
+          fill
+          sizes={sizes}
+          priority={priority}
+          referrerPolicy="no-referrer"
+          onError={onBroken}
+          className="object-cover object-[50%_15%]"
+        />
+      );
+    }
+    return (
+      <div
+        role="img"
+        aria-label={alt}
+        className="w-full h-full bg-cover bg-[position:50%_15%]"
+        style={{ backgroundImage: `url(${JSON.stringify(photoUrl)})` }}
+      />
+    );
+  }
+
+  return (
+    <div className="w-full h-full bg-gradient-to-br from-[#0F2C59] to-[#081730] flex flex-col items-center justify-center select-none p-2">
+      <span className={`font-semibold tracking-wider text-amber-300/90 ${initialsClassName}`}>
+        {formatTeacherInitials(teacher.name_en, teacher.name_bn)}
+      </span>
+    </div>
+  );
+}
+
 export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
   const { locale } = useI18n();
   const showcaseRef = useRef<HTMLDivElement | null>(null);
@@ -145,6 +205,7 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [activeTeacherId, setActiveTeacherId] = useState<string | null>(null);
   const [detailTeacher, setDetailTeacher] = useState<TeacherItem | null>(null);
+  const [expandedBioTeacherId, setExpandedBioTeacherId] = useState<string | null>(null);
   const [brokenPhotoIds, setBrokenPhotoIds] = useState<Record<string, boolean>>({});
   const [searchQuery, setSearchQuery] = useState('');
   const [designationFilter, setDesignationFilter] = useState<'all' | 'head' | 'assistant'>('all');
@@ -247,19 +308,31 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [detailTeacher]);
 
-  const safeActiveIndex = useMemo(() => {
-    if (teachers.length === 0) return 0;
-    if (activeTeacherId) {
-      const idx = teachers.findIndex((t) => t.id === activeTeacherId);
-      if (idx >= 0) return idx;
-    }
-    const firstWithPhoto = teachers.findIndex(
+  // Showcase prioritizes teachers with verified portraits (avoiding 29 repetitive empty circles in the switcher),
+  // while still allowing any teacher selected from the directory below to appear in the spotlight.
+  const showcaseList = useMemo(() => {
+    if (teachers.length === 0) return [];
+    const withPhotos = teachers.filter(
       (t) => Boolean(t.photo_url && !brokenPhotoIds[t.id])
     );
-    return firstWithPhoto >= 0 ? firstWithPhoto : 0;
-  }, [teachers, activeTeacherId, brokenPhotoIds]);
+    const base = withPhotos.length > 0 ? withPhotos : teachers.slice(0, 6);
+    if (activeTeacherId && !base.some((t) => t.id === activeTeacherId)) {
+      const selected = teachers.find((t) => t.id === activeTeacherId);
+      if (selected) return [selected, ...base];
+    }
+    return base;
+  }, [teachers, brokenPhotoIds, activeTeacherId]);
 
-  const activeTeacher = teachers[safeActiveIndex] ?? null;
+  const safeActiveIndex = useMemo(() => {
+    if (showcaseList.length === 0) return 0;
+    if (activeTeacherId) {
+      const idx = showcaseList.findIndex((t) => t.id === activeTeacherId);
+      if (idx >= 0) return idx;
+    }
+    return 0;
+  }, [showcaseList, activeTeacherId]);
+
+  const activeTeacher = showcaseList[safeActiveIndex] ?? null;
   const activeMeta = useMemo(
     () => parseTeacherProfileMeta(activeTeacher),
     [activeTeacher]
@@ -279,17 +352,15 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
   }, [activeTeacher]);
 
   const handleStepTeacher = (delta: -1 | 1) => {
-    if (teachers.length <= 1) return;
-    const nextIdx = (safeActiveIndex + delta + teachers.length) % teachers.length;
-    setActiveTeacherId(teachers[nextIdx].id);
+    if (showcaseList.length <= 1) return;
+    const nextIdx = (safeActiveIndex + delta + showcaseList.length) % showcaseList.length;
+    setActiveTeacherId(showcaseList[nextIdx].id);
   };
 
-  const headTeacher = useMemo(() => {
-    return teachers.find((item) => {
-      const desBn = item.designation_bn || '';
-      return desBn.includes('প্রধান শিক্ষক') && !desBn.includes('সহকারী');
-    });
-  }, [teachers]);
+  const headTeacher = useMemo(
+    () => teachers.find((item) => isHeadTeacherRole(item)) ?? null,
+    [teachers]
+  );
 
   const headCount = headTeacher ? 1 : 0;
   const assistantCount = teachers.filter((tItem) => tItem.id !== headTeacher?.id).length;
@@ -322,15 +393,24 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
         subjectText.includes(q) ||
         (teacher.serial_number && teacher.serial_number.toString().includes(q));
 
-      const isHeadTeacher =
-        (teacher.designation_bn || '').includes('প্রধান শিক্ষক') &&
-        !(teacher.designation_bn || '').includes('সহকারী');
+      const isHead = isHeadTeacherRole(teacher);
 
-      if (designationFilter === 'head') return matchesSearch && isHeadTeacher;
-      if (designationFilter === 'assistant') return matchesSearch && !isHeadTeacher;
+      if (designationFilter === 'head') return matchesSearch && isHead;
+      if (designationFilter === 'assistant') return matchesSearch && !isHead;
       return matchesSearch;
     });
   }, [teachers, searchQuery, designationFilter]);
+
+  // Show the Head Teacher in an elevated editorial banner on the directory when visible in default view
+  const featuredHeadInDirectory = useMemo(() => {
+    if (!headTeacher || designationFilter === 'assistant') return null;
+    return filteredTeachers.find((t) => t.id === headTeacher.id) ?? null;
+  }, [headTeacher, designationFilter, filteredTeachers]);
+
+  const directoryGridTeachers = useMemo(() => {
+    if (!featuredHeadInDirectory) return filteredTeachers;
+    return filteredTeachers.filter((t) => t.id !== featuredHeadInDirectory.id);
+  }, [filteredTeachers, featuredHeadInDirectory]);
 
   const handleSelectShowcaseTeacher = (teacherId: string) => {
     setActiveTeacherId(teacherId);
@@ -355,35 +435,27 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
     [detailTeacher]
   );
 
+  const detailBioRaw = detailMeta.bioText || '';
+  const isDetailBioLong = detailBioRaw.length > MODAL_BIO_COLLAPSE_THRESHOLD;
+
   return (
-    <section id="teachers" className="border-b border-slate-200 bg-[#091220]">
+    <section id="teachers" className="border-b border-slate-200 bg-[#07162B]">
       {/* Loading Skeleton */}
       {loading && (
-        <div className="relative min-h-[540px] sm:min-h-[580px] lg:h-[calc(100svh-140px)] lg:min-h-[540px] lg:max-h-[780px] w-full overflow-hidden bg-[#091220] text-white">
-          <div className="h-full max-w-[1440px] mx-auto flex flex-col justify-between px-6 pb-6 pt-8 sm:px-10 lg:px-16 lg:pt-10 animate-pulse">
-            <div className="flex flex-col md:flex-row md:justify-between gap-8">
-              <div className="space-y-4 max-w-xl">
-                <div className="h-3.5 w-44 bg-white/15 rounded" />
-                <div className="h-12 w-80 sm:w-96 bg-white/20 rounded" />
-                <div className="h-4 w-72 bg-white/10 rounded" />
-              </div>
-              <div className="space-y-3 max-w-sm w-full">
-                <div className="h-4 w-full bg-white/15 rounded" />
-                <div className="h-4 w-5/6 bg-white/15 rounded" />
-                <div className="h-4 w-2/3 bg-white/10 rounded" />
-              </div>
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 animate-pulse text-white">
+          <div className="space-y-3 mb-10">
+            <div className="h-3 w-48 bg-white/15 rounded" />
+            <div className="h-10 w-72 sm:w-96 bg-white/20 rounded" />
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
+            <div className="md:col-span-5 lg:col-span-4 flex justify-center md:justify-start">
+              <div className="w-48 sm:w-56 md:w-full max-w-[300px] aspect-[4/5] rounded-2xl bg-white/10" />
             </div>
-
-            <div className="space-y-5">
-              <div className="flex items-center gap-3 overflow-hidden">
-                {[1, 2, 3, 4, 5, 6].map((idx) => (
-                  <div key={idx} className="h-10 w-10 sm:h-12 sm:w-12 rounded-full bg-white/15 shrink-0" />
-                ))}
-              </div>
-              <div className="border-t border-white/15 pt-4 flex items-center justify-between">
-                <div className="h-4 w-48 bg-white/15 rounded" />
-                <div className="h-4 w-32 bg-white/10 rounded" />
-              </div>
+            <div className="md:col-span-7 lg:col-span-8 space-y-4">
+              <div className="h-4 w-36 bg-white/15 rounded" />
+              <div className="h-8 w-64 bg-white/20 rounded" />
+              <div className="h-4 w-full max-w-lg bg-white/10 rounded" />
+              <div className="h-4 w-4/5 max-w-md bg-white/10 rounded" />
             </div>
           </div>
         </div>
@@ -392,9 +464,9 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
       {/* Error or Empty State */}
       {!loading && teachers.length === 0 && (
         <div className="bg-slate-50 py-16 sm:py-24 px-4 sm:px-6 lg:px-8">
-          <div className="bg-white border border-slate-200 rounded-3xl p-8 sm:p-12 text-center max-w-2xl mx-auto shadow-sm">
-            <div className="w-16 h-16 rounded-2xl bg-sky-100 text-sky-800 flex items-center justify-center mx-auto mb-4">
-              <ShieldCheck className="w-8 h-8" />
+          <div className="bg-white border border-slate-200 rounded-2xl p-8 sm:p-12 text-center max-w-xl mx-auto shadow-sm">
+            <div className="w-14 h-14 rounded-xl bg-slate-100 text-[#0F2C59] flex items-center justify-center mx-auto mb-4">
+              <ShieldCheck className="w-7 h-7" />
             </div>
             <h2 className="text-xl font-bold text-slate-900 mb-2">
               {fetchError
@@ -409,10 +481,10 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
               {fetchError
                 ? locale === 'en'
                   ? 'There was a temporary issue connecting to the database. Please try again.'
-                  : 'ইন্টারনেট সংযোগ বা ডাটাবেজ সংযোগে সাময়িক সমস্যা হয়েছে। অনুগ্রহ করে পুনরায় চেষ্টা করুন।'
+                  : 'ইন্টারনেট বা ডাটাবেজ সংযোগে সাময়িক সমস্যা হয়েছে। অনুগ্রহ করে পুনরায় চেষ্টা করুন।'
                 : locale === 'en'
                   ? 'Faculty profiles published by the school administration will appear here automatically.'
-                  : 'অ্যাডমিন বা সুপারভাইজার প্যানেল থেকে শিক্ষকদের তথ্য যুক্ত ও প্রকাশ করলে তা এখানে স্বয়ংক্রিয়ভাবে প্রদর্শিত হবে।'}
+                  : 'অ্যাডমিন প্যানেল থেকে শিক্ষকদের তথ্য প্রকাশ করলে তা এখানে স্বয়ংক্রিয়ভাবে প্রদর্শিত হবে।'}
             </p>
             {fetchError && (
               <button
@@ -421,7 +493,7 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
                   setLoading(true);
                   void loadTeachers();
                 }}
-                className="mt-5 inline-flex items-center gap-2 bg-[#0F2C59] hover:bg-[#163e7c] text-white px-5 py-2.5 rounded-xl text-xs font-bold transition-all shadow-sm"
+                className="mt-5 inline-flex items-center gap-2 bg-[#0F2C59] hover:bg-[#163e7c] text-white px-5 py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer"
               >
                 <span>{locale === 'en' ? 'Retry' : 'পুনরায় লোড করুন'}</span>
               </button>
@@ -430,205 +502,133 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
         </div>
       )}
 
-      {/* Full-Screen Animated Editorial Teacher Showcase */}
+      {/* Editorial Faculty Spotlight (Clean 2-Column Stage — Zero Text Over Faces) */}
       {!loading && activeTeacher && (
         <div
           id="teachers-showcase"
           ref={showcaseRef}
-          className="relative flex flex-col md:justify-between w-full overflow-hidden text-white bg-[#091220] md:min-h-[580px] lg:h-[calc(100svh-140px)] lg:min-h-[540px] lg:max-h-[780px]"
+          className="relative overflow-hidden bg-gradient-to-b from-[#07162B] via-[#091B36] to-[#061224] text-white"
         >
-          {/* Desktop Full-Bleed Portrait Layers (700ms Opacity Crossfade, Centered Head-Safe Framing) */}
-          <div className="hidden md:block absolute inset-0 z-0">
-            {teachers.map((teacher, idx) => {
-              const isActive = idx === safeActiveIndex;
-              const photoUrl = teacher.photo_url;
-              const hasUsablePhoto = Boolean(photoUrl && !brokenPhotoIds[teacher.id]);
-              const displayName = locale === 'en' ? teacher.name_en : teacher.name_bn;
-
-              return (
-                <div
-                  key={`bg-${teacher.id}`}
-                  aria-hidden={!isActive}
-                  className={`absolute inset-0 bg-[#091220] transition-opacity duration-700 ease-out motion-reduce:transition-none ${
-                    isActive ? 'opacity-100' : 'opacity-0 pointer-events-none'
-                  }`}
-                >
-                  {hasUsablePhoto && photoUrl ? (
-                    <div className="relative mx-auto h-full w-full md:max-w-[540px] lg:max-w-[580px]">
-                      {canOptimizeWithNextImage(photoUrl) ? (
-                        <Image
-                          src={photoUrl}
-                          alt={isActive ? displayName : ''}
-                          fill
-                          sizes="580px"
-                          priority={idx === 0 || isActive}
-                          loading={idx === 0 || isActive ? 'eager' : 'lazy'}
-                          referrerPolicy="no-referrer"
-                          onError={() => markPhotoBroken(teacher.id)}
-                          className="object-cover object-[50%_14%]"
-                        />
-                      ) : (
-                        <div
-                          role="img"
-                          aria-label={isActive ? displayName : ''}
-                          className="absolute inset-0 bg-cover bg-[position:50%_14%]"
-                          style={{ backgroundImage: `url(${JSON.stringify(photoUrl)})` }}
-                        />
-                      )}
-                      {/* Seamless Studio Edge Feathering into #091220 Canvas */}
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-y-0 left-0 w-28 bg-gradient-to-r from-[#091220] to-transparent"
-                      />
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-y-0 right-0 w-28 bg-gradient-to-l from-[#091220] to-transparent"
-                      />
-                    </div>
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 lg:py-16">
+            {/* Clean Editorial Header Band */}
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-7 sm:pb-9 border-b border-white/12">
+              <div className="max-w-2xl">
+                <p className="text-xs font-medium tracking-wide text-amber-300/90 mb-2">
+                  {locale === 'en'
+                    ? `Madanpur Rahmania High School · ${teachers.length} Active Faculty`
+                    : `মদনপুর রহমানিয়া উচ্চ বিদ্যালয় · ${teachers.length} জন সম্মানিত শিক্ষক`}
+                </p>
+                <h2 className="text-2xl sm:text-4xl lg:text-[42px] font-bold tracking-tight leading-[1.18] text-white text-balance">
+                  {locale === 'en' ? (
+                    <>
+                      Our Esteemed <span className="font-serif italic font-normal text-amber-300">Faculty</span>
+                    </>
                   ) : (
-                    <div className="absolute inset-0 bg-gradient-to-br from-[#0F2C59] via-[#0B1F3F] to-[#060E1B] flex items-center justify-center">
-                      <div className="flex flex-col items-center justify-center opacity-20 select-none">
-                        <div className="w-40 h-40 rounded-full border border-white/25 flex items-center justify-center mb-4">
-                          <span className="text-5xl font-light tracking-widest text-white">
-                            {formatTeacherInitials(teacher.name_en, teacher.name_bn)}
-                          </span>
-                        </div>
-                        <span className="text-xs uppercase tracking-[0.25em] text-white/75">
-                          MRHS Faculty · EIIN 112380
-                        </span>
-                      </div>
-                    </div>
+                    <>
+                      আমাদের সম্মানিত{' '}
+                      <span className="font-serif italic font-normal text-amber-300">শিক্ষকমণ্ডলী</span>
+                    </>
                   )}
-                </div>
-              );
-            })}
-
-            {/* Balanced Dark Vignette Overlay for Crisp Typography Contrast on Desktop */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#091220]/45 via-transparent to-[#091220]/85"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#091220]/75 via-transparent to-[#091220]/75"
-            />
-          </div>
-
-          {/* Content Layer */}
-          <div className="relative z-10 flex flex-1 h-full max-w-[1440px] w-full mx-auto flex-col justify-between px-4 pb-5 pt-5 sm:px-6 md:px-10 md:pb-6 md:pt-8 lg:px-16 lg:pb-7 lg:pt-10">
-            {/* Top Zone: Static Institutional Heading (Left) + Mobile Portrait Stage + Animated Teacher Credentials (Right) */}
-            <div className="flex flex-col md:flex-row md:items-start md:justify-between md:gap-12">
-              {/* Left Column */}
-              <div className="order-1 max-w-md lg:max-w-lg">
-                <p className="text-[10px] sm:text-xs font-medium uppercase tracking-[0.18em] sm:tracking-[0.2em] text-white/80 mb-1.5 sm:mb-2.5 drop-shadow-[0_1px_4px_rgba(0,0,0,0.45)]">
-                  {locale === 'en'
-                    ? `Madanpur Rahmania High School · ${teachers.length} Faculty`
-                    : `মদনপুর রহমানিয়া উচ্চ বিদ্যালয় · ${teachers.length} জন শিক্ষক`}
-                </p>
-                <h2 className="text-2xl sm:text-4xl lg:text-5xl xl:text-[54px] font-normal leading-[1.15] tracking-tight text-white text-balance drop-shadow-[0_2px_12px_rgba(0,0,0,0.5)]">
-                  {locale === 'en'
-                    ? 'Our Esteemed Teachers'
-                    : 'আমাদের সম্মানিত শিক্ষকবৃন্দ'}
                 </h2>
-                <p className="mt-1.5 sm:mt-3.5 max-w-md text-xs sm:text-sm lg:text-base font-light leading-relaxed text-white/85 md:text-white/90 drop-shadow-[0_1px_6px_rgba(0,0,0,0.5)]">
-                  {locale === 'en'
-                    ? 'Our teachers work tirelessly to nurture knowledge, practical skills, and ethical character among every student.'
-                    : 'শিক্ষার্থীদের জ্ঞান, দক্ষতা ও নৈতিক বিকাশে আমাদের শিক্ষকবৃন্দ নিরলসভাবে কাজ করে যাচ্ছেন।'}
-                </p>
               </div>
 
-              {/* Mobile-Only Clean Unobstructed Portrait Stage (Zero Text Over Face) */}
-              <div className="order-2 md:hidden relative -mx-4 sm:-mx-6 mt-3.5 h-[260px] sm:h-[310px] overflow-hidden bg-[#091220]">
-                {teachers.map((teacher, idx) => {
-                  const isActive = idx === safeActiveIndex;
-                  const photoUrl = teacher.photo_url;
-                  const hasUsablePhoto = Boolean(photoUrl && !brokenPhotoIds[teacher.id]);
-                  const displayName = locale === 'en' ? teacher.name_en : teacher.name_bn;
+              {isHighlight && (
+                <Link
+                  href="/teachers"
+                  className="self-start md:self-auto min-h-[40px] inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-amber-300 hover:text-amber-200 transition-colors shrink-0"
+                >
+                  <span>
+                    {locale === 'en'
+                      ? `Explore All ${teachers.length} Faculty`
+                      : `সকল ${teachers.length} জন শিক্ষকের তালিকা`}
+                  </span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              )}
+            </div>
 
-                  return (
-                    <div
-                      key={`mob-bg-${teacher.id}`}
-                      aria-hidden={!isActive}
-                      className={`absolute inset-0 bg-[#091220] transition-opacity duration-700 ease-out motion-reduce:transition-none ${
-                        isActive ? 'opacity-100' : 'opacity-0 pointer-events-none'
-                      }`}
-                    >
-                      {hasUsablePhoto && photoUrl ? (
-                        canOptimizeWithNextImage(photoUrl) ? (
-                          <Image
-                            src={photoUrl}
-                            alt={isActive ? displayName : ''}
-                            fill
-                            sizes="100vw"
-                            priority={idx === 0 || isActive}
-                            loading={idx === 0 || isActive ? 'eager' : 'lazy'}
-                            referrerPolicy="no-referrer"
-                            onError={() => markPhotoBroken(teacher.id)}
-                            className="object-cover object-[50%_12%]"
-                          />
-                        ) : (
-                          <div
-                            role="img"
-                            aria-label={isActive ? displayName : ''}
-                            className="absolute inset-0 bg-cover bg-[position:50%_12%]"
-                            style={{ backgroundImage: `url(${JSON.stringify(photoUrl)})` }}
-                          />
-                        )
-                      ) : (
-                        <div className="absolute inset-0 bg-gradient-to-br from-[#0F2C59] via-[#0B1F3F] to-[#060E1B] flex items-center justify-center">
-                          <div className="flex flex-col items-center justify-center opacity-30 select-none">
-                            <div className="w-24 h-24 rounded-full border border-white/25 flex items-center justify-center mb-3">
-                              <span className="text-3xl font-light tracking-widest text-white">
-                                {formatTeacherInitials(teacher.name_en, teacher.name_bn)}
-                              </span>
-                            </div>
-                            <span className="text-[11px] uppercase tracking-[0.2em] text-white/75">
-                              MRHS Faculty · EIIN 112380
-                            </span>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#091220] via-transparent to-[#091220]/30"
-                />
+            {/* Asymmetric 2-Column Editorial Spotlight (Mobile Centered Portrait + Desktop Split) */}
+            <div className="pt-8 sm:pt-10 grid grid-cols-1 md:grid-cols-12 gap-7 sm:gap-9 lg:gap-12 items-center">
+              {/* Portrait Column (Strict 4:5 Vertical Studio Ratio, Head-Safe) */}
+              <div className="md:col-span-5 lg:col-span-4 flex justify-center md:justify-start">
+                <div className="relative w-48 sm:w-56 md:w-full max-w-[300px] aspect-[4/5] rounded-2xl overflow-hidden border border-white/15 bg-[#0B1F3F] shadow-xl">
+                  {showcaseList.map((teacher, idx) => {
+                    const isActive = idx === safeActiveIndex;
+                    const displayName = locale === 'en' ? teacher.name_en : teacher.name_bn;
+                    return (
+                      <div
+                        key={`spot-${teacher.id}`}
+                        aria-hidden={!isActive}
+                        className={`absolute inset-0 transition-opacity duration-500 ease-out motion-reduce:transition-none ${
+                          isActive ? 'opacity-100' : 'opacity-0 pointer-events-none'
+                        }`}
+                      >
+                        <TeacherPortrait
+                          teacher={teacher}
+                          alt={isActive ? displayName : ''}
+                          sizes="(max-width: 768px) 224px, 300px"
+                          priority={idx === 0 || isActive}
+                          broken={Boolean(brokenPhotoIds[teacher.id])}
+                          onBroken={() => markPhotoBroken(teacher.id)}
+                          initialsClassName="text-4xl"
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
 
-              {/* Right Column: Active Teacher Bio & Credentials */}
+              {/* Bio & Credentials Column (Single Clean Presentation — Zero Duplication) */}
               <div
                 key={activeTeacher.id}
-                className="order-3 mt-2.5 md:mt-0 max-w-full md:max-w-sm lg:max-w-md md:pt-1 text-white animate-teacher-fade-in md:drop-shadow-[0_1px_8px_rgba(0,0,0,0.65)]"
+                className="md:col-span-7 lg:col-span-8 text-center md:text-left animate-teacher-fade-in"
               >
-                <div className="md:hidden mb-2">
-                  <h3 className="text-lg font-semibold text-white leading-snug">
-                    {locale === 'en' ? activeTeacher.name_en : activeTeacher.name_bn}
-                  </h3>
-                  <p className="text-xs font-medium text-sky-300 mt-0.5">
+                <div className="flex flex-wrap items-center justify-center md:justify-start gap-x-2.5 gap-y-1 text-xs font-semibold text-amber-300 mb-2">
+                  <span>
                     {locale === 'en' ? activeTeacher.designation_en : activeTeacher.designation_bn}
-                  </p>
+                  </span>
+                  {activeTeacher.serial_number !== null &&
+                    activeTeacher.serial_number !== undefined && (
+                      <>
+                        <span aria-hidden="true" className="text-white/30">
+                          ·
+                        </span>
+                        <span className="font-mono tabular-nums text-white/65">
+                          #{activeTeacher.serial_number < 10
+                            ? `0${activeTeacher.serial_number}`
+                            : activeTeacher.serial_number}
+                        </span>
+                      </>
+                    )}
                 </div>
 
-                <p className="text-[13px] sm:text-base font-light leading-relaxed text-white/90 md:text-white/95 line-clamp-4">
+                <h3 className="text-2xl sm:text-3xl font-bold text-white tracking-tight leading-snug">
+                  {locale === 'en' ? activeTeacher.name_en : activeTeacher.name_bn}
+                </h3>
+                {activeTeacher.name_en && activeTeacher.name_bn && (
+                  <p className="text-xs sm:text-sm text-slate-300 mt-1">
+                    {locale === 'en' ? activeTeacher.name_bn : activeTeacher.name_en}
+                  </p>
+                )}
+
+                <p className="mt-4 max-w-2xl mx-auto md:mx-0 text-sm sm:text-[15px] text-slate-200/95 leading-relaxed line-clamp-3">
                   {activeMeta.bioText ||
                     (locale === 'en'
-                      ? `${activeTeacher.name_en} serves as ${activeTeacher.designation_en}${activeSubject ? ` in ${activeSubject}` : ''} at Madanpur Rahmania High School.`
-                      : `${activeTeacher.name_bn} মদনপুর রহমানিয়া উচ্চ বিদ্যালয়ে ${activeTeacher.designation_bn}${activeSubject ? ` (${activeSubject})` : ''} হিসেবে দায়িত্ব পালন করছেন।`)}
+                      ? `${activeTeacher.name_en} serves as ${activeTeacher.designation_en}${activeSubject ? ` (${activeSubject})` : ''} at Madanpur Rahmania High School.`
+                      : `${activeTeacher.name_bn} মদনপুর রহমানিয়া উচ্চ বিদ্যালয়ে ${activeTeacher.designation_bn}${activeSubject ? ` (${activeSubject})` : ''} হিসেবে নিষ্ঠার সাথে দায়িত্ব পালন করছেন।`)}
                 </p>
 
-                {/* Clean Unboxed Metadata Lines (Gracefully Omitted When Empty) */}
+                {/* Unboxed Credential Grid (Only Populated Fields Rendered) */}
                 {(activeSubject ||
                   activeDepartment ||
                   activeQualification ||
                   activeMeta.experience ||
                   activeMeta.joiningYear ||
                   activeAssignments) && (
-                  <dl className="mt-3 pt-3 sm:mt-4 sm:pt-3.5 border-t border-white/20 space-y-1.5 text-xs sm:text-[13px] text-white/85">
+                  <dl className="mt-5 pt-4 border-t border-white/15 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2.5 text-left text-xs sm:text-[13px] text-slate-200 max-w-2xl mx-auto md:mx-0">
                     {(activeSubject || activeDepartment) && (
                       <div className="flex items-start gap-2">
-                        <BookOpen className="w-3.5 h-3.5 mt-0.5 text-white/75 shrink-0" />
+                        <BookOpen className="w-3.5 h-3.5 mt-0.5 text-amber-300/80 shrink-0" />
                         <span>
                           {activeSubject}
                           {activeSubject && activeDepartment ? ' · ' : ''}
@@ -639,16 +639,16 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
 
                     {activeQualification && (
                       <div className="flex items-start gap-2">
-                        <GraduationCap className="w-3.5 h-3.5 mt-0.5 text-white/75 shrink-0" />
+                        <GraduationCap className="w-3.5 h-3.5 mt-0.5 text-amber-300/80 shrink-0" />
                         <span>{activeQualification}</span>
                       </div>
                     )}
 
                     {(activeMeta.experience || activeMeta.joiningYear) && (
                       <div className="flex items-start gap-2">
-                        <Calendar className="w-3.5 h-3.5 mt-0.5 text-white/75 shrink-0" />
+                        <Calendar className="w-3.5 h-3.5 mt-0.5 text-amber-300/80 shrink-0" />
                         <span>
-                          {activeMeta.experience ? `${activeMeta.experience}` : ''}
+                          {activeMeta.experience || ''}
                           {activeMeta.experience && activeMeta.joiningYear ? ' · ' : ''}
                           {activeMeta.joiningYear
                             ? locale === 'en'
@@ -660,8 +660,8 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
                     )}
 
                     {activeAssignments && (
-                      <div className="flex items-start gap-2">
-                        <Landmark className="w-3.5 h-3.5 mt-0.5 text-white/75 shrink-0" />
+                      <div className="flex items-start gap-2 sm:col-span-2">
+                        <Landmark className="w-3.5 h-3.5 mt-0.5 text-amber-300/80 shrink-0" />
                         <span>
                           {locale === 'en' ? 'Classes: ' : 'শ্রেণি: '}
                           {activeAssignments}
@@ -671,212 +671,139 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
                   </dl>
                 )}
 
-                <div className="mt-3 sm:mt-4 flex flex-wrap items-center gap-5 text-xs sm:text-sm font-medium">
+                <div className="mt-6 flex flex-wrap items-center justify-center md:justify-start gap-4">
                   <button
                     type="button"
                     onClick={() => setDetailTeacher(activeTeacher)}
-                    className="min-h-[40px] inline-flex items-center gap-1.5 text-white hover:text-white/80 underline underline-offset-4 decoration-white/50 hover:decoration-white transition-colors"
+                    className="min-h-[42px] px-5 py-2.5 rounded-xl bg-white text-[#07162B] hover:bg-amber-300 text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-colors cursor-pointer"
                   >
-                    <Eye className="w-3.5 h-3.5" />
-                    <span>{locale === 'en' ? 'View Full Profile' : 'বিস্তারিত প্রোফাইল'}</span>
+                    <Eye className="w-4 h-4" />
+                    <span>{locale === 'en' ? 'Read Full Profile' : 'বিস্তারিত প্রোফাইল দেখুন'}</span>
                   </button>
-
-                  {isHighlight && (
-                    <Link
-                      href="/teachers"
-                      className="min-h-[40px] inline-flex items-center gap-1.5 text-white/85 hover:text-white transition-colors"
-                    >
-                      <span>
-                        {locale === 'en'
-                          ? `All ${teachers.length} Faculty`
-                          : `সকল ${teachers.length} জন শিক্ষক`}
-                      </span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
-                  )}
                 </div>
               </div>
             </div>
 
-            {/* Bottom Zone: Avatar Selector Row + Meta Footer */}
-            <div className="mt-4 flex flex-col gap-3 sm:gap-4">
-              {/* Circular Avatar Selector Row with Prev/Next Controls */}
-              <div className="flex items-center gap-2">
-                {teachers.length > 1 && (
+            {/* Bottom Portrait Selector Rail */}
+            {showcaseList.length > 1 && (
+              <div className="mt-9 pt-6 border-t border-white/12 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 flex-1 min-w-0">
                   <button
                     type="button"
                     onClick={() => handleStepTeacher(-1)}
                     aria-label={locale === 'en' ? 'Previous teacher' : 'পূর্ববর্তী শিক্ষক'}
-                    className="h-10 w-10 sm:h-11 sm:w-11 rounded-full border border-white/20 bg-white/5 hover:bg-white/15 flex items-center justify-center shrink-0 transition-colors"
+                    className="h-10 w-10 rounded-full border border-white/20 bg-white/5 hover:bg-white/15 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
                   >
                     <ChevronLeft className="w-4 h-4 text-white" />
                   </button>
-                )}
 
-                <div
-                  ref={tablistRef}
-                  role="tablist"
-                  aria-label={locale === 'en' ? 'Select Teacher Profile' : 'শিক্ষক প্রোফাইল নির্বাচন করুন'}
-                  className="flex-1 min-w-0 flex items-center gap-2.5 sm:gap-3 overflow-x-auto pt-1 pb-1.5 px-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                >
-                  {teachers.map((teacher, idx) => {
-                    const isActive = idx === safeActiveIndex;
-                    const photoUrl = teacher.photo_url;
-                    const hasPhoto = Boolean(photoUrl && !brokenPhotoIds[teacher.id]);
-                    const label = locale === 'en' ? teacher.name_en : teacher.name_bn;
-
-                    return (
-                      <button
-                        key={teacher.id}
-                        ref={(el) => {
-                          tabButtonRefs.current[teacher.id] = el;
-                        }}
-                        type="button"
-                        role="tab"
-                        aria-selected={isActive}
-                        aria-label={label}
-                        title={`${label} — ${locale === 'en' ? teacher.designation_en : teacher.designation_bn}`}
-                        onClick={() => setActiveTeacherId(teacher.id)}
-                        className="group relative flex flex-col items-center gap-1.5 shrink-0 focus:outline-none"
-                      >
-                        <span
-                          className={`h-1 w-1 sm:h-1.5 sm:w-1.5 rounded-full bg-white transition-opacity duration-300 motion-reduce:transition-none ${
-                            isActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-50'
-                          }`}
-                        />
-                        <span
-                          className={`relative block h-11 w-11 sm:h-12 sm:w-12 rounded-full overflow-hidden border transition-all duration-300 motion-reduce:transition-none ${
+                  <div
+                    ref={tablistRef}
+                    role="tablist"
+                    aria-label={locale === 'en' ? 'Select Teacher Profile' : 'শিক্ষক নির্বাচন করুন'}
+                    className="flex-1 min-w-0 flex items-center gap-2.5 overflow-x-auto py-1 px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                  >
+                    {showcaseList.map((teacher, idx) => {
+                      const isActive = idx === safeActiveIndex;
+                      const label = locale === 'en' ? teacher.name_en : teacher.name_bn;
+                      return (
+                        <button
+                          key={teacher.id}
+                          ref={(el) => {
+                            tabButtonRefs.current[teacher.id] = el;
+                          }}
+                          type="button"
+                          role="tab"
+                          aria-selected={isActive}
+                          aria-label={label}
+                          title={`${label} — ${locale === 'en' ? teacher.designation_en : teacher.designation_bn}`}
+                          onClick={() => setActiveTeacherId(teacher.id)}
+                          className={`group relative flex items-center gap-2.5 rounded-full pr-3 pl-1 py-1 shrink-0 transition-colors cursor-pointer border ${
                             isActive
-                              ? 'border-white ring-2 ring-white/50 scale-105'
-                              : 'border-white/30 opacity-75 group-hover:opacity-100 group-hover:border-white/70'
+                              ? 'bg-white/12 border-amber-300/70 text-white'
+                              : 'bg-transparent border-white/15 text-white/75 hover:border-white/35 hover:text-white'
                           }`}
                         >
-                          {hasPhoto && photoUrl ? (
-                            canOptimizeWithNextImage(photoUrl) ? (
-                              <Image
-                                src={photoUrl}
-                                alt={label}
-                                fill
-                                sizes="48px"
-                                referrerPolicy="no-referrer"
-                                onError={() => markPhotoBroken(teacher.id)}
-                                className="object-cover object-top"
-                              />
-                            ) : (
-                              <span
-                                className="block w-full h-full bg-cover bg-top"
-                                style={{ backgroundImage: `url(${JSON.stringify(photoUrl)})` }}
-                              />
-                            )
-                          ) : (
-                            <span className="flex h-full w-full items-center justify-center bg-[#0F2C59]/90 text-xs font-medium text-white tracking-wide">
-                              {formatTeacherInitials(teacher.name_en, teacher.name_bn)}
-                            </span>
-                          )}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+                          <span className="relative block h-8 w-8 rounded-full overflow-hidden shrink-0 bg-[#0B1F3F]">
+                            <TeacherPortrait
+                              teacher={teacher}
+                              alt={label}
+                              sizes="32px"
+                              broken={Boolean(brokenPhotoIds[teacher.id])}
+                              onBroken={() => markPhotoBroken(teacher.id)}
+                              initialsClassName="text-[10px]"
+                            />
+                          </span>
+                          <span className="text-xs font-medium whitespace-nowrap max-w-[130px] truncate">
+                            {label}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
 
-                {teachers.length > 1 && (
                   <button
                     type="button"
                     onClick={() => handleStepTeacher(1)}
                     aria-label={locale === 'en' ? 'Next teacher' : 'পরবর্তী শিক্ষক'}
-                    className="h-10 w-10 sm:h-11 sm:w-11 rounded-full border border-white/20 bg-white/5 hover:bg-white/15 flex items-center justify-center shrink-0 transition-colors"
+                    className="h-10 w-10 rounded-full border border-white/20 bg-white/5 hover:bg-white/15 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
                   >
                     <ChevronRight className="w-4 h-4 text-white" />
                   </button>
-                )}
-              </div>
-
-              {/* Editorial Meta Footer */}
-              <div className="border-t border-white/20 pt-3 sm:pt-4 flex flex-wrap items-center justify-between gap-3 sm:gap-4 text-sm font-medium">
-                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-baseline gap-x-6 gap-y-0.5 min-w-0">
-                  <span
-                    key={`name-${activeTeacher.id}`}
-                    className="text-sm sm:text-lg font-medium text-white truncate animate-teacher-fade-in"
-                  >
-                    {locale === 'en' ? activeTeacher.name_en : activeTeacher.name_bn}
-                  </span>
-
-                  <span
-                    key={`des-${activeTeacher.id}`}
-                    className="text-xs sm:text-sm text-white/75 sm:text-white/80 font-normal animate-teacher-fade-only"
-                  >
-                    {locale === 'en' ? activeTeacher.designation_en : activeTeacher.designation_bn}
-                  </span>
-
-                  <span
-                    key={`sub-${activeTeacher.id}`}
-                    className="hidden md:inline text-white/70 font-light animate-teacher-fade-only"
-                  >
-                    {activeSubject ||
-                      activeDepartment ||
-                      activeQualification ||
-                      (locale === 'en'
-                        ? 'Madanpur Rahmania High School'
-                        : 'মদনপুর রহমানিয়া উচ্চ বিদ্যালয়')}
-                  </span>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setDetailTeacher(activeTeacher)}
-                  className="min-h-[40px] inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-white hover:text-white/80 transition-colors shrink-0"
-                >
-                  <span>{locale === 'en' ? 'Profile Details' : 'বিস্তারিত প্রোফাইল'}</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
+                <div className="hidden sm:block text-xs font-mono tabular-nums text-white/60 shrink-0 pl-2">
+                  {safeActiveIndex + 1} / {showcaseList.length}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
       )}
 
       {/* Full Searchable Faculty Directory (Only rendered on dedicated /teachers route) */}
       {!loading && !isHighlight && teachers.length > 0 && (
-        <div className="bg-slate-50 py-14 sm:py-16 border-t border-slate-200">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
+        <div className="bg-[#F8FAFC] py-12 sm:py-16 border-t border-slate-200">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            {/* Directory Controls Header */}
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8 sm:mb-10 pb-6 border-b border-slate-200">
               <div>
-                <div className="flex items-center gap-2 text-xs font-bold text-sky-900 uppercase tracking-wider mb-1.5">
-                  <Users className="w-4 h-4 text-sky-800" />
+                <p className="text-xs font-semibold text-sky-900 tracking-wide mb-1.5 inline-flex items-center gap-1.5">
+                  <Users className="w-3.5 h-3.5 text-sky-800" />
                   <span>
                     {locale === 'en'
-                      ? `Complete Faculty Directory (${teachers.length})`
-                      : `পূর্ণাঙ্গ শিক্ষক ও কর্মকর্তা তালিকা (${teachers.length} জন)`}
+                      ? `Complete Faculty Roster · ${teachers.length} Members`
+                      : `পূর্ণাঙ্গ শিক্ষকমণ্ডলী · মোট ${teachers.length} জন`}
                   </span>
-                </div>
+                </p>
                 <h3 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
                   {locale === 'en'
-                    ? 'Search & Explore All Faculty Profiles'
-                    : 'সকল শিক্ষকের প্রোফাইল খুঁজুন ও দেখুন'}
+                    ? 'Faculty & Academic Staff Directory'
+                    : 'সকল শিক্ষক ও কর্মকর্তার তালিকা'}
                 </h3>
               </div>
 
-              <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
-                <div className="relative w-full sm:min-w-[260px]">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+              <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
+                <div className="relative w-full sm:w-64">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder={
                       locale === 'en'
-                        ? 'Search by name, designation or subject...'
-                        : 'নাম, পদবি বা বিষয় দিয়ে খুঁজুন...'
+                        ? 'Search name, subject or dept...'
+                        : 'নাম, পদবি বা বিষয় খুঁজুন...'
                     }
-                    className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-600 shadow-sm"
+                    className="w-full min-h-[42px] pl-10 pr-4 py-2 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0F2C59]/20 focus:border-[#0F2C59]"
                   />
                 </div>
 
-                <div className="flex w-full sm:w-auto max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden bg-slate-200/80 p-1 rounded-xl text-xs font-semibold text-slate-700 self-start">
+                <div className="flex w-full sm:w-auto overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden bg-slate-200/75 p-1 rounded-xl text-xs font-semibold text-slate-700 self-start">
                   <button
                     type="button"
                     onClick={() => setDesignationFilter('all')}
-                    className={`flex-1 sm:flex-none px-3 py-1.5 min-h-[36px] rounded-lg transition-all whitespace-nowrap shrink-0 tabular-nums ${
+                    className={`flex-1 sm:flex-none px-3.5 py-2 min-h-[36px] rounded-lg transition-colors whitespace-nowrap shrink-0 tabular-nums cursor-pointer ${
                       designationFilter === 'all'
                         ? 'bg-white text-slate-900 shadow-sm font-bold'
                         : 'hover:text-slate-900'
@@ -887,7 +814,7 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
                   <button
                     type="button"
                     onClick={() => setDesignationFilter('head')}
-                    className={`flex-1 sm:flex-none px-3 py-1.5 min-h-[36px] rounded-lg transition-all whitespace-nowrap shrink-0 tabular-nums ${
+                    className={`flex-1 sm:flex-none px-3.5 py-2 min-h-[36px] rounded-lg transition-colors whitespace-nowrap shrink-0 tabular-nums cursor-pointer ${
                       designationFilter === 'head'
                         ? 'bg-white text-slate-900 shadow-sm font-bold'
                         : 'hover:text-slate-900'
@@ -898,7 +825,7 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
                   <button
                     type="button"
                     onClick={() => setDesignationFilter('assistant')}
-                    className={`flex-1 sm:flex-none px-3 py-1.5 min-h-[36px] rounded-lg transition-all whitespace-nowrap shrink-0 tabular-nums ${
+                    className={`flex-1 sm:flex-none px-3.5 py-2 min-h-[36px] rounded-lg transition-colors whitespace-nowrap shrink-0 tabular-nums cursor-pointer ${
                       designationFilter === 'assistant'
                         ? 'bg-white text-slate-900 shadow-sm font-bold'
                         : 'hover:text-slate-900'
@@ -913,231 +840,338 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
             </div>
 
             {filteredTeachers.length === 0 ? (
-              <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center text-slate-500 text-sm">
+              <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center text-slate-600 text-sm">
                 {locale === 'en'
                   ? 'No teachers matched your search criteria.'
                   : 'অনুসন্ধান অনুযায়ী কোনো শিক্ষকের তথ্য পাওয়া যায়নি।'}
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {filteredTeachers.map((teacher) => {
-                  const meta = parseTeacherProfileMeta(teacher);
-                  const subjectText = getTeacherSubject(teacher, locale);
-                  const departmentText = getTeacherDepartment(teacher);
-                  const qualificationText = getTeacherQualification(teacher, locale);
-                  const hasPhoto = Boolean(teacher.photo_url && !brokenPhotoIds[teacher.id]);
-                  const isCurrentlyShowcased = activeTeacher?.id === teacher.id;
-
-                  return (
-                    <article
-                      key={`dir-${teacher.id}`}
-                      className={`bg-white border rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-all duration-300 flex flex-col justify-between ${
-                        isCurrentlyShowcased ? 'border-sky-600 ring-1 ring-sky-500/30' : 'border-slate-200'
-                      }`}
-                    >
-                      <div>
-                        <div className="relative w-full h-64 bg-gradient-to-br from-[#0F2C59] to-[#0B1F3F] overflow-hidden">
-                          {hasPhoto && teacher.photo_url ? (
-                            canOptimizeWithNextImage(teacher.photo_url) ? (
-                              <Image
-                                src={teacher.photo_url}
-                                alt={locale === 'en' ? teacher.name_en : teacher.name_bn}
-                                fill
-                                sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                                referrerPolicy="no-referrer"
-                                onError={() => markPhotoBroken(teacher.id)}
-                                className="object-cover object-[50%_14%]"
-                              />
-                            ) : (
-                              <div
-                                role="img"
-                                aria-label={locale === 'en' ? teacher.name_en : teacher.name_bn}
-                                className="w-full h-full bg-cover bg-top"
-                                style={{ backgroundImage: `url(${JSON.stringify(teacher.photo_url)})` }}
-                              />
-                            )
-                          ) : (
-                            <div className="w-full h-full flex flex-col items-center justify-center text-white/80">
-                              <div className="w-20 h-20 rounded-full border border-white/25 bg-white/10 flex items-center justify-center mb-2">
-                                <User className="w-9 h-9 text-white/80" />
-                              </div>
-                              <span className="text-[11px] text-white/60">
-                                {locale === 'en' ? 'MRHS Faculty' : 'সম্মানিত শিক্ষক'}
-                              </span>
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="p-5 sm:p-6">
-                          <div className="text-xs font-semibold text-sky-800 mb-1">
-                            {locale === 'en' ? teacher.designation_en : teacher.designation_bn}
-                          </div>
-                          <h4 className="font-bold text-slate-900 text-lg leading-snug">
-                            {teacher.name_bn}
-                          </h4>
-                          <div className="text-xs text-slate-500 font-sans mt-0.5">
-                            {teacher.name_en}
-                          </div>
-
-                          {meta.bioText && (
-                            <p className="mt-3 text-xs text-slate-600 leading-relaxed line-clamp-2">
-                              {meta.bioText}
-                            </p>
-                          )}
-
-                          {(subjectText || departmentText || qualificationText || meta.experience) && (
-                            <dl className="mt-4 pt-3.5 border-t border-slate-100 space-y-1.5 text-xs text-slate-600">
-                              {subjectText && (
-                                <div className="flex items-start gap-2">
-                                  <BookOpen className="w-3.5 h-3.5 text-sky-700 mt-0.5 shrink-0" />
-                                  <span>
-                                    <strong className="text-slate-800">{subjectText}</strong>
-                                    {departmentText ? ` · ${departmentText}` : ''}
-                                  </span>
-                                </div>
-                              )}
-                              {!subjectText && departmentText && (
-                                <div className="flex items-start gap-2">
-                                  <Landmark className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0" />
-                                  <span>{departmentText}</span>
-                                </div>
-                              )}
-                              {qualificationText && (
-                                <div className="flex items-start gap-2">
-                                  <GraduationCap className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0" />
-                                  <span>{qualificationText}</span>
-                                </div>
-                              )}
-                              {meta.experience && (
-                                <div className="flex items-start gap-2">
-                                  <Award className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0" />
-                                  <span>{meta.experience}</span>
-                                </div>
-                              )}
-                            </dl>
-                          )}
-                        </div>
+              <div className="space-y-6">
+                {/* Elevated Head Teacher Feature Row */}
+                {featuredHeadInDirectory && (
+                  <article className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-5 sm:gap-6">
+                      <div className="relative w-24 h-28 sm:w-28 sm:h-36 rounded-xl overflow-hidden border border-slate-200 bg-[#0F2C59] shrink-0 mx-auto sm:mx-0">
+                        <TeacherPortrait
+                          teacher={featuredHeadInDirectory}
+                          alt={
+                            locale === 'en'
+                              ? featuredHeadInDirectory.name_en
+                              : featuredHeadInDirectory.name_bn
+                          }
+                          sizes="112px"
+                          broken={Boolean(brokenPhotoIds[featuredHeadInDirectory.id])}
+                          onBroken={() => markPhotoBroken(featuredHeadInDirectory.id)}
+                          initialsClassName="text-2xl"
+                        />
                       </div>
 
-                      <div className="bg-slate-50/80 px-5 py-2.5 border-t border-slate-100 flex items-center justify-between gap-3 text-xs">
+                      <div className="flex-1 min-w-0 text-center sm:text-left">
+                        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 text-xs font-semibold text-sky-900 mb-1">
+                          <span>
+                            {locale === 'en'
+                              ? featuredHeadInDirectory.designation_en
+                              : featuredHeadInDirectory.designation_bn}
+                          </span>
+                          <span aria-hidden="true" className="text-slate-300">
+                            ·
+                          </span>
+                          <span className="text-slate-500 font-normal">
+                            {locale === 'en' ? 'School Leadership' : 'প্রাতিষ্ঠানিক নেতৃত্ব'}
+                          </span>
+                        </div>
+
+                        <h4 className="text-xl sm:text-2xl font-bold text-slate-900 leading-snug">
+                          {featuredHeadInDirectory.name_bn}
+                        </h4>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          {featuredHeadInDirectory.name_en}
+                        </p>
+
+                        {(() => {
+                          const headMeta = parseTeacherProfileMeta(featuredHeadInDirectory);
+                          const headQual = getTeacherQualification(featuredHeadInDirectory, locale);
+                          const headSub = getTeacherSubject(featuredHeadInDirectory, locale);
+                          return (
+                            <>
+                              {headMeta.bioText && (
+                                <p className="mt-2.5 text-xs sm:text-sm text-slate-600 leading-relaxed line-clamp-2 max-w-2xl mx-auto sm:mx-0">
+                                  {headMeta.bioText}
+                                </p>
+                              )}
+                              <div className="mt-3 flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-1.5 text-xs text-slate-600">
+                                {headQual && (
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <GraduationCap className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                    <span>{headQual}</span>
+                                  </span>
+                                )}
+                                {headSub && (
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <BookOpen className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                    <span>{headSub}</span>
+                                  </span>
+                                )}
+                                {headMeta.experience && (
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <Award className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                    <span>{headMeta.experience}</span>
+                                  </span>
+                                )}
+                              </div>
+                            </>
+                          );
+                        })()}
+                      </div>
+
+                      <div className="flex sm:flex-col items-center sm:items-end justify-center gap-2.5 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
                         <button
                           type="button"
-                          onClick={() => handleSelectShowcaseTeacher(teacher.id)}
-                          className="min-h-[38px] inline-flex items-center font-semibold text-sky-800 hover:text-sky-950 transition-colors"
+                          onClick={() => setDetailTeacher(featuredHeadInDirectory)}
+                          className="min-h-[40px] px-4 py-2 rounded-xl bg-[#0F2C59] hover:bg-[#163e7c] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                         >
-                          {locale === 'en' ? 'Show in Showcase' : 'শোকেসে দেখুন'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDetailTeacher(teacher)}
-                          className="min-h-[38px] inline-flex items-center gap-1 font-semibold text-slate-700 hover:text-slate-950 transition-colors"
-                        >
-                          <span>{locale === 'en' ? 'Details' : 'বিস্তারিত'}</span>
+                          <span>{locale === 'en' ? 'View Profile' : 'বিস্তারিত প্রোফাইল'}</span>
                           <ArrowRight className="w-3.5 h-3.5" />
                         </button>
                       </div>
-                    </article>
-                  );
-                })}
+                    </div>
+                  </article>
+                )}
+
+                {/* Uniform Compact Editorial Cards Grid (Portrait Thumbnail on Left — Zero Giant Empty Boxes) */}
+                {directoryGridTeachers.length > 0 && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+                    {directoryGridTeachers.map((teacher) => {
+                      const meta = parseTeacherProfileMeta(teacher);
+                      const subjectText = getTeacherSubject(teacher, locale);
+                      const departmentText = getTeacherDepartment(teacher);
+                      const qualificationText = getTeacherQualification(teacher, locale);
+                      const isCurrentlyShowcased = activeTeacher?.id === teacher.id;
+                      const serialLabel =
+                        teacher.serial_number !== null && teacher.serial_number !== undefined
+                          ? `#${teacher.serial_number < 10 ? `0${teacher.serial_number}` : teacher.serial_number}`
+                          : null;
+
+                      return (
+                        <article
+                          key={`dir-${teacher.id}`}
+                          className={`bg-white border rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-shadow duration-200 hover:shadow-md ${
+                            isCurrentlyShowcased
+                              ? 'border-[#0F2C59] ring-1 ring-[#0F2C59]/20'
+                              : 'border-slate-200'
+                          }`}
+                        >
+                          <div>
+                            {/* Compact Identity Header: 4:5 Portrait/Monogram + Name/Designation */}
+                            <div className="flex items-start gap-3.5">
+                              <div className="relative w-16 h-20 sm:w-[72px] sm:h-[90px] rounded-xl overflow-hidden border border-slate-200 bg-[#0F2C59] shrink-0">
+                                <TeacherPortrait
+                                  teacher={teacher}
+                                  alt={locale === 'en' ? teacher.name_en : teacher.name_bn}
+                                  sizes="72px"
+                                  broken={Boolean(brokenPhotoIds[teacher.id])}
+                                  onBroken={() => markPhotoBroken(teacher.id)}
+                                  initialsClassName="text-lg"
+                                />
+                              </div>
+
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center justify-between gap-2 mb-0.5">
+                                  <span className="text-[11px] font-semibold text-sky-900 truncate">
+                                    {locale === 'en'
+                                      ? teacher.designation_en
+                                      : teacher.designation_bn}
+                                  </span>
+                                  {serialLabel && (
+                                    <span className="text-[11px] font-mono tabular-nums text-slate-400 shrink-0">
+                                      {serialLabel}
+                                    </span>
+                                  )}
+                                </div>
+
+                                <h4 className="font-bold text-slate-900 text-base leading-snug">
+                                  {teacher.name_bn}
+                                </h4>
+                                <p className="text-xs text-slate-500 mt-0.5 truncate">
+                                  {teacher.name_en}
+                                </p>
+
+                                {(subjectText || departmentText) && (
+                                  <p className="mt-2 text-xs text-slate-700 font-medium truncate">
+                                    {subjectText || departmentText}
+                                    {subjectText && departmentText ? ` · ${departmentText}` : ''}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Optional Clean Bio & Academic Details */}
+                            {(meta.bioText || qualificationText || meta.experience) && (
+                              <div className="mt-3.5 pt-3 border-t border-slate-100 space-y-2">
+                                {meta.bioText && (
+                                  <p className="text-xs text-slate-600 leading-relaxed line-clamp-2">
+                                    {meta.bioText}
+                                  </p>
+                                )}
+
+                                {(qualificationText || meta.experience) && (
+                                  <div className="space-y-1 text-xs text-slate-600">
+                                    {qualificationText && (
+                                      <div className="flex items-start gap-1.5">
+                                        <GraduationCap className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0" />
+                                        <span className="line-clamp-1">{qualificationText}</span>
+                                      </div>
+                                    )}
+                                    {meta.experience && (
+                                      <div className="flex items-start gap-1.5">
+                                        <Award className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0" />
+                                        <span className="line-clamp-1">{meta.experience}</span>
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Card Footer Actions */}
+                          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+                            <button
+                              type="button"
+                              onClick={() => handleSelectShowcaseTeacher(teacher.id)}
+                              className="min-h-[36px] inline-flex items-center font-medium text-slate-500 hover:text-[#0F2C59] transition-colors cursor-pointer"
+                            >
+                              {locale === 'en' ? 'Spotlight' : 'শোকেসে দেখুন'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDetailTeacher(teacher)}
+                              className="min-h-[36px] inline-flex items-center gap-1 font-semibold text-[#0F2C59] hover:text-sky-800 transition-colors cursor-pointer"
+                            >
+                              <span>{locale === 'en' ? 'Details' : 'বিস্তারিত'}</span>
+                              <ArrowRight className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
           </div>
         </div>
       )}
 
-      {/* Teacher Profile Detail Modal (Public-safe fields only; phone/mobile never exposed) */}
+      {/* Overflow-Proof Editorial Profile Detail Modal */}
       {detailTeacher && (
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="teacher-detail-modal-title"
           onClick={() => setDetailTeacher(null)}
-          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto"
+          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white text-slate-900 rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl border border-slate-200 my-4 sm:my-auto"
+            className="bg-white text-slate-900 rounded-2xl max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200"
           >
-            <div className="flex flex-col sm:flex-row">
-              {/* Modal Portrait Column */}
-              <div className="relative w-full sm:w-64 h-60 sm:h-auto min-h-[240px] bg-[#0B1F3F] shrink-0">
-                {detailTeacher.photo_url && !brokenPhotoIds[detailTeacher.id] ? (
-                  canOptimizeWithNextImage(detailTeacher.photo_url) ? (
-                    <Image
-                      src={detailTeacher.photo_url}
-                      alt={locale === 'en' ? detailTeacher.name_en : detailTeacher.name_bn}
-                      fill
-                      sizes="256px"
-                      referrerPolicy="no-referrer"
-                      onError={() => markPhotoBroken(detailTeacher.id)}
-                      className="object-cover object-[50%_14%]"
-                    />
-                  ) : (
-                    <div
-                      role="img"
-                      aria-label={locale === 'en' ? detailTeacher.name_en : detailTeacher.name_bn}
-                      className="w-full h-full bg-cover bg-[position:50%_14%]"
-                      style={{ backgroundImage: `url(${JSON.stringify(detailTeacher.photo_url)})` }}
-                    />
-                  )
-                ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center text-white/85 p-6">
-                    <div className="w-20 h-20 rounded-full border border-white/25 bg-white/10 flex items-center justify-center mb-3 text-xl font-semibold">
-                      {formatTeacherInitials(detailTeacher.name_en, detailTeacher.name_bn)}
-                    </div>
-                    <span className="text-xs text-white/70 text-center">
-                      {locale === 'en' ? detailTeacher.designation_en : detailTeacher.designation_bn}
-                    </span>
-                  </div>
+            {/* Pinned Identity Header (Portrait Never Stretches) */}
+            <div className="flex items-start gap-4 sm:gap-5 p-5 sm:p-6 bg-slate-50/90 border-b border-slate-200 shrink-0">
+              <div className="relative w-20 h-24 sm:w-24 sm:h-[120px] rounded-xl overflow-hidden border border-slate-200 bg-[#0F2C59] shrink-0">
+                <TeacherPortrait
+                  teacher={detailTeacher}
+                  alt={locale === 'en' ? detailTeacher.name_en : detailTeacher.name_bn}
+                  sizes="96px"
+                  broken={Boolean(brokenPhotoIds[detailTeacher.id])}
+                  onBroken={() => markPhotoBroken(detailTeacher.id)}
+                  initialsClassName="text-2xl"
+                />
+              </div>
+
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-semibold text-sky-900">
+                  {locale === 'en'
+                    ? detailTeacher.designation_en
+                    : detailTeacher.designation_bn}
+                </p>
+                <h3
+                  id="teacher-detail-modal-title"
+                  className="text-xl sm:text-2xl font-bold text-slate-900 mt-0.5 leading-snug"
+                >
+                  {detailTeacher.name_bn}
+                </h3>
+                {detailTeacher.name_en && (
+                  <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                    {detailTeacher.name_en}
+                  </p>
                 )}
               </div>
 
-              {/* Modal Body */}
-              <div className="flex-1 p-5 sm:p-7 space-y-4">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <p className="text-xs font-semibold text-sky-800 uppercase tracking-wider">
-                      {locale === 'en'
-                        ? detailTeacher.designation_en
-                        : detailTeacher.designation_bn}
-                    </p>
-                    <h3
-                      id="teacher-detail-modal-title"
-                      className="text-xl sm:text-2xl font-bold text-slate-900 mt-1"
-                    >
-                      {detailTeacher.name_bn}
-                    </h3>
-                    <p className="text-xs text-slate-500 font-sans mt-0.5">
-                      {detailTeacher.name_en}
-                    </p>
-                  </div>
+              <button
+                type="button"
+                onClick={() => setDetailTeacher(null)}
+                aria-label={locale === 'en' ? 'Close profile modal' : 'বন্ধ করুন'}
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-800 hover:bg-slate-200/70 transition-colors shrink-0 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setDetailTeacher(null)}
-                    aria-label={locale === 'en' ? 'Close profile modal' : 'বন্ধ করুন'}
-                    className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors shrink-0"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-
-                <p className="text-sm text-slate-600 leading-relaxed">
-                  {detailMeta.bioText ||
+            {/* Scrollable Body (Long Bios Auto-Collapse Cleanly) */}
+            <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+              <div>
+                <p
+                  className={`max-w-prose text-sm text-slate-700 leading-relaxed whitespace-pre-line ${
+                    isDetailBioLong && expandedBioTeacherId !== detailTeacher.id
+                      ? 'line-clamp-4'
+                      : ''
+                  }`}
+                >
+                  {detailBioRaw ||
                     (locale === 'en'
                       ? `${detailTeacher.name_en} serves as ${detailTeacher.designation_en} at Madanpur Rahmania High School.`
                       : `${detailTeacher.name_bn} মদনপুর রহমানিয়া উচ্চ বিদ্যালয়ে ${detailTeacher.designation_bn} হিসেবে দায়িত্ব পালন করছেন।`)}
                 </p>
 
-                <dl className="pt-3 border-t border-slate-100 space-y-2.5 text-xs sm:text-[13px] text-slate-700">
+                {isDetailBioLong && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandedBioTeacherId((prev) =>
+                        prev === detailTeacher.id ? null : detailTeacher.id
+                      )
+                    }
+                    className="mt-2 text-xs font-semibold text-[#0F2C59] hover:text-sky-800 underline underline-offset-4 cursor-pointer"
+                  >
+                    {expandedBioTeacherId === detailTeacher.id
+                      ? locale === 'en'
+                        ? 'Show less'
+                        : 'সংক্ষিপ্ত করুন'
+                      : locale === 'en'
+                        ? 'Read full biography'
+                        : 'পুরো বায়ো পড়ুন'}
+                  </button>
+                )}
+              </div>
+
+              {(getTeacherDepartment(detailTeacher) ||
+                getTeacherSubject(detailTeacher, locale) ||
+                detailTeacher.qualification_bn ||
+                detailTeacher.qualification_en ||
+                detailMeta.experience ||
+                detailMeta.joiningYear ||
+                (detailTeacher.assigned_classes && detailTeacher.assigned_classes.length > 0) ||
+                detailTeacher.email) && (
+                <dl className="bg-slate-50/80 border border-slate-200/80 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs sm:text-[13px] text-slate-700">
                   {getTeacherDepartment(detailTeacher) && (
                     <div className="flex items-start gap-2.5">
                       <Landmark className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
                       <div>
-                        <dt className="inline text-slate-500">
-                          {locale === 'en' ? 'Department: ' : 'বিভাগ: '}
+                        <dt className="text-slate-500 text-[11px]">
+                          {locale === 'en' ? 'Department' : 'বিভাগ'}
                         </dt>
-                        <dd className="inline font-semibold text-slate-900">
+                        <dd className="font-semibold text-slate-900 mt-0.5">
                           {getTeacherDepartment(detailTeacher)}
                         </dd>
                       </div>
@@ -1146,12 +1180,12 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
 
                   {getTeacherSubject(detailTeacher, locale) && (
                     <div className="flex items-start gap-2.5">
-                      <BookOpen className="w-4 h-4 text-sky-700 mt-0.5 shrink-0" />
+                      <BookOpen className="w-4 h-4 text-sky-800 mt-0.5 shrink-0" />
                       <div>
-                        <dt className="inline text-slate-500">
-                          {locale === 'en' ? 'Subject: ' : 'পাঠদানের বিষয়: '}
+                        <dt className="text-slate-500 text-[11px]">
+                          {locale === 'en' ? 'Teaching Subject' : 'পাঠদানের বিষয়'}
                         </dt>
-                        <dd className="inline font-semibold text-slate-900">
+                        <dd className="font-semibold text-slate-900 mt-0.5">
                           {getTeacherSubject(detailTeacher, locale)}
                         </dd>
                       </div>
@@ -1162,10 +1196,10 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
                     <div className="flex items-start gap-2.5">
                       <GraduationCap className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
                       <div>
-                        <dt className="inline text-slate-500">
-                          {locale === 'en' ? 'Qualification: ' : 'শিক্ষাগত যোগ্যতা: '}
+                        <dt className="text-slate-500 text-[11px]">
+                          {locale === 'en' ? 'Qualification' : 'শিক্ষাগত যোগ্যতা'}
                         </dt>
-                        <dd className="inline font-semibold text-slate-900">
+                        <dd className="font-semibold text-slate-900 mt-0.5">
                           {detailTeacher.qualification_bn && detailTeacher.qualification_en
                             ? `${detailTeacher.qualification_bn} (${detailTeacher.qualification_en})`
                             : detailTeacher.qualification_bn || detailTeacher.qualification_en}
@@ -1178,10 +1212,10 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
                     <div className="flex items-start gap-2.5">
                       <Award className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
                       <div>
-                        <dt className="inline text-slate-500">
-                          {locale === 'en' ? 'Experience: ' : 'অভিজ্ঞতা: '}
+                        <dt className="text-slate-500 text-[11px]">
+                          {locale === 'en' ? 'Experience' : 'অভিজ্ঞতা'}
                         </dt>
-                        <dd className="inline font-semibold text-slate-900">
+                        <dd className="font-semibold text-slate-900 mt-0.5">
                           {detailMeta.experience}
                         </dd>
                       </div>
@@ -1192,26 +1226,45 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
                     <div className="flex items-start gap-2.5">
                       <Calendar className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
                       <div>
-                        <dt className="inline text-slate-500">
-                          {locale === 'en' ? 'Joining Year: ' : 'যোগদানের সাল: '}
+                        <dt className="text-slate-500 text-[11px]">
+                          {locale === 'en' ? 'Joining Year' : 'যোগদানের সাল'}
                         </dt>
-                        <dd className="inline font-semibold text-slate-900">
+                        <dd className="font-semibold text-slate-900 mt-0.5">
                           {detailMeta.joiningYear}
                         </dd>
                       </div>
                     </div>
                   )}
 
-                  {detailTeacher.assigned_classes && detailTeacher.assigned_classes.length > 0 && (
+                  {detailTeacher.email && (
                     <div className="flex items-start gap-2.5">
+                      <Mail className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
+                      <div className="min-w-0">
+                        <dt className="text-slate-500 text-[11px]">
+                          {locale === 'en' ? 'Official Email' : 'অফিসিয়াল ইমেইল'}
+                        </dt>
+                        <dd className="font-medium text-slate-900 mt-0.5 truncate">
+                          <a
+                            href={`mailto:${detailTeacher.email}`}
+                            className="hover:underline text-sky-800"
+                          >
+                            {detailTeacher.email}
+                          </a>
+                        </dd>
+                      </div>
+                    </div>
+                  )}
+
+                  {detailTeacher.assigned_classes && detailTeacher.assigned_classes.length > 0 && (
+                    <div className="flex items-start gap-2.5 sm:col-span-2 pt-2 border-t border-slate-200/70">
                       <Users className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
                       <div>
-                        <dt className="block text-slate-500 mb-1">
-                          {locale === 'en' ? 'Assigned Classes & Subjects:' : 'নির্ধারিত শ্রেণি ও বিষয়:'}
+                        <dt className="text-slate-500 text-[11px] mb-1">
+                          {locale === 'en' ? 'Assigned Classes & Subjects' : 'নির্ধারিত শ্রেণি ও বিষয়'}
                         </dt>
-                        <dd className="space-y-1">
+                        <dd className="space-y-1 text-slate-800 font-medium">
                           {detailTeacher.assigned_classes.map((cls, cIdx) => (
-                            <div key={cIdx} className="text-slate-800 font-medium">
+                            <div key={cIdx}>
                               {locale === 'en' ? cls.class_name_en : cls.class_name_bn}
                               {cls.section_name_bn ? ` (${cls.section_name_bn})` : ''}
                               {cls.subject_name_bn || cls.subject_name_en
@@ -1223,35 +1276,28 @@ export function TeachersSection({ isHighlight = false }: TeachersSectionProps) {
                       </div>
                     </div>
                   )}
-
-                  {detailTeacher.email && (
-                    <div className="flex items-start gap-2.5">
-                      <Mail className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
-                      <div>
-                        <dt className="inline text-slate-500">
-                          {locale === 'en' ? 'Official Email: ' : 'অফিসিয়াল ইমেইল: '}
-                        </dt>
-                        <dd className="inline font-medium text-slate-900">
-                          <a
-                            href={`mailto:${detailTeacher.email}`}
-                            className="hover:underline text-sky-800"
-                          >
-                            {detailTeacher.email}
-                          </a>
-                        </dd>
-                      </div>
-                    </div>
-                  )}
                 </dl>
+              )}
+            </div>
 
-                <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                  <span className="inline-flex items-center gap-1.5 text-emerald-700 font-medium">
-                    <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                    <span>{locale === 'en' ? 'Verified School Faculty' : 'যাচাইকৃত শিক্ষক'}</span>
-                  </span>
-                  <span className="font-mono tabular-nums">EIIN 112380</span>
-                </div>
-              </div>
+            {/* Sticky Modal Footer */}
+            <div className="px-5 sm:px-6 py-3.5 border-t border-slate-200 bg-white flex items-center justify-between gap-3 text-xs shrink-0">
+              <span className="inline-flex items-center gap-1.5 text-emerald-700 font-medium">
+                <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>
+                  {locale === 'en'
+                    ? 'Verified Faculty · EIIN 112380'
+                    : 'যাচাইকৃত শিক্ষক · EIIN 112380'}
+                </span>
+              </span>
+
+              <button
+                type="button"
+                onClick={() => setDetailTeacher(null)}
+                className="min-h-[38px] px-4 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold transition-colors cursor-pointer"
+              >
+                {locale === 'en' ? 'Close' : 'বন্ধ করুন'}
+              </button>
             </div>
           </div>
         </div>

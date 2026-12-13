@@ -1,4 +1,5 @@
 export const TEACHER_META_PREFIX = '__MRHS_TEACHER_META__:';
+export const TEACHER_BIO_MAX_LENGTH = 320;
 
 export interface TeacherPublicAssignment {
   class_name_bn: string;

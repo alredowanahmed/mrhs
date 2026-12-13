@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createServiceRoleClient, isSupabaseServiceConfigured } from '@/lib/supabase/admin';
 import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
-import { parseTeacherProfileMeta } from '@/lib/data/teacher-profile';
+import {
+  parseTeacherProfileMeta,
+  TEACHER_BIO_MAX_LENGTH,
+} from '@/lib/data/teacher-profile';
 import {
   extractBearerToken,
   sanitizeSafeImageUrl,
@@ -33,7 +36,15 @@ const SubmitTeacherProfileSchema = z.object({
     }),
   experience: z.string().trim().max(100).optional().nullable(),
   joining_year: z.string().trim().max(20).optional().nullable(),
-  bio: z.string().trim().max(1500).optional().nullable(),
+  bio: z
+    .string()
+    .trim()
+    .max(
+      TEACHER_BIO_MAX_LENGTH,
+      `সংক্ষিপ্ত পরিচিতি (Bio) সর্বোচ্চ ${TEACHER_BIO_MAX_LENGTH} অক্ষরের মধ্যে রাখুন।`
+    )
+    .optional()
+    .nullable(),
   photo_url: z.string().trim().max(1000).optional().nullable(),
   teacher_note: z.string().trim().max(500).optional().nullable(),
 });

@@ -28,6 +28,7 @@ import {
   buildTeacherBioWithMeta,
   canOptimizeWithNextImage,
   parseTeacherProfileMeta,
+  TEACHER_BIO_MAX_LENGTH,
 } from '@/lib/data/teacher-profile';
 import { GALLERY_CATEGORIES } from '@/components/GallerySection';
 import { useAdminPortal } from '../AdminPortalContext';
@@ -345,12 +346,18 @@ export function AdminCmsModals() {
               </div>
 
               <div>
-                <label className={erpLabel}>সংক্ষিপ্ত পরিচিতি / পেশাগত বিবরণ (Bio)</label>
+                <div className="flex items-center justify-between gap-2">
+                  <label className={erpLabel}>সংক্ষিপ্ত পরিচিতি / পেশাগত বিবরণ (Bio)</label>
+                  <span className="text-[11px] font-mono tabular-nums text-[#64748B]">
+                    {teacherForm.bio.length}/{TEACHER_BIO_MAX_LENGTH}
+                  </span>
+                </div>
                 <textarea
                   rows={3}
+                  maxLength={TEACHER_BIO_MAX_LENGTH}
                   value={teacherForm.bio}
                   onChange={(e) => setTeacherForm({ ...teacherForm, bio: e.target.value })}
-                  placeholder="শিক্ষকের পাঠদান, একাডেমিক নেতৃত্ব ও পেশাগত পরিচিতি..."
+                  placeholder="২–৩ বাক্যে সংক্ষিপ্ত পাঠদান অভিজ্ঞতা ও পরিচিতি..."
                   className={erpTextarea}
                 />
               </div>
@@ -651,9 +658,15 @@ export function AdminCmsModals() {
               </div>
 
               <div>
-                <label className={erpLabel}>সংক্ষিপ্ত পরিচিতি / পেশাগত বিবরণ (Bio)</label>
+                <div className="flex items-center justify-between gap-2">
+                  <label className={erpLabel}>সংক্ষিপ্ত পরিচিতি / পেশাগত বিবরণ (Bio)</label>
+                  <span className="text-[11px] font-mono tabular-nums text-[#64748B]">
+                    {(editMeta.bioText || '').length}/{TEACHER_BIO_MAX_LENGTH}
+                  </span>
+                </div>
                 <textarea
                   rows={3}
+                  maxLength={TEACHER_BIO_MAX_LENGTH}
                   value={editMeta.bioText || ''}
                   onChange={(e) =>
                     setEditingTeacher({
@@ -665,7 +678,7 @@ export function AdminCmsModals() {
                       }),
                     })
                   }
-                  placeholder="শিক্ষকের পাঠদান, একাডেমিক নেতৃত্ব ও পেশাগত পরিচিতি..."
+                  placeholder="২–৩ বাক্যে সংক্ষিপ্ত পাঠদান অভিজ্ঞতা ও পরিচিতি..."
                   className={erpTextarea}
                 />
               </div>

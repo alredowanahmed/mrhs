@@ -83,17 +83,18 @@ This document lists all verified features, user roles, public and administrative
 - **Source**: `src/components/TeachersSection.tsx`, `src/lib/data/teacher-profile.ts`, `src/app/teachers/page.tsx`, `src/app/api/public-data/route.ts`, `src/components/erp/cms/AdminCmsModals.tsx`
 - **Details**:
   - Fetches active and published teachers dynamically from Supabase `teachers` table (`is_active !== false && is_published !== false`) ordered by `display_order` and `serial_number`, with zero hardcoded teachers or stock photos.
-  - Renders a responsive animated editorial Teacher Showcase (`#teachers-showcase`) with stacked portrait layers (`700ms` opacity crossfade) — using a dedicated unobstructed portrait stage above the active teacher biography on mobile (`< md`) and a full-bleed center-framed portrait backdrop on desktop (`md+`) — plus Prev/Next stepping controls, auto-centered circular avatar picker, and meta footer with `"বিস্তারিত প্রোফাইল"` modal trigger.
+  - Renders a clean 2-column editorial Faculty Spotlight (`#teachers-showcase`, strict `4:5` portrait framing with zero text overlaid on faces, zero mobile name/CTA duplication, prioritizing photo-backed profiles in the switcher rail while allowing any directory member to be spotlighted).
   - Enriches teachers server-side via `/api/public-data?table=teachers` with non-PII current-session `assigned_classes` & subjects when service-role credentials are available, while stripping personal phone numbers (`phone`, `mobile_number`) and `user_id` from all public responses.
-  - On `/teachers` (`isHighlight={false}`), renders the complete searchable and filterable faculty directory below the showcase with quick `"শোকেসে দেখুন"` showcase jump and full profile detail modal.
-  - Admin CMS Add/Edit Teacher modals support biography (`bio`), English/Bangla qualifications, experience, joining year, official email, designation presets/custom text, photo upload/URL, active/published toggles, and instant realtime sync.
+  - On `/teachers` (`isHighlight={false}`), renders an elevated Head Teacher feature banner alongside a uniform compact portrait-thumbnail directory grid (replacing tall empty boxes with crisp monogram/portrait frames) plus an overflow-proof scrollable Detail Modal (`max-h-[88vh]`) with collapsible `"পুরো বায়ো পড়ুন"` toggle for long biographies.
+  - Admin CMS Add/Edit Teacher modals and `/faculty-update` enforce a `320`-character biography budget (`TEACHER_BIO_MAX_LENGTH`) with live character counters alongside experience, joining year, qualifications, and instant realtime sync.
 
 ### 2.9 Verified Photographic Gallery & Media Archive
 - **Status**: IMPLEMENTED
 - **Source**: `src/components/GallerySection.tsx`, `src/app/gallery/page.tsx`
 - **Details**:
-  - Fetches approved & published imagery directly from Supabase `gallery_media` and Supabase Storage.
-  - Homepage renders concise `isHighlight` preview (top 3 photos + CTA to `/gallery`); `/gallery` renders full category filter tabs and an editorial lightbox modal featuring ambient blurred backdrop framing, keyboard/button Prev-Next navigation, original download button, and clean institutional captioning (without exposing internal DB status enums).
+  - Fetches approved & published imagery directly from Supabase `gallery_media` and Supabase Storage, prioritizing `is_hero` featured images first and falling back gracefully on image errors.
+  - Homepage renders an asymmetric 3-photo highlight spread (`isHighlight`) linking to `/gallery`; `/gallery` opens with an institutional navy exhibition header, bilingual category filter tabs restricted to populated categories (with live photo counts), and a 3-tier magazine layout (Lead horizontal split -> 2-column -> 3-column grid) that avoids orphan rows.
+  - Opens an overflow-proof `#07162B` studio lightbox (`max-h-[90vh]`) with keyboard/button Prev-Next navigation, original download link, collapsible `"পুরো বিবরণ পড়ুন"` toggle for long historical captions, and clean institutional attribution.
 
 ### 2.10 Smart Download Center
 - **Status**: IMPLEMENTED
