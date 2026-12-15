@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { verifyServerAuth, ADMIN_ROLES } from '@/lib/supabase/server-auth';
 import { recordAuditLog } from '@/lib/erp/audit';
+import { safeErrorMessage } from '@/lib/security/safe-url';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,17 +44,27 @@ export async function GET(req: NextRequest) {
   }
 
   const isAdmin = auth.roles.some((r) => ADMIN_ROLES.includes(r));
-  if (!isAdmin && tx.student_id) {
-    let authorized = tx.student?.user_id === auth.user.id;
-    if (!authorized) {
-      const { data: g } = await (db.from('student_guardians') as any)
-        .select('id')
-        .eq('student_id', tx.student_id)
-        .eq('guardian_user_id', auth.user.id)
-        .limit(1)
+  if (!isAdmin) {
+    let authorized = false;
+    if (tx.student_id) {
+      authorized = tx.student?.user_id === auth.user.id;
+      if (!authorized) {
+        const { data: g } = await (db.from('student_guardians') as any)
+          .select('id')
+          .eq('student_id', tx.student_id)
+          .eq('guardian_user_id', auth.user.id)
+          .limit(1)
+          .maybeSingle();
+        authorized = Boolean(g);
+      }
+    } else if (tx.admission_id) {
+      const { data: adm } = await (db.from('student_admissions') as any)
+        .select('applicant_user_id')
+        .eq('id', tx.admission_id)
         .maybeSingle();
-      authorized = Boolean(g);
+      authorized = Boolean(adm?.applicant_user_id && adm.applicant_user_id === auth.user.id);
     }
+
     if (!authorized) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
@@ -119,7 +130,7 @@ export async function POST(req: NextRequest) {
       .single();
 
     if (txErr || !tx) {
-      return NextResponse.json({ error: txErr?.message || 'Failed to record transaction.' }, { status: 500 });
+      return NextResponse.json({ error: safeErrorMessage(txErr, 'Failed to record transaction.') }, { status: 500 });
     }
 
     const nextPaid = Number(invoice.paid_amount || 0) + appliedAmount;
@@ -170,7 +181,7 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({ transaction: tx, invoiceStatus: nextStatus }, { status: 201 });
-  } catch (err: any) {
-    return NextResponse.json({ error: err?.message || 'Verification failed.' }, { status: 500 });
+  } catch (err) {
+    return NextResponse.json({ error: safeErrorMessage(err, 'Verification failed.') }, { status: 500 });
   }
 }

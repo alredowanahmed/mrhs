@@ -37,6 +37,7 @@ import {
 import type { BarChartDatum } from './ui/ErpPrimitives';
 import { buildTeacherBioWithMeta } from '@/lib/data/teacher-profile';
 import { AdminCmsModals } from './cms/AdminCmsModals';
+import { sanitizeHttpUrl } from '@/lib/security/safe-url';
 
 export interface ErpOverviewMetrics {
   totalStudents: number;
@@ -588,6 +589,7 @@ export function AdminPortalProvider({ children }: { children: React.ReactNode })
 
   const handleSignOut = useCallback(async () => {
     try {
+      await fetch('/api/auth/logout', { method: 'POST' }).catch(() => null);
       await supabase.auth.signOut();
     } catch {
       // fallback
@@ -1486,7 +1488,9 @@ export function AdminPortalProvider({ children }: { children: React.ReactNode })
       if (!res.ok || !json.signedUrl) {
         throw new Error(json.error || 'Signed URL unavailable');
       }
-      window.open(json.signedUrl, '_blank', 'noopener,noreferrer');
+      const safeUrl = sanitizeHttpUrl(json.signedUrl);
+      if (!safeUrl) throw new Error('Unsafe document URL');
+      window.open(safeUrl, '_blank', 'noopener,noreferrer');
     } catch (err: any) {
       showToast('নথি খোলা যায়নি: ' + (err?.message || ''));
     }

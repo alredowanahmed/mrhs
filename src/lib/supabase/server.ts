@@ -16,9 +16,16 @@ export async function createServerSupabaseClient() {
           return cookieStore.getAll();
         },
         setAll(cookiesToSet) {
+          const isProd = process.env.NODE_ENV === 'production';
           try {
             cookiesToSet.forEach(({ name, value, options }) => {
-              cookieStore.set(name, value, options);
+              cookieStore.set(name, value, {
+                ...options,
+                path: options?.path || '/',
+                sameSite: options?.sameSite ?? 'lax',
+                httpOnly: true,
+                secure: isProd ? true : Boolean(options?.secure),
+              });
             });
           } catch {
             // The `setAll` method was called from a Server Component.

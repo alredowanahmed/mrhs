@@ -3,6 +3,7 @@
 import React from 'react';
 import { Calendar, Download, FileText } from 'lucide-react';
 import { useStudentPortal } from '@/components/erp/StudentPortalContext';
+import { sanitizeHttpUrl } from '@/lib/security/safe-url';
 import { EmptyState, PageHeader, StatusBadge } from '@/components/erp/ui/ErpPrimitives';
 import { erpBtnSecondary, erpCard } from '@/components/erp/ui/erp-styles';
 
@@ -42,15 +43,17 @@ export default function StudentRoutinePage() {
                   </div>
                 </div>
               </div>
-              <a
-                href={dl.file_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={erpBtnSecondary}
-              >
-                <Download className="w-3.5 h-3.5 text-[#15803D]" />
-                <span>ডাউনলোড</span>
-              </a>
+              {sanitizeHttpUrl(dl.file_url) && (
+                <a
+                  href={sanitizeHttpUrl(dl.file_url)!}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={erpBtnSecondary}
+                >
+                  <Download className="w-3.5 h-3.5 text-[#15803D]" />
+                  <span>ডাউনলোড</span>
+                </a>
+              )}
             </div>
           ))}
         </div>

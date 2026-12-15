@@ -3,6 +3,7 @@
 import React from 'react';
 import { Bell, Check, ExternalLink } from 'lucide-react';
 import { useStudentPortal } from '@/components/erp/StudentPortalContext';
+import { sanitizeHttpUrl } from '@/lib/security/safe-url';
 import {
   EmptyState,
   PageHeader,
@@ -91,9 +92,9 @@ export default function StudentNoticesPage() {
                     <span className="text-[11px] font-mono text-[#64748B] tabular-nums">
                       {n.published_at?.split('T')[0]}
                     </span>
-                    {n.file_url && (
+                    {sanitizeHttpUrl(n.file_url) && (
                       <a
-                        href={n.file_url}
+                        href={sanitizeHttpUrl(n.file_url)!}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 text-[#15803D] font-semibold hover:underline"

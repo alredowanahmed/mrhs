@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { verifyServerAuth, ADMIN_ROLES } from '@/lib/supabase/server-auth';
 import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
 import { recordAuditLog } from '@/lib/erp/audit';
+import { getTrustedAppUrl } from '@/lib/security/csrf';
+import { safeErrorMessage } from '@/lib/security/safe-url';
 
 const InitPaymentSchema = z.object({
   invoiceId: z.string().uuid(),
@@ -88,9 +90,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const appUrl =
-      process.env.NEXT_PUBLIC_APP_URL ||
-      `${req.nextUrl.protocol}//${req.nextUrl.host}`;
+    const appUrl = getTrustedAppUrl(req);
 
     const tranId = `MRHS-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
     const customerName =
@@ -118,7 +118,7 @@ export async function POST(req: NextRequest) {
 
     if (txErr || !txRow) {
       return NextResponse.json(
-        { error: txErr?.message || 'Failed to record payment initiation.' },
+        { error: safeErrorMessage(txErr, 'Failed to record payment initiation.') },
         { status: 500 }
       );
     }
@@ -167,8 +167,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           error:
-            gwJson?.failedreason ||
-            'Payment gateway rejected session initiation. Verify gateway credentials.',
+            process.env.NODE_ENV !== 'production' && gwJson?.failedreason
+              ? gwJson.failedreason
+              : 'Payment gateway rejected session initiation. Verify gateway credentials.',
         },
         { status: 502 }
       );
@@ -204,10 +205,11 @@ export async function POST(req: NextRequest) {
       },
       { status: 200 }
     );
-  } catch (err: any) {
+  } catch (err) {
     return NextResponse.json(
-      { error: err?.message || 'Payment initiation failed.' },
+      { error: safeErrorMessage(err, 'Payment initiation failed.') },
       { status: 500 }
     );
   }
 }
+

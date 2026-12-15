@@ -130,7 +130,7 @@ export function QrCodeScannerModal({ onClose }: QrCodeScannerModalProps) {
 
         // If public verification API returns 503 (missing service role key in local dev),
         // safely check authenticated RLS-accessible student records for matching qr_token / student_code
-        if (res.status === 503) {
+        if (res.status === 503 && /^[A-Za-z0-9_-]{3,80}$/.test(code)) {
           const { data: st } = await (supabase.from('students') as any)
             .select(
               'id, student_code, full_name_bn, full_name_en, photo_url, status, blood_group, current_session_id, current_class:school_classes(name_bn, name_en), current_section:class_sections(name_bn, name_en), current_session:academic_sessions(name)'

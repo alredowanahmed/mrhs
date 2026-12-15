@@ -1,5 +1,14 @@
 import { supabase, publicSupabase, isSupabaseConfigured } from './client';
 import { compressImageFile, type ImageCompressionPreset } from '@/lib/media/compress';
+import { sanitizeMediaUrl } from '@/lib/security/safe-url';
+
+const ALLOWED_IMAGE_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+]);
+const ALLOWED_IMAGE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif']);
 
 export const DEFAULT_MEDIA_BUCKET = 'gallery';
 const IMMUTABLE_CACHE_SECONDS = '31536000'; // 1 year (all filenames carry unique timestamp + UUID)
@@ -19,17 +28,23 @@ export function resolveStorageUrl(
   const trimmed = pathOrUrl.trim();
   if (!trimmed) return null;
 
+  const safeDirect = sanitizeMediaUrl(trimmed);
+  if (safeDirect) {
+    return safeDirect;
+  }
+
   if (
-    trimmed.startsWith('http://') ||
-    trimmed.startsWith('https://') ||
-    trimmed.startsWith('/') ||
-    trimmed.startsWith('data:')
+    trimmed.includes(':') &&
+    !trimmed.startsWith('gallery/') &&
+    !trimmed.startsWith('teachers/') &&
+    !trimmed.startsWith('admissions/') &&
+    !trimmed.startsWith('branding/')
   ) {
-    return trimmed;
+    return null;
   }
 
   const { data } = supabase.storage.from(bucket).getPublicUrl(trimmed);
-  return data?.publicUrl || trimmed;
+  return sanitizeMediaUrl(data?.publicUrl || null);
 }
 
 /**
@@ -76,11 +91,12 @@ export async function uploadImageToStorage(
   const maxSizeMb = options?.maxSizeMb ?? (folder === 'gallery' ? 10 : 5);
   const bucket = options?.bucket ?? DEFAULT_MEDIA_BUCKET;
 
-  if (!file.type.startsWith('image/')) {
-    throw new Error('শুধুমাত্র ইমেজ ফাইল (JPG, PNG, WEBP, GIF) আপলোড করা যাবে।');
+  const rawExtCheck = (file.name.split('.').pop() || '').toLowerCase();
+  if (!ALLOWED_IMAGE_MIME_TYPES.has(file.type) || (rawExtCheck && !ALLOWED_IMAGE_EXTENSIONS.has(rawExtCheck))) {
+    throw new Error('শুধুমাত্র JPG, PNG, WEBP বা GIF ছবি আপলোড করা যাবে (SVG অনুমোদিত নয়)।');
   }
 
-  if (file.size > 35 * 1024 * 1024) {
+  if (file.size <= 0 || file.size > 35 * 1024 * 1024) {
     throw new Error('ছবির মূল ফাইল সাইজ সর্বোচ্চ ৩৫ মেগাবাইট হতে পারবে।');
   }
 
@@ -196,13 +212,14 @@ export async function uploadDocumentToStorage(
   }
 
   const maxSizeMb = options?.maxSizeMb ?? 20;
-  if (!ALLOWED_DOCUMENT_TYPES.has(file.type) && !file.name.toLowerCase().endsWith('.pdf')) {
-    throw new Error('শুধুমাত্র PDF, Word (DOC/DOCX) অথবা ইমেজ ফাইল আপলোড করা যাবে।');
+  if (!ALLOWED_DOCUMENT_TYPES.has(file.type)) {
+    throw new Error('শুধুমাত্র PDF, Word (DOC/DOCX) অথবা ইমেজ (JPG/PNG/WEBP) ফাইল আপলোড করা যাবে।');
   }
 
-  const compressed = file.type.startsWith('image/')
-    ? await compressImageFile(file, 'document_scan')
-    : { file, wasCompressed: false };
+  const compressed =
+    file.type === 'image/jpeg' || file.type === 'image/png' || file.type === 'image/webp'
+      ? await compressImageFile(file, 'document_scan')
+      : { file, wasCompressed: false };
   const uploadTarget = compressed.file;
 
   if (uploadTarget.size > maxSizeMb * 1024 * 1024) {
@@ -273,13 +290,14 @@ export async function uploadPrivateStudentDoc(
     throw new Error('Supabase কনফিগার করা হয়নি।');
   }
   const maxSizeMb = options?.maxSizeMb ?? 20;
-  if (!ALLOWED_DOCUMENT_TYPES.has(file.type) && !file.name.toLowerCase().endsWith('.pdf')) {
-    throw new Error('শুধুমাত্র PDF, Word (DOC/DOCX) অথবা ইমেজ ফাইল আপলোড করা যাবে।');
+  if (!ALLOWED_DOCUMENT_TYPES.has(file.type)) {
+    throw new Error('শুধুমাত্র PDF, Word (DOC/DOCX) অথবা ইমেজ (JPG/PNG/WEBP) ফাইল আপলোড করা যাবে।');
   }
 
-  const compressed = file.type.startsWith('image/')
-    ? await compressImageFile(file, 'document_scan')
-    : { file, wasCompressed: false };
+  const compressed =
+    file.type === 'image/jpeg' || file.type === 'image/png' || file.type === 'image/webp'
+      ? await compressImageFile(file, 'document_scan')
+      : { file, wasCompressed: false };
   const uploadTarget = compressed.file;
 
   if (uploadTarget.size > maxSizeMb * 1024 * 1024) {

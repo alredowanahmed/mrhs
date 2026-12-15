@@ -11,6 +11,7 @@ import {
   sanitizeSafeImageUrl,
   verifyFacultySessionToken,
 } from '@/lib/security/faculty-update-auth';
+import { safeErrorMessage } from '@/lib/security/safe-url';
 
 export const dynamic = 'force-dynamic';
 
@@ -111,7 +112,7 @@ export async function POST(req: NextRequest) {
 
     if (teacherErr) {
       return NextResponse.json(
-        { error: teacherErr.message || 'শিক্ষকের প্রোফাইল যাচাই করা যায়নি।' },
+        { error: safeErrorMessage(teacherErr, 'শিক্ষকের প্রোফাইল যাচাই করা যায়নি।') },
         { status: 500 }
       );
     }
@@ -180,7 +181,7 @@ export async function POST(req: NextRequest) {
 
       if (updateErr) {
         return NextResponse.json(
-          { error: updateErr.message || 'আপনার পূর্বের আবেদনটি হালনাগাদ করা যায়নি।' },
+          { error: safeErrorMessage(updateErr, 'আপনার পূর্বের আবেদনটি হালনাগাদ করা যায়নি।') },
           { status: 500 }
         );
       }
@@ -195,15 +196,15 @@ export async function POST(req: NextRequest) {
 
     if (insertErr) {
       return NextResponse.json(
-        { error: insertErr.message || 'তথ্য জমা দিতে সমস্যা হয়েছে।' },
+        { error: safeErrorMessage(insertErr, 'তথ্য জমা দিতে সমস্যা হয়েছে।') },
         { status: 500 }
       );
     }
 
     return NextResponse.json({ submission: inserted, updatedExisting: false }, { status: 201 });
-  } catch (err: any) {
+  } catch (err) {
     return NextResponse.json(
-      { error: err?.message || 'তথ্য জমা দেওয়ার সময় ত্রুটি ঘটেছে।' },
+      { error: safeErrorMessage(err, 'তথ্য জমা দেওয়ার সময় ত্রুটি ঘটেছে।') },
       { status: 500 }
     );
   }

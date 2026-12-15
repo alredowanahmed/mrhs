@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createServiceRoleClient, isSupabaseServiceConfigured } from '@/lib/supabase/admin';
 import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
+import { safeErrorMessage } from '@/lib/security/safe-url';
 
 export const dynamic = 'force-dynamic';
 
@@ -144,14 +145,16 @@ export async function POST(req: NextRequest) {
 
     if (updErr) {
       return NextResponse.json(
-        { error: updErr.message || 'পেমেন্ট তথ্য সংরক্ষণ করা যায়নি।' },
+        { error: safeErrorMessage(updErr, 'পেমেন্ট তথ্য সংরক্ষণ করা যায়নি।') },
         { status: 500 }
       );
     }
 
     return NextResponse.json({ admission: updated }, { status: 200 });
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : 'Payment submission failed.';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return NextResponse.json(
+      { error: safeErrorMessage(err, 'Payment submission failed.') },
+      { status: 500 }
+    );
   }
 }

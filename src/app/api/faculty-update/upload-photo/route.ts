@@ -3,37 +3,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServiceRoleClient, isSupabaseServiceConfigured } from '@/lib/supabase/admin';
 import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
 import { extractBearerToken, verifyFacultySessionToken } from '@/lib/security/faculty-update-auth';
+import { detectUploadFileFromMagicBytes } from '@/lib/security/file-validation';
+import { safeErrorMessage } from '@/lib/security/safe-url';
 
 export const dynamic = 'force-dynamic';
 
 const MAX_BYTES = 5 * 1024 * 1024; // 5MB
 const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
-
-function detectImageTypeFromMagicBytes(buf: Buffer): 'jpg' | 'png' | 'webp' | null {
-  if (buf.length < 12) return null;
-  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
-    return 'jpg';
-  }
-  if (
-    buf[0] === 0x89 &&
-    buf[1] === 0x50 &&
-    buf[2] === 0x4e &&
-    buf[3] === 0x47 &&
-    buf[4] === 0x0d &&
-    buf[5] === 0x0a &&
-    buf[6] === 0x1a &&
-    buf[7] === 0x0a
-  ) {
-    return 'png';
-  }
-  if (
-    buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
-    buf.subarray(8, 12).toString('ascii') === 'WEBP'
-  ) {
-    return 'webp';
-  }
-  return null;
-}
 
 export async function POST(req: NextRequest) {
   const ip = getClientIp(req.headers);
@@ -84,34 +60,27 @@ export async function POST(req: NextRequest) {
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
-    const detectedExt = detectImageTypeFromMagicBytes(buffer);
-    if (!detectedExt) {
+    const detected = detectUploadFileFromMagicBytes(buffer);
+    if (!detected) {
       return NextResponse.json(
         { error: 'ফাইলটি বৈধ JPG, PNG বা WEBP ছবি নয়।' },
         { status: 400 }
       );
     }
 
-    const contentType =
-      detectedExt === 'jpg'
-        ? 'image/jpeg'
-        : detectedExt === 'png'
-        ? 'image/png'
-        : 'image/webp';
-
     const randomId = crypto.randomUUID().slice(0, 10);
-    const storageKey = `teachers/faculty_self_${Date.now()}_${randomId}.${detectedExt}`;
+    const storageKey = `teachers/faculty_self_${Date.now()}_${randomId}.${detected.ext}`;
 
     const db = createServiceRoleClient();
     const { error: uploadErr } = await db.storage.from('gallery').upload(storageKey, buffer, {
       upsert: false,
-      contentType,
+      contentType: detected.mimeType,
       cacheControl: '31536000',
     });
 
     if (uploadErr) {
       return NextResponse.json(
-        { error: uploadErr.message || 'ছবি স্টোরেজে সংরক্ষণ করা যায়নি।' },
+        { error: safeErrorMessage(uploadErr, 'ছবি স্টোরেজে সংরক্ষণ করা যায়নি।') },
         { status: 500 }
       );
     }
@@ -131,9 +100,9 @@ export async function POST(req: NextRequest) {
       },
       { status: 201 }
     );
-  } catch (err: any) {
+  } catch (err) {
     return NextResponse.json(
-      { error: err?.message || 'ছবি আপলোড করতে সমস্যা হয়েছে।' },
+      { error: safeErrorMessage(err, 'ছবি আপলোড করতে সমস্যা হয়েছে।') },
       { status: 500 }
     );
   }

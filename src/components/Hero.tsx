@@ -15,6 +15,7 @@ import {
 import { subscribeToTable } from '@/lib/supabase/realtime';
 import { getSchoolData, GalleryRecord } from '@/lib/data/school-store';
 import { resolveStorageUrl } from '@/lib/supabase/storage';
+import { sanitizeHttpUrl } from '@/lib/security/safe-url';
 
 export interface HeroImageData {
   image_id: string;
@@ -165,9 +166,9 @@ export function Hero() {
               <div className="mt-6 flex items-center flex-wrap gap-2 text-[11px] text-slate-200 drop-shadow-sm">
                 <Camera className="w-3.5 h-3.5 text-slate-300" />
                 <span>ক্যাম্পাস আলোকচিত্র: {heroImage.attribution}</span>
-                {heroImage.source_url && (
+                {sanitizeHttpUrl(heroImage.source_url) && (
                   <a
-                    href={heroImage.source_url}
+                    href={sanitizeHttpUrl(heroImage.source_url)!}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 text-sky-300 hover:underline"

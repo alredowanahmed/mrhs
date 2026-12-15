@@ -20,6 +20,7 @@ import {
   DOCUMENTS_BUCKET,
   uploadDocumentToStorage,
 } from '@/lib/supabase/storage';
+import { sanitizeHttpUrl } from '@/lib/security/safe-url';
 import {
   erpBtnDanger,
   erpBtnPrimary,
@@ -350,9 +351,9 @@ export function AdminErpOperationsTab({
                           </div>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          {hw.attachment_url && (
+                          {sanitizeHttpUrl(hw.attachment_url) && (
                             <a
-                              href={hw.attachment_url}
+                              href={sanitizeHttpUrl(hw.attachment_url)!}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="text-[11px] font-semibold text-[#15803D] hover:underline whitespace-nowrap"

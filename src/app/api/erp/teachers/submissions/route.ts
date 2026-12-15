@@ -8,6 +8,7 @@ import {
   hashFacultyPin,
   sanitizeSafeImageUrl,
 } from '@/lib/security/faculty-update-auth';
+import { safeErrorMessage } from '@/lib/security/safe-url';
 
 export const dynamic = 'force-dynamic';
 
@@ -103,7 +104,10 @@ export async function GET(req: NextRequest) {
     }
 
     if (subRes.error) {
-      return NextResponse.json({ error: subRes.error.message }, { status: 500 });
+      return NextResponse.json(
+        { error: safeErrorMessage(subRes.error, 'অনুরোধগুলো লোড করা যায়নি।') },
+        { status: 500 }
+      );
     }
 
     const teacherMap = new Map<string, any>();
@@ -148,9 +152,9 @@ export async function GET(req: NextRequest) {
       },
       { status: 200, headers: { 'Cache-Control': 'no-store' } }
     );
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { error: err?.message || 'অনুরোধগুলো লোড করা যায়নি।' },
+      { error: safeErrorMessage(err, 'অনুরোধগুলো লোড করা যায়নি।') },
       { status: 500 }
     );
   }
@@ -196,7 +200,10 @@ export async function POST(req: NextRequest) {
             { status: 503 }
           );
         }
-        return NextResponse.json({ error: upsertErr.message }, { status: 500 });
+        return NextResponse.json(
+          { error: safeErrorMessage(upsertErr, 'পিন সংরক্ষণ করা যায়নি।') },
+          { status: 500 }
+        );
       }
 
       try {
@@ -229,7 +236,10 @@ export async function POST(req: NextRequest) {
       .maybeSingle();
 
     if (fetchErr) {
-      return NextResponse.json({ error: fetchErr.message }, { status: 500 });
+      return NextResponse.json(
+        { error: safeErrorMessage(fetchErr, 'আবেদন তথ্য লোড করা যায়নি।') },
+        { status: 500 }
+      );
     }
     if (!submission) {
       return NextResponse.json({ error: 'সংশ্লিষ্ট আবেদনটি পাওয়া যায়নি।' }, { status: 404 });
@@ -260,7 +270,10 @@ export async function POST(req: NextRequest) {
         .single();
 
       if (rejectErr) {
-        return NextResponse.json({ error: rejectErr.message }, { status: 500 });
+        return NextResponse.json(
+          { error: safeErrorMessage(rejectErr, 'আবেদন বাতিল করা যায়নি।') },
+          { status: 500 }
+        );
       }
 
       try {
@@ -317,7 +330,7 @@ export async function POST(req: NextRequest) {
 
     if (teacherUpdateErr) {
       return NextResponse.json(
-        { error: teacherUpdateErr.message || 'শিক্ষকের মূল প্রোফাইল আপডেট করা যায়নি।' },
+        { error: safeErrorMessage(teacherUpdateErr, 'শিক্ষকের মূল প্রোফাইল আপডেট করা যায়নি।') },
         { status: 500 }
       );
     }
@@ -337,7 +350,10 @@ export async function POST(req: NextRequest) {
       .single();
 
     if (approveErr) {
-      return NextResponse.json({ error: approveErr.message }, { status: 500 });
+      return NextResponse.json(
+        { error: safeErrorMessage(approveErr, 'আবেদন অনুমোদন করা যায়নি।') },
+        { status: 500 }
+      );
     }
 
     try {
@@ -370,9 +386,9 @@ export async function POST(req: NextRequest) {
       },
       { status: 200 }
     );
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { error: err?.message || 'কার্যক্রমটি সম্পন্ন করা যায়নি।' },
+      { error: safeErrorMessage(err, 'কার্যক্রমটি সম্পন্ন করা যায়নি।') },
       { status: 500 }
     );
   }

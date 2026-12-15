@@ -3,6 +3,7 @@
 import React from 'react';
 import { BookMarked, ExternalLink, Plus, Upload } from 'lucide-react';
 import { useTeacherPortal } from '@/components/erp/TeacherPortalContext';
+import { sanitizeHttpUrl } from '@/lib/security/safe-url';
 import { EmptyState, PageHeader, SectionCard, StatusBadge } from '@/components/erp/ui/ErpPrimitives';
 import {
   erpBtnPrimary,
@@ -166,9 +167,9 @@ export default function TeacherHomeworkPage() {
                     </div>
                     <p className="text-xs text-[#475569] leading-relaxed">{hw.description}</p>
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E2E8F0]">
-                      {hw.attachment_url ? (
+                      {sanitizeHttpUrl(hw.attachment_url) ? (
                         <a
-                          href={hw.attachment_url}
+                          href={sanitizeHttpUrl(hw.attachment_url)!}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 text-xs font-semibold text-[#15803D] hover:underline"

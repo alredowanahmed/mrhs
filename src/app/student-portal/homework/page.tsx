@@ -3,6 +3,7 @@
 import React from 'react';
 import { BookMarked, ExternalLink } from 'lucide-react';
 import { useStudentPortal } from '@/components/erp/StudentPortalContext';
+import { sanitizeHttpUrl } from '@/lib/security/safe-url';
 import { EmptyState, PageHeader, StatusBadge } from '@/components/erp/ui/ErpPrimitives';
 import { erpBtnSecondary, erpCard } from '@/components/erp/ui/erp-styles';
 
@@ -43,10 +44,10 @@ export default function StudentHomeworkPage() {
 
                 <p className="text-xs text-[#475569] leading-relaxed">{hw.description}</p>
 
-                {hw.attachment_url && (
+                {sanitizeHttpUrl(hw.attachment_url) && (
                   <div className="pt-2 border-t border-[#E2E8F0]">
                     <a
-                      href={hw.attachment_url}
+                      href={sanitizeHttpUrl(hw.attachment_url)!}
                       target="_blank"
                       rel="noopener noreferrer"
                       className={erpBtnSecondary}

@@ -10,6 +10,7 @@ import {
   verifyFacultyPinHash,
   verifyPlaintextPinTimingSafe,
 } from '@/lib/security/faculty-update-auth';
+import { safeErrorMessage } from '@/lib/security/safe-url';
 
 export const dynamic = 'force-dynamic';
 
@@ -194,7 +195,7 @@ export async function POST(req: NextRequest) {
 
     if (teachersRes.error) {
       return NextResponse.json(
-        { error: teachersRes.error.message || 'শিক্ষকদের তালিকা লোড করা যায়নি।' },
+        { error: safeErrorMessage(teachersRes.error, 'শিক্ষকদের তালিকা লোড করা যায়নি।') },
         { status: 500 }
       );
     }
@@ -249,9 +250,9 @@ export async function POST(req: NextRequest) {
       },
       { status: 200, headers: { 'Cache-Control': 'no-store' } }
     );
-  } catch (err: any) {
+  } catch (err) {
     return NextResponse.json(
-      { error: err?.message || 'সেশন যাচাই করতে সমস্যা হয়েছে।' },
+      { error: safeErrorMessage(err, 'সেশন যাচাই করতে সমস্যা হয়েছে।') },
       { status: 500 }
     );
   }

@@ -17,6 +17,7 @@ import {
 import { subscribeToTable } from '@/lib/supabase/realtime';
 import { getSchoolData } from '@/lib/data/school-store';
 import { resolveStorageUrl } from '@/lib/supabase/storage';
+import { sanitizeHttpUrl } from '@/lib/security/safe-url';
 
 export interface GalleryMediaItem {
   image_id: string;
@@ -681,16 +682,18 @@ export function GallerySection({ isHighlight = false }: GallerySectionProps) {
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  <a
-                    href={selectedModalItem.storage_path}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    download
-                    className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 border border-slate-200 transition-colors whitespace-nowrap"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">{isEn ? 'Original' : 'মূল ছবি'}</span>
-                  </a>
+                  {sanitizeHttpUrl(selectedModalItem.storage_path) && (
+                    <a
+                      href={sanitizeHttpUrl(selectedModalItem.storage_path)!}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      download
+                      className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 border border-slate-200 transition-colors whitespace-nowrap"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">{isEn ? 'Original' : 'মূল ছবি'}</span>
+                    </a>
+                  )}
                   <button
                     type="button"
                     onClick={() => setSelectedIndex(null)}
@@ -796,9 +799,9 @@ export function GallerySection({ isHighlight = false }: GallerySectionProps) {
                     </span>
                   </div>
 
-                  {selectedModalItem.source_url && (
+                  {sanitizeHttpUrl(selectedModalItem.source_url) && (
                     <a
-                      href={selectedModalItem.source_url}
+                      href={sanitizeHttpUrl(selectedModalItem.source_url)!}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 font-semibold text-[#0F2C59] hover:underline"

@@ -24,6 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import { uploadDocumentToStorage, resolveStorageUrl } from '@/lib/supabase/storage';
+import { sanitizeHttpUrl } from '@/lib/security/safe-url';
 import {
   buildTeacherBioWithMeta,
   canOptimizeWithNextImage,
@@ -1389,9 +1390,9 @@ export function AdminCmsModals() {
                       }}
                     />
                   </label>
-                  {editingNotice.file_url && (
+                  {sanitizeHttpUrl(editingNotice.file_url) && (
                     <a
-                      href={editingNotice.file_url}
+                      href={sanitizeHttpUrl(editingNotice.file_url)!}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-xs text-[#15803D] hover:underline truncate max-w-[200px]"
@@ -1479,15 +1480,17 @@ export function AdminCmsModals() {
                 <div className="text-xs space-y-1">
                   <div className="font-bold text-[#172033]">{viewingAdmission.student_name_bn}</div>
                   <div className="text-[#64748B] font-mono text-[11px]">{viewingAdmission.student_name_en}</div>
-                  <a
-                    href={resolveStorageUrl(viewingAdmission.student_photo_url) || '#'}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[#15803D] hover:underline text-[11px] font-semibold mt-1"
-                  >
-                    <ExternalLink className="w-3 h-3" />
-                    <span>পূর্ণাঙ্গ ছবি দেখুন</span>
-                  </a>
+                  {sanitizeHttpUrl(resolveStorageUrl(viewingAdmission.student_photo_url)) && (
+                    <a
+                      href={sanitizeHttpUrl(resolveStorageUrl(viewingAdmission.student_photo_url))!}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[#15803D] hover:underline text-[11px] font-semibold mt-1"
+                    >
+                      <ExternalLink className="w-3 h-3" />
+                      <span>পূর্ণাঙ্গ ছবি দেখুন</span>
+                    </a>
+                  )}
                 </div>
               </div>
             )}

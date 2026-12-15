@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceRoleClient, isSupabaseServiceConfigured } from '@/lib/supabase/admin';
 import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
+import { safeErrorMessage } from '@/lib/security/safe-url';
 
 export const dynamic = 'force-dynamic';
 
@@ -115,7 +116,7 @@ export async function GET(
     }
 
     return NextResponse.json({ verified: false, kind: null, data: null }, { status: 404 });
-  } catch (err: any) {
-    return NextResponse.json({ error: err?.message || 'Verification error' }, { status: 500 });
+  } catch (err) {
+    return NextResponse.json({ error: safeErrorMessage(err, 'Verification error') }, { status: 500 });
   }
 }

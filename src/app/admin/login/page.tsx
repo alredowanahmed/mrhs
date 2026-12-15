@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { Shield, Lock, Mail, ArrowLeft, AlertCircle } from 'lucide-react';
+import { Shield, Lock, Mail, ArrowLeft, AlertCircle, CheckCircle2, KeyRound } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase/client';
 import { getCurrentCmsSession } from '@/lib/supabase/auth';
 
@@ -15,6 +15,10 @@ export default function AdminLoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
+  const [showForgot, setShowForgot] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotSending, setForgotSending] = useState(false);
+  const [forgotNotice, setForgotNotice] = useState('');
 
   useEffect(() => {
     let mounted = true;
@@ -51,33 +55,57 @@ export default function AdminLoginPage() {
         return;
       }
 
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          identifier: email.trim(),
+          password,
+          portalType: 'admin',
+        }),
       });
+      const json = await res.json().catch(() => ({}));
 
-      if (error) {
-        setErrorMsg(error.message || 'ভুল ইমেইল বা পাসওয়ার্ড প্রদান করা হয়েছে।');
+      if (!res.ok || !json?.session?.access_token) {
+        setErrorMsg(json?.error || 'ভুল ইমেইল বা পাসওয়ার্ড প্রদান করা হয়েছে।');
         setIsLoading(false);
         return;
       }
 
-      if (data.session) {
-        const cmsSession = await getCurrentCmsSession();
-        if (!cmsSession) {
-          await supabase.auth.signOut();
-          setErrorMsg(
-            'এই অ্যাকাউন্টে অ্যাডমিন বা সুপারভাইজার অনুমতি (user_roles) নির্ধারিত নেই। অনুগ্রহ করে প্রাতিষ্ঠানিক প্রশাসকের সাথে যোগাযোগ করুন।'
-          );
-          setIsLoading(false);
-          return;
-        }
-        router.replace('/admin/dashboard');
-      }
+      await supabase.auth.setSession({
+        access_token: json.session.access_token,
+        refresh_token: json.session.refresh_token,
+      });
+
+      router.replace('/admin/dashboard');
     } catch (err: any) {
       setErrorMsg(err?.message || 'লগইন প্রক্রিয়া সম্পন্ন করা সম্ভব হয়নি।');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleForgotSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setForgotNotice('');
+    setErrorMsg('');
+    setForgotSending(true);
+    try {
+      const res = await fetch('/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: forgotEmail.trim() }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErrorMsg(json?.error || 'রিসেট লিংক পাঠানো যায়নি।');
+      } else {
+        setForgotNotice(json?.message || 'পাসওয়ার্ড রিসেট লিংক পাঠানো হয়েছে।');
+      }
+    } catch {
+      setErrorMsg('সার্ভারের সাথে সংযোগ করা যায়নি।');
+    } finally {
+      setForgotSending(false);
     }
   };
 
@@ -141,50 +169,111 @@ export default function AdminLoginPage() {
             </div>
           )}
 
-          <form onSubmit={handleLogin} className="space-y-4">
-            <div>
-              <label className="block text-xs font-semibold text-[#172033] mb-1.5">
-                অফিসিয়াল ইমেইল (Official Email)
-              </label>
-              <div className="relative">
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full min-h-[44px] pl-10 pr-4 py-2.5 bg-white border border-[#E2E8F0] rounded-xl text-base sm:text-sm text-[#172033] placeholder-[#94A3B8] focus:outline-none focus:border-[#15803D] focus:ring-2 focus:ring-[#15803D]/15"
-                  placeholder="admin@mrhs.edu.bd"
-                />
-                <Mail className="w-4 h-4 text-[#64748B] absolute left-3.5 top-3.5" />
-              </div>
+          {forgotNotice && (
+            <div className="mb-5 p-3.5 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] text-[#15803D] text-xs flex items-start gap-2.5">
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{forgotNotice}</span>
             </div>
+          )}
 
-            <div>
-              <label className="block text-xs font-semibold text-[#172033] mb-1.5">
-                পাসওয়ার্ড (Password)
-              </label>
-              <div className="relative">
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full min-h-[44px] pl-10 pr-4 py-2.5 bg-white border border-[#E2E8F0] rounded-xl text-base sm:text-sm text-[#172033] placeholder-[#94A3B8] focus:outline-none focus:border-[#15803D] focus:ring-2 focus:ring-[#15803D]/15"
-                  placeholder="••••••••"
-                />
-                <Lock className="w-4 h-4 text-[#64748B] absolute left-3.5 top-3.5" />
+          {!showForgot ? (
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#172033] mb-1.5">
+                  অফিসিয়াল ইমেইল (Official Email)
+                </label>
+                <div className="relative">
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full min-h-[44px] pl-10 pr-4 py-2.5 bg-white border border-[#E2E8F0] rounded-xl text-base sm:text-sm text-[#172033] placeholder-[#94A3B8] focus:outline-none focus:border-[#15803D] focus:ring-2 focus:ring-[#15803D]/15"
+                    placeholder="admin@mrhs.edu.bd"
+                  />
+                  <Mail className="w-4 h-4 text-[#64748B] absolute left-3.5 top-3.5" />
+                </div>
               </div>
-            </div>
 
-            <button
-              type="submit"
-              disabled={isLoading || checkingSession}
-              className="w-full min-h-[46px] mt-2 inline-flex items-center justify-center gap-2 bg-[#15803D] hover:bg-[#166534] text-white font-semibold py-3 px-4 rounded-xl text-sm whitespace-nowrap transition-colors disabled:opacity-50 cursor-pointer"
-            >
-              <Shield className="w-4 h-4" />
-              <span>{checkingSession ? 'সেশন যাচাই হচ্ছে...' : isLoading ? 'প্রবেশ যাচাই করা হচ্ছে...' : 'লগইন করুন (Sign In)'}</span>
-            </button>
-          </form>
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-semibold text-[#172033]">
+                    পাসওয়ার্ড (Password)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowForgot(true);
+                      setForgotEmail(email);
+                      setErrorMsg('');
+                      setForgotNotice('');
+                    }}
+                    className="text-[11px] font-semibold text-[#15803D] hover:underline cursor-pointer"
+                  >
+                    পাসওয়ার্ড ভুলে গেছেন?
+                  </button>
+                </div>
+                <div className="relative">
+                  <input
+                    type="password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full min-h-[44px] pl-10 pr-4 py-2.5 bg-white border border-[#E2E8F0] rounded-xl text-base sm:text-sm text-[#172033] placeholder-[#94A3B8] focus:outline-none focus:border-[#15803D] focus:ring-2 focus:ring-[#15803D]/15"
+                    placeholder="••••••••"
+                  />
+                  <Lock className="w-4 h-4 text-[#64748B] absolute left-3.5 top-3.5" />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={isLoading || checkingSession}
+                className="w-full min-h-[46px] mt-2 inline-flex items-center justify-center gap-2 bg-[#15803D] hover:bg-[#166534] text-white font-semibold py-3 px-4 rounded-xl text-sm whitespace-nowrap transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                <Shield className="w-4 h-4" />
+                <span>{checkingSession ? 'সেশন যাচাই হচ্ছে...' : isLoading ? 'প্রবেশ যাচাই করা হচ্ছে...' : 'লগইন করুন (Sign In)'}</span>
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleForgotSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#172033] mb-1.5">
+                  অফিসিয়াল ইমেইল দিন (রিসেট লিংক পাঠানো হবে)
+                </label>
+                <div className="relative">
+                  <input
+                    type="email"
+                    required
+                    value={forgotEmail}
+                    onChange={(e) => setForgotEmail(e.target.value)}
+                    className="w-full min-h-[44px] pl-10 pr-4 py-2.5 bg-white border border-[#E2E8F0] rounded-xl text-base sm:text-sm text-[#172033] placeholder-[#94A3B8] focus:outline-none focus:border-[#15803D]"
+                    placeholder="admin@mrhs.edu.bd"
+                  />
+                  <KeyRound className="w-4 h-4 text-[#64748B] absolute left-3.5 top-3.5" />
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowForgot(false);
+                    setErrorMsg('');
+                  }}
+                  className="px-4 py-2.5 rounded-xl border border-[#E2E8F0] text-xs font-semibold text-[#64748B] hover:bg-[#F8FAFC] cursor-pointer"
+                >
+                  ফিরে যান
+                </button>
+                <button
+                  type="submit"
+                  disabled={forgotSending}
+                  className="flex-1 min-h-[44px] bg-[#15803D] hover:bg-[#166534] disabled:opacity-50 text-white font-semibold rounded-xl text-xs cursor-pointer"
+                >
+                  {forgotSending ? 'পাঠানো হচ্ছে...' : 'পাসওয়ার্ড রিসেট লিংক পাঠান'}
+                </button>
+              </div>
+            </form>
+          )}
 
           {/* Institutional Security Notice */}
           <div className="mt-6 pt-4 border-t border-[#E2E8F0] text-[11px] text-[#64748B] text-center leading-relaxed space-y-1">
@@ -195,3 +284,4 @@ export default function AdminLoginPage() {
     </div>
   );
 }
+

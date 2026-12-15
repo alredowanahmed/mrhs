@@ -3,6 +3,7 @@
 import React from 'react';
 import { Calendar, Download, FileText } from 'lucide-react';
 import { useTeacherPortal } from '@/components/erp/TeacherPortalContext';
+import { sanitizeHttpUrl } from '@/lib/security/safe-url';
 import { EmptyState, PageHeader, StatusBadge } from '@/components/erp/ui/ErpPrimitives';
 import { erpBtnSecondary, erpCard } from '@/components/erp/ui/erp-styles';
 
@@ -41,15 +42,17 @@ export default function TeacherRoutinePage() {
                 <span className="text-[11px] font-mono text-[#64748B] tabular-nums">
                   {item.created_at ? item.created_at.split('T')[0] : ''}
                 </span>
-                <a
-                  href={item.file_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={erpBtnSecondary}
-                >
-                  <Download className="w-3.5 h-3.5 text-[#15803D]" />
-                  <span>ডাউনলোড</span>
-                </a>
+                {sanitizeHttpUrl(item.file_url) && (
+                  <a
+                    href={sanitizeHttpUrl(item.file_url)!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={erpBtnSecondary}
+                  >
+                    <Download className="w-3.5 h-3.5 text-[#15803D]" />
+                    <span>ডাউনলোড</span>
+                  </a>
+                )}
               </div>
             </div>
           ))}

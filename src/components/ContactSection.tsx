@@ -3,7 +3,6 @@
 import React, { useState } from 'react';
 import { useI18n } from '@/lib/i18n/context';
 import { MapPin, Phone, Mail, Clock, Send, CheckCircle2, AlertCircle, ExternalLink } from 'lucide-react';
-import { supabase } from '@/lib/supabase/client';
 import { broadcastTableUpdate } from '@/lib/supabase/realtime';
 
 export function ContactSection() {
@@ -48,19 +47,23 @@ export function ContactSection() {
     setSubmitStatus('idle');
 
     try {
-      // Real insert into Supabase contact_messages table
-      const { error } = await (supabase.from('contact_messages') as any).insert({
-        sender_name: formData.sender_name,
-        sender_email: formData.sender_email,
-        sender_phone: formData.sender_phone || null,
-        subject: formData.subject,
-        message: formData.message,
-        status: 'unread'
+      const res = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sender_name: formData.sender_name,
+          sender_email: formData.sender_email,
+          sender_phone: formData.sender_phone || null,
+          subject: formData.subject,
+          message: formData.message,
+          honeypot: formData.honeypot,
+        }),
       });
+      const json = await res.json().catch(() => ({}));
 
-      if (error) {
+      if (!res.ok) {
         setSubmitStatus('error');
-        setErrorMessage(error.message || 'বার্তা পাঠাতে ত্রুটি হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।');
+        setErrorMessage(json?.error || 'বার্তা পাঠাতে ত্রুটি হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।');
         return;
       }
 

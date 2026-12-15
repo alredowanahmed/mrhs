@@ -160,6 +160,31 @@ function TeacherShellFrame({ children }: { children: React.ReactNode }) {
     session?.user?.email?.split('@')[0] ||
     'শিক্ষক';
 
+  const mobileBottomNav = useMemo(
+    () => [
+      { label: 'ড্যাশবোর্ড', href: '/teacher-portal', icon: LayoutDashboard, exact: true },
+      { label: 'হাজিরা', href: '/teacher-portal/attendance', icon: CalendarCheck },
+      { label: 'নম্বর', href: '/teacher-portal/marks', icon: ClipboardCheck, badge: openExamCount },
+      { label: 'শিক্ষার্থী', href: '/teacher-portal/students', icon: Users },
+    ],
+    [openExamCount]
+  );
+
+  const sidebarHighlight = useMemo(() => {
+    if (openExamCount > 0) {
+      return {
+        title: `${openExamCount}টি পরীক্ষায় নম্বর বাকি`,
+        subtitle: 'সহজে নম্বর এন্ট্রি ও অটো-সেভ চালু করতে ট্যাপ করুন।',
+        href: '/teacher-portal/marks',
+      };
+    }
+    return {
+      title: 'আজকের হাজিরা ও পাঠদান',
+      subtitle: 'দ্রুত দৈনিক উপস্থিতি গ্রহণ ও বাড়ির কাজ পরিচালনা করুন।',
+      href: '/teacher-portal/attendance',
+    };
+  }, [openExamCount]);
+
   return (
     <ErpShell
       portalName="টিচার পোর্টাল"
@@ -169,6 +194,8 @@ function TeacherShellFrame({ children }: { children: React.ReactNode }) {
       eiin={schoolSettings?.eiin || '112380'}
       storageKey="mrhs_teacher_sidebar_collapsed"
       navGroups={navGroups}
+      mobileBottomNav={mobileBottomNav}
+      sidebarHighlight={sidebarHighlight}
       breadcrumbs={breadcrumbs}
       user={{
         name: userName,

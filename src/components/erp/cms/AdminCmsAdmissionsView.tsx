@@ -18,7 +18,14 @@ import {
   erpThead,
   erpTr,
 } from '../ui/erp-styles';
-import { EmptyState, PageHeader, StatCard, StatusBadge, getSemanticTone } from '../ui/ErpPrimitives';
+import {
+  EmptyState,
+  ErpFilterTabs,
+  PageHeader,
+  StatCard,
+  StatusBadge,
+  getSemanticTone,
+} from '../ui/ErpPrimitives';
 
 const PAYMENT_STATUS_LABEL: Record<string, string> = {
   paid: 'যাচাইকৃত (Paid)',
@@ -31,6 +38,8 @@ const PAYMENT_STATUS_LABEL: Record<string, string> = {
 const METHOD_LABEL: Record<string, string> = {
   bkash: 'বিকাশ',
   nagad: 'নগদ',
+  upay: 'উপায়',
+  rocket: 'রকেট',
   school_office: 'স্কুল অফিস',
   offline_cash: 'স্কুল অফিস',
 };
@@ -50,9 +59,26 @@ export function AdminCmsAdmissionsView() {
 
   const [paymentFilter, setPaymentFilter] = useState<string>('all');
 
-  const submittedCount = admissions.filter((a) => a.status === 'submitted' || a.status === 'under_review').length;
+  const submittedOnlyCount = admissions.filter((a) => a.status === 'submitted').length;
+  const underReviewOnlyCount = admissions.filter((a) => a.status === 'under_review').length;
+  const submittedCount = submittedOnlyCount + underReviewOnlyCount;
   const pendingTrxCount = admissions.filter((a) => a.payment_status === 'pending').length;
-  const enrolledCount = admissions.filter((a) => a.status === 'enrolled' || a.status === 'approved').length;
+  const approvedOnlyCount = admissions.filter((a) => a.status === 'approved').length;
+  const enrolledOnlyCount = admissions.filter((a) => a.status === 'enrolled').length;
+  const enrolledCount = approvedOnlyCount + enrolledOnlyCount;
+  const rejectedCount = admissions.filter((a) => a.status === 'rejected').length;
+
+  const statusTabs = useMemo(
+    () => [
+      { value: 'all', label: 'সকল আবেদন', count: admissions.length },
+      { value: 'submitted', label: 'নতুন দাখিলকৃত', count: submittedOnlyCount },
+      { value: 'under_review', label: 'পর্যালোচনাধীন', count: underReviewOnlyCount },
+      { value: 'approved', label: 'অনুমোদিত', count: approvedOnlyCount },
+      { value: 'enrolled', label: 'ভর্তি সম্পন্ন', count: enrolledOnlyCount },
+      { value: 'rejected', label: 'বাতিল', count: rejectedCount },
+    ],
+    [admissions.length, submittedOnlyCount, underReviewOnlyCount, approvedOnlyCount, enrolledOnlyCount, rejectedCount]
+  );
 
   const visibleAdmissions = useMemo(() => {
     if (paymentFilter === 'all') return adminFilteredAdmissions;
@@ -63,7 +89,7 @@ export function AdminCmsAdmissionsView() {
     <div className="space-y-5">
       <PageHeader
         title={`অনলাইন ভর্তি আবেদন ব্যবস্থাপনা (${admissions.length}টি)`}
-        description="আবেদন যাচাই, বিকাশ/নগদ TrxID ভেরিফিকেশন, প্রাইভেট ডকুমেন্ট পর্যালোচনা এবং অনুমোদনের মাধ্যমে Student ID ও রোল নম্বর তৈরি করুন।"
+        description="আবেদন যাচাই, বিকাশ/নগদ/উপায়/রকেট TrxID ভেরিফিকেশন, প্রাইভেট ডকুমেন্ট পর্যালোচনা এবং অনুমোদনের মাধ্যমে Student ID ও রোল নম্বর তৈরি করুন।"
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -72,6 +98,12 @@ export function AdminCmsAdmissionsView() {
         <StatCard label="TrxID যাচাই বাকি" value={pendingTrxCount} tone="amber" icon={Wallet} />
         <StatCard label="অনুমোদিত / ভর্তি সম্পন্ন" value={enrolledCount} tone="green" icon={GraduationCap} />
       </div>
+
+      <ErpFilterTabs
+        tabs={statusTabs}
+        value={admissionStatusFilter}
+        onChange={setAdmissionStatusFilter}
+      />
 
       <div className={`${erpCard} p-3.5 sm:p-4 flex flex-col lg:flex-row gap-3`}>
         <div className="relative flex-1">

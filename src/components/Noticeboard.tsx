@@ -20,6 +20,7 @@ import {
 import { subscribeToTable } from '@/lib/supabase/realtime';
 import { getSchoolData, NoticeRecord } from '@/lib/data/school-store';
 import { resolveStorageUrl } from '@/lib/supabase/storage';
+import { sanitizeHttpUrl } from '@/lib/security/safe-url';
 
 export type NoticeItem = NoticeRecord;
 
@@ -459,10 +460,10 @@ export function Noticeboard({ isHighlight = false }: NoticeboardProps) {
                       </button>
                     </div>
 
-                    {resolvedFileUrl && (
+                    {sanitizeHttpUrl(resolvedFileUrl) && (
                       <div className="sm:flex-shrink-0 pt-1 sm:pt-0">
                         <a
-                          href={resolvedFileUrl}
+                          href={sanitizeHttpUrl(resolvedFileUrl)!}
                           target="_blank"
                           rel="noopener noreferrer"
                           download={notice.file_name || undefined}

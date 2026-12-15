@@ -387,79 +387,19 @@ export function AdmissionPortalView() {
     setIsSubmitting(true);
 
     try {
-      // Duplicate check for same active/non-rejected birth registration
-      const { data: existingApp } = await (supabase.from('student_admissions') as any)
-        .select('application_no, status')
-        .eq('birth_registration_no', cleanBirthReg)
-        .neq('status', 'rejected')
-        .limit(1)
-        .maybeSingle();
-
-      if (existingApp?.application_no) {
-        setErrorMsg(
-          isEn
-            ? `An active application already exists for this Birth Registration No. (Tracking ID: ${existingApp.application_no}). Use Status Search above to view or print it.`
-            : `এই জন্ম নিবন্ধন নম্বরে ইতিমধ্যে সক্রিয় আবেদন জমা রয়েছে (ট্র্যাকিং নম্বর: ${existingApp.application_no})। উপরের অনুসন্ধান বক্স থেকে রসিদ দেখতে পারবেন।`
-        );
-        setSearchAppNo(existingApp.application_no);
-        setIsSubmitting(false);
-        return;
-      }
-
-      const { data: authData } = await supabase.auth.getUser();
-      const applicantUserId = authData?.user?.id || null;
-
       const selectedSession = sessions.find((s) => s.id === form.session_id);
       const academicYear =
         Number(selectedSession?.name?.match(/\d{4}/)?.[0]) || form.academic_year || 2026;
-      const appNo = `MRHS-${academicYear}-${Math.floor(1000 + Math.random() * 9000)}`;
-      const cleanFather = form.father_name.trim();
-      const cleanMother = form.mother_name.trim();
-      const cleanAddress = form.present_address.trim();
-      const cleanPrevSchool = form.previous_school_name.trim() || null;
-      const cleanPrevGpa = form.previous_exam_gpa.trim() || null;
       const streamValue = form.applying_for_class === 'Class 9' ? form.desired_stream : 'General';
       const extraDocuments = form.extra_doc_ref
         ? [{ title: 'Academic Marksheet / Supporting Certificate', ref: form.extra_doc_ref, fileName: form.extra_doc_name }]
         : [];
 
-      const upgradedPayload = {
-        application_no: appNo,
-        academic_year: academicYear,
-        session_id: form.session_id || null,
-        student_name_bn: form.student_name_bn.trim(),
-        student_name_en: form.student_name_en.trim(),
-        gender: form.gender,
-        date_of_birth: form.date_of_birth,
-        birth_registration_no: cleanBirthReg,
-        applying_for_class: form.applying_for_class,
-        desired_stream: streamValue,
-        guardian_name: cleanFather,
-        father_name: cleanFather,
-        mother_name: cleanMother,
-        guardian_phone: cleanPhone,
-        guardian_email: form.guardian_email.trim() || null,
-        present_address: cleanAddress,
-        previous_school_name: cleanPrevSchool,
-        previous_exam_gpa: cleanPrevGpa,
-        student_photo_url: form.student_photo_url || null,
-        birth_certificate_url: form.birth_certificate_url || null,
-        extra_documents: extraDocuments,
-        applicant_user_id: applicantUserId,
-        status: 'submitted',
-        payment_status: isPayingOnline ? 'pending' : 'unpaid',
-        payment_amount: configuredFeeAmount > 0 ? configuredFeeAmount : 0,
-        payment_method: isPayingOnline ? form.payment_method : 'school_office',
-        transaction_id: isPayingOnline ? cleanTrxId : null,
-        payment_sender_number: isPayingOnline ? cleanSender : null,
-      };
-
-      let { error } = await (supabase.from('student_admissions') as any).insert(upgradedPayload);
-
-      // Compatibility fallback if remote DB hasn't run migration 012 / 016 yet
-      if (error && (error.code === 'PGRST204' || error.code === '42703')) {
-        const legacyCompatPayload = {
-          application_no: appNo,
+      const res = await fetch('/api/admissions/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          session_id: form.session_id || null,
           academic_year: academicYear,
           student_name_bn: form.student_name_bn.trim(),
           student_name_en: form.student_name_en.trim(),
@@ -468,69 +408,41 @@ export function AdmissionPortalView() {
           birth_registration_no: cleanBirthReg,
           applying_for_class: form.applying_for_class,
           desired_stream: streamValue,
-          guardian_name: cleanFather,
-          father_name: cleanFather,
-          mother_name: cleanMother,
+          father_name: form.father_name.trim(),
+          mother_name: form.mother_name.trim(),
           guardian_phone: cleanPhone,
-          present_address: cleanAddress,
-          previous_school_name: cleanPrevSchool,
-          previous_exam_gpa: cleanPrevGpa,
+          guardian_email: form.guardian_email.trim() || null,
+          present_address: form.present_address.trim(),
+          previous_school_name: form.previous_school_name.trim() || null,
+          previous_exam_gpa: form.previous_exam_gpa.trim() || null,
           student_photo_url: form.student_photo_url || null,
-          status: 'submitted',
-          payment_status: isPayingOnline ? 'pending' : 'unpaid',
-          payment_amount: configuredFeeAmount > 0 ? configuredFeeAmount : 0,
+          birth_certificate_url: form.birth_certificate_url || null,
+          extra_documents: extraDocuments,
+          payment_choice: isPayingOnline ? 'online_mfs' : 'school_office',
           payment_method: isPayingOnline ? form.payment_method : 'school_office',
+          payment_sender_number: isPayingOnline ? cleanSender : null,
           transaction_id: isPayingOnline ? cleanTrxId : null,
-        };
-        const retry = await (supabase.from('student_admissions') as any).insert(legacyCompatPayload);
-        error = retry.error;
-      }
+        }),
+      });
 
-      if (error) {
-        const errMsgStr = String(error.message || '');
-        if (error.code === '23505' && errMsgStr.includes('trx_id')) {
-          setErrorMsg(
-            isEn
-              ? 'This Transaction ID (TrxID) has already been used on another admission application.'
-              : 'এই Transaction ID (TrxID) ইতিমধ্যে অন্য একটি আবেদনে ব্যবহৃত হয়েছে।'
-          );
-        } else {
-          setErrorMsg(
-            error.message ||
-              (isEn
-                ? 'Failed to submit admission application. Please try again.'
-                : 'ভর্তি আবেদন দাখিলে ত্রুটি হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।')
-          );
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.record) {
+        if (json?.existingApplicationNo) {
+          setSearchAppNo(json.existingApplicationNo);
         }
+        setErrorMsg(
+          json?.error ||
+            (isEn
+              ? 'Failed to submit admission application. Please try again.'
+              : 'ভর্তি আবেদন দাখিলে ত্রুটি হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।')
+        );
         return;
       }
 
       broadcastTableUpdate('student_admissions');
       setSubmittedRecord({
-        application_no: appNo,
-        academic_year: academicYear,
-        student_name_bn: form.student_name_bn.trim(),
-        student_name_en: form.student_name_en.trim(),
-        applying_for_class: form.applying_for_class,
-        desired_stream: streamValue,
-        gender: form.gender,
-        date_of_birth: form.date_of_birth,
-        birth_registration_no: cleanBirthReg,
-        guardian_name: cleanFather,
-        father_name: cleanFather,
-        mother_name: cleanMother,
-        guardian_phone: cleanPhone,
-        present_address: cleanAddress,
-        previous_school_name: cleanPrevSchool,
-        previous_exam_gpa: cleanPrevGpa,
-        student_photo_url: resolveStorageUrl(form.student_photo_url) || null,
-        status: 'submitted',
-        payment_status: isPayingOnline ? 'pending' : 'unpaid',
-        payment_amount: configuredFeeAmount > 0 ? configuredFeeAmount : 0,
-        payment_method: isPayingOnline ? form.payment_method : 'school_office',
-        transaction_id: isPayingOnline ? cleanTrxId : null,
-        payment_sender_number: isPayingOnline ? cleanSender : null,
-        submission_date: new Date().toISOString(),
+        ...json.record,
+        student_photo_url: resolveStorageUrl(json.record.student_photo_url) || null,
       });
       setForm(INITIAL_FORM);
     } catch (err: unknown) {

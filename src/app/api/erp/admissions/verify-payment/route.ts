@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { verifyServerAuth, ADMIN_ROLES } from '@/lib/supabase/server-auth';
 import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
 import { recordAuditLog } from '@/lib/erp/audit';
+import { safeErrorMessage } from '@/lib/security/safe-url';
 
 export const dynamic = 'force-dynamic';
 
@@ -86,7 +87,7 @@ export async function POST(req: NextRequest) {
 
     if (updErr) {
       return NextResponse.json(
-        { error: updErr.message || 'Failed to update admission payment status.' },
+        { error: safeErrorMessage(updErr, 'Failed to update admission payment status.') },
         { status: 500 }
       );
     }
@@ -180,7 +181,9 @@ export async function POST(req: NextRequest) {
       { status: 200 }
     );
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : 'Payment verification failed.';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return NextResponse.json(
+      { error: safeErrorMessage(err, 'Payment verification failed.') },
+      { status: 500 }
+    );
   }
 }

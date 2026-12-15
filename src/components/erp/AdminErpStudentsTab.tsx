@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase/client';
 import { getAuthHeaders } from '@/lib/supabase/auth';
+import { sanitizeHttpUrl } from '@/lib/security/safe-url';
 import {
   deleteStorageObjectByUrl,
   DOCUMENTS_BUCKET,
@@ -658,7 +659,12 @@ export function AdminErpStudentsTab({ onToast, view = 'all' }: AdminErpStudentsT
   const handleOpenStudentDoc = async (doc: any) => {
     if (!doc?.file_url) return;
     if (!isPrivateStorageRef(doc.file_url)) {
-      window.open(doc.file_url, '_blank', 'noopener,noreferrer');
+      const safeDocUrl = sanitizeHttpUrl(doc.file_url);
+      if (!safeDocUrl) {
+        onToast('অবৈধ নথির লিংক।');
+        return;
+      }
+      window.open(safeDocUrl, '_blank', 'noopener,noreferrer');
       return;
     }
     try {
@@ -675,7 +681,9 @@ export function AdminErpStudentsTab({ onToast, view = 'all' }: AdminErpStudentsT
       if (!res.ok || !json.signedUrl) {
         throw new Error(json.error || 'Signed URL unavailable');
       }
-      window.open(json.signedUrl, '_blank', 'noopener,noreferrer');
+      const safeSignedUrl = sanitizeHttpUrl(json.signedUrl);
+      if (!safeSignedUrl) throw new Error('Unsafe document URL');
+      window.open(safeSignedUrl, '_blank', 'noopener,noreferrer');
     } catch (err: any) {
       onToast('নথি খোলা যায়নি: ' + (err?.message || ''));
     }

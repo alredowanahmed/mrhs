@@ -1,4 +1,5 @@
 import { supabase, publicSupabase, isSupabaseConfigured } from '@/lib/supabase/client';
+import { getAuthHeaders } from '@/lib/supabase/auth';
 import { broadcastTableUpdate, RealtimeTable } from '@/lib/supabase/realtime';
 import { deleteStorageObjectByUrl } from '@/lib/supabase/storage';
 import type { TeacherPublicAssignment } from './teacher-profile';
@@ -161,7 +162,9 @@ function clearLegacyLocalStoreCache(): void {
 async function triggerNextRevalidation(): Promise<void> {
   if (typeof window === 'undefined') return;
   try {
-    await fetch('/api/revalidate', { method: 'POST' });
+    const headers = await getAuthHeaders();
+    if (!headers.Authorization) return;
+    await fetch('/api/revalidate', { method: 'POST', headers });
   } catch {
     // non-blocking
   }

@@ -112,8 +112,8 @@ All three authenticated portals (**Admin Dashboard**, **Teacher Portal**, **Stud
   - Semantic Status: Success `#16A34A`, Warning `#D97706`, Error `#DC2626`
 - **Typography**: `Noto Sans Bengali`, `Plus Jakarta Sans`, and `JetBrains Mono` (`tabular-nums` for IDs, rolls, marks, dates, and `৳` amounts).
 - **Application Shell (`src/components/erp/ui/ErpShell.tsx`)**:
-  - Fixed collapsible left sidebar (`252px` expanded / `72px` icon-only collapsed persisted in `localStorage`) with collapsible navigation groups and dedicated Next.js sub-routes.
-  - Compact `64px` sticky top header with school crest/name/EIIN, quick module search, real notifications popover, and profile dropdown.
-  - Scrollable content canvas (`max-w-[1440px]`) with dynamic breadcrumbs and `PageHeader`.
-  - Mobile off-canvas left drawer (`>= 40px` touch targets, zero horizontal overflow).
+  - Fixed collapsible left sidebar (`260px` expanded / `72px` icon-only collapsed persisted in `localStorage`) with collapsible navigation groups, a contextual bottom highlight card, and dedicated Next.js sub-routes.
+  - Compact `56px` (mobile) / `64px` (desktop) sticky top header with school crest/name/EIIN, `⌘K` quick module search, real notifications popover, and profile dropdown.
+  - Scrollable content canvas (`max-w-[1440px]`) with dynamic breadcrumbs, `PageHeader`, `ErpFilterTabs`, `ErpTrendChart`, and `ErpDonutChart` pure-SVG analytics.
+  - Mobile off-canvas left drawer plus a 4-slot thumb-zone bottom navigation bar (`lg:hidden`) with `>= 44px` touch hitboxes (`min-h-[44px]` inputs/buttons and mobile card layouts for marks entry, attendance, and admissions) ensuring senior faculty usability with zero horizontal overflow.
 

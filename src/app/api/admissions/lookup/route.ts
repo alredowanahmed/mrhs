@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
+import { safeErrorMessage } from '@/lib/security/safe-url';
 
 export const dynamic = 'force-dynamic';
 
@@ -46,7 +47,7 @@ export async function GET(req: NextRequest) {
     });
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 502 });
+      return NextResponse.json({ error: safeErrorMessage(error, 'Lookup failed') }, { status: 502 });
     }
 
     const row = Array.isArray(data) ? data[0] : data;
@@ -55,7 +56,7 @@ export async function GET(req: NextRequest) {
     }
 
     return NextResponse.json({ found: true, data: row }, { status: 200 });
-  } catch (err: any) {
-    return NextResponse.json({ error: err?.message || 'Lookup failed' }, { status: 500 });
+  } catch (err) {
+    return NextResponse.json({ error: safeErrorMessage(err, 'Lookup failed') }, { status: 500 });
   }
 }

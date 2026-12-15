@@ -7,6 +7,7 @@ import { Download, FileText, ArrowRight, Search, X, RefreshCw } from 'lucide-rea
 import { subscribeToTable } from '@/lib/supabase/realtime';
 import { getSchoolData, DownloadRecord } from '@/lib/data/school-store';
 import { resolveStorageUrl } from '@/lib/supabase/storage';
+import { sanitizeHttpUrl } from '@/lib/security/safe-url';
 
 interface DownloadItem {
   id: string;
@@ -336,16 +337,18 @@ export function DownloadsCenter({ isHighlight = false }: DownloadsCenterProps) {
                           {item.fileType} · {item.size}
                         </td>
                         <td className="px-6 py-4 text-right whitespace-nowrap">
-                          <a
-                            href={item.file_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            download
-                            className="inline-flex items-center gap-1.5 bg-[#0F2C59] hover:bg-[#153e7e] text-white text-xs font-semibold px-3.5 py-2 rounded-lg transition-colors whitespace-nowrap"
-                          >
-                            <Download className="w-3.5 h-3.5 text-amber-300" />
-                            <span>{t.downloads.downloadBtn}</span>
-                          </a>
+                          {sanitizeHttpUrl(item.file_url) && (
+                            <a
+                              href={sanitizeHttpUrl(item.file_url)!}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              download
+                              className="inline-flex items-center gap-1.5 bg-[#0F2C59] hover:bg-[#153e7e] text-white text-xs font-semibold px-3.5 py-2 rounded-lg transition-colors whitespace-nowrap"
+                            >
+                              <Download className="w-3.5 h-3.5 text-amber-300" />
+                              <span>{t.downloads.downloadBtn}</span>
+                            </a>
+                          )}
                         </td>
                       </tr>
                     );

@@ -11,6 +11,7 @@ import { MarksheetModal } from './MarksheetModal';
 import { StudentTranscriptModal } from './StudentTranscriptModal';
 import { DigitalReceiptModal } from './DigitalReceiptModal';
 import { QrCodeScannerModal } from './QrCodeScannerModal';
+import { sanitizeHttpUrl } from '@/lib/security/safe-url';
 import { erpBtnPrimary, erpBtnSecondary, erpInput, erpLabel, erpModalOverlay, erpModalPanel, erpSelect, erpTextarea } from './ui/erp-styles';
 import type {
   AcademicSession,
@@ -339,7 +340,9 @@ export function StudentPortalProvider({ children }: { children: React.ReactNode 
           throw new Error(json.error || 'Online payment initiation failed');
         }
         if (json.gatewayUrl) {
-          window.location.assign(json.gatewayUrl);
+          const safeGw = sanitizeHttpUrl(json.gatewayUrl);
+          if (!safeGw) throw new Error('Unsafe payment gateway URL');
+          window.location.assign(safeGw);
         }
       } catch (err: any) {
         showToast(err?.message || 'অনলাইন পেমেন্ট শুরু করা যায়নি।');
@@ -362,7 +365,9 @@ export function StudentPortalProvider({ children }: { children: React.ReactNode 
         const json = await res.json();
         if (!res.ok) throw new Error(json.error || 'Signed URL error');
         if (json.signedUrl) {
-          window.location.assign(json.signedUrl);
+          const safeDoc = sanitizeHttpUrl(json.signedUrl);
+          if (!safeDoc) throw new Error('Unsafe document URL');
+          window.location.assign(safeDoc);
         }
       } catch (err: any) {
         showToast('ডকুমেন্ট খোলা যায়নি: ' + (err?.message || ''));
@@ -412,6 +417,7 @@ export function StudentPortalProvider({ children }: { children: React.ReactNode 
   };
 
   const handleSignOut = useCallback(async () => {
+    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => null);
     await supabase.auth.signOut();
     router.push('/portal/login');
   }, [router]);

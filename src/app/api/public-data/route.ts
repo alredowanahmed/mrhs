@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '@/types/database';
+import { safeErrorMessage } from '@/lib/security/safe-url';
 
 export const dynamic = 'force-dynamic';
 
@@ -85,7 +86,7 @@ export async function GET(req: NextRequest) {
         );
       }
       return NextResponse.json(
-        { error: error.message || `Failed to fetch ${table}` },
+        { error: safeErrorMessage(error, `Failed to fetch ${table}`) },
         { status: 502 }
       );
     }
@@ -189,9 +190,9 @@ export async function GET(req: NextRequest) {
       { data: sanitizedData, configured: true },
       { status: 200, headers: cacheHeaders }
     );
-  } catch (err: any) {
+  } catch (err) {
     return NextResponse.json(
-      { error: err?.message || 'Unexpected database error' },
+      { error: safeErrorMessage(err, 'Unexpected database error') },
       { status: 500 }
     );
   }

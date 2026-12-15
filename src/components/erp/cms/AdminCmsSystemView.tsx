@@ -16,6 +16,7 @@ import {
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { CMS_ROLE_LABELS } from '@/lib/supabase/auth';
 import { useAdminPortal } from '../AdminPortalContext';
+import { sanitizeHttpUrl } from '@/lib/security/safe-url';
 import {
   erpBtnDangerSoft,
   erpBtnGhost,
@@ -163,8 +164,8 @@ export function AdminCmsSystemView() {
                       </td>
                       <td className={`${erpTd} text-right`}>
                         <div className="inline-flex items-center gap-1">
-                          {d.file_url && (
-                            <a href={d.file_url} target="_blank" rel="noopener noreferrer" className={erpBtnGhost} title="দেখুন">
+                          {sanitizeHttpUrl(d.file_url) && (
+                            <a href={sanitizeHttpUrl(d.file_url)!} target="_blank" rel="noopener noreferrer" className={erpBtnGhost} title="দেখুন">
                               <ExternalLink className="w-4 h-4" />
                             </a>
                           )}

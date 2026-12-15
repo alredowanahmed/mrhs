@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { createServiceRoleClient, isSupabaseServiceConfigured } from '@/lib/supabase/admin';
 import { recordAuditLog } from '@/lib/erp/audit';
+import { getTrustedAppUrl } from '@/lib/security/csrf';
 
 export const dynamic = 'force-dynamic';
 
@@ -66,7 +67,7 @@ async function handleCallback(req: NextRequest) {
   const tranId = (payload.tran_id || '').trim();
   const valId = (payload.val_id || '').trim();
   const callbackMode = payload.callback || '';
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || `${req.nextUrl.protocol}//${req.nextUrl.host}`;
+  const appUrl = getTrustedAppUrl(req);
 
   if (!tranId) {
     return NextResponse.json({ error: 'Missing tran_id in payment webhook.' }, { status: 400 });
@@ -91,7 +92,8 @@ async function handleCallback(req: NextRequest) {
           gateway_payload: payload,
           updated_at: new Date().toISOString(),
         })
-        .eq('id', tx.id);
+        .eq('id', tx.id)
+        .neq('status', 'verified_paid');
 
       await (db.from('fee_invoices') as any)
         .update({ status: 'unpaid', updated_at: new Date().toISOString() })
@@ -162,7 +164,8 @@ async function handleCallback(req: NextRequest) {
         gateway_payload: validationData,
         updated_at: new Date().toISOString(),
       })
-      .eq('id', tx.id);
+      .eq('id', tx.id)
+      .neq('status', 'verified_paid');
 
     if (callbackMode) {
       return NextResponse.redirect(
@@ -175,12 +178,12 @@ async function handleCallback(req: NextRequest) {
     );
   }
 
-  // Idempotent update if already verified_paid
+  // Atomic idempotent transition to verified_paid to prevent concurrent double-credit
   if (tx.status !== 'verified_paid') {
     const nowIso = new Date().toISOString();
     const receiptNo = tx.receipt_no || `RCPT-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`;
 
-    await (db.from('payment_transactions') as any)
+    const { data: claimedTx } = await (db.from('payment_transactions') as any)
       .update({
         status: 'verified_paid',
         val_id: valId || tx.val_id,
@@ -191,62 +194,66 @@ async function handleCallback(req: NextRequest) {
         verified_at: nowIso,
         updated_at: nowIso,
       })
-      .eq('id', tx.id);
+      .eq('id', tx.id)
+      .neq('status', 'verified_paid')
+      .select('id')
+      .maybeSingle();
 
-    // Update authoritative invoice balance
-    const { data: invoice } = await (db.from('fee_invoices') as any)
-      .select('id, amount, paid_amount, student_id, admission_id, title_bn')
-      .eq('id', tx.invoice_id)
-      .single();
+    if (claimedTx?.id) {
+      const { data: invoice } = await (db.from('fee_invoices') as any)
+        .select('id, amount, paid_amount, student_id, admission_id, title_bn')
+        .eq('id', tx.invoice_id)
+        .single();
 
-    if (invoice) {
-      const nextPaid = Number(invoice.paid_amount || 0) + Number(tx.amount || 0);
-      const nextInvStatus = nextPaid >= Number(invoice.amount || 0) ? 'paid' : 'partial';
+      if (invoice) {
+        const nextPaid = Number(invoice.paid_amount || 0) + Number(tx.amount || 0);
+        const nextInvStatus = nextPaid >= Number(invoice.amount || 0) ? 'paid' : 'partial';
 
-      await (db.from('fee_invoices') as any)
-        .update({
-          paid_amount: nextPaid,
-          status: nextInvStatus,
-          updated_at: nowIso,
-        })
-        .eq('id', invoice.id);
-
-      if (invoice.admission_id) {
-        await (db.from('student_admissions') as any)
+        await (db.from('fee_invoices') as any)
           .update({
-            payment_status: nextInvStatus === 'paid' ? 'paid' : 'pending',
-            payment_amount: nextPaid,
-            payment_method: tx.gateway,
-            transaction_id: tx.tran_id,
-            paid_at: nowIso,
+            paid_amount: nextPaid,
+            status: nextInvStatus,
+            updated_at: nowIso,
           })
-          .eq('id', invoice.admission_id);
+          .eq('id', invoice.id);
+
+        if (invoice.admission_id) {
+          await (db.from('student_admissions') as any)
+            .update({
+              payment_status: nextInvStatus === 'paid' ? 'paid' : 'pending',
+              payment_amount: nextPaid,
+              payment_method: tx.gateway,
+              transaction_id: tx.tran_id,
+              paid_at: nowIso,
+            })
+            .eq('id', invoice.admission_id);
+        }
+
+        if (invoice.student_id) {
+          await (db.from('portal_notifications') as any).insert({
+            target_role: 'student',
+            student_id: invoice.student_id,
+            title_bn: 'অনলাইন ফি পরিশোধ নিশ্চিত হয়েছে',
+            title_en: 'Online Fee Payment Verified',
+            body: `${invoice.title_bn} বাবদ ৳${tx.amount} সফলভাবে যাচাই ও গৃহীত হয়েছে। রসিদ নম্বর: ${receiptNo}`,
+            link_url: '/student-portal',
+          });
+        }
       }
 
-      if (invoice.student_id) {
-        await (db.from('portal_notifications') as any).insert({
-          target_role: 'student',
-          student_id: invoice.student_id,
-          title_bn: 'অনলাইন ফি পরিশোধ নিশ্চিত হয়েছে',
-          title_en: 'Online Fee Payment Verified',
-          body: `${invoice.title_bn} বাবদ ৳${tx.amount} সফলভাবে যাচাই ও গৃহীত হয়েছে। রসিদ নম্বর: ${receiptNo}`,
-          link_url: '/student-portal',
-        });
-      }
+      await recordAuditLog(db, {
+        userId: null,
+        action: 'PAYMENT_WEBHOOK_VERIFIED',
+        entityType: 'payment_transactions',
+        entityId: tx.id,
+        metadata: {
+          tran_id: tx.tran_id,
+          val_id: valId || null,
+          amount: tx.amount,
+          receipt_no: receiptNo,
+        },
+      });
     }
-
-    await recordAuditLog(db, {
-      userId: null,
-      action: 'PAYMENT_WEBHOOK_VERIFIED',
-      entityType: 'payment_transactions',
-      entityId: tx.id,
-      metadata: {
-        tran_id: tx.tran_id,
-        val_id: valId || null,
-        amount: tx.amount,
-        receipt_no: receiptNo,
-      },
-    });
   }
 
   if (callbackMode) {

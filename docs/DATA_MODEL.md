@@ -136,8 +136,8 @@ All tables in `public` schema and `storage.objects` have Row Level Security enab
 | `events` | SELECT (public reads) | Full CRUD |
 | `student_admissions`| INSERT (submit application), verified status via `lookup_admission_status()` RPC (no blanket anon SELECT) | Full CRUD (SELECT, INSERT, UPDATE, DELETE) |
 | `contact_messages` | INSERT (with honeypot check) | Full CRUD (SELECT, UPDATE, DELETE) |
-| `storage.objects` (`gallery`) | SELECT (public view), INSERT limited to `admissions/%` | Full CRUD (`FOR ALL`) across `gallery/`, `teachers/`, `admissions/`, `branding/` |
-| `storage.objects` (`documents`) | SELECT (public PDFs for `notices/`, `downloads/`, `homework/`), private student docs guarded by `can_access_student()` | Full CRUD across `notices/`, `downloads/`, `student-docs/`, `homework/` |
+| `storage.objects` (`gallery`) | SELECT (public view), INSERT limited to `admissions/%` (`jpeg/png/webp/gif` only) | Full CRUD (`FOR ALL`) across `gallery/`, `teachers/`, `admissions/`, `branding/` |
+| `storage.objects` (`documents`) | SELECT (public PDFs for `notices/`, `downloads/`, `homework/`), `student-docs/` restricted to `is_school_teacher()` (`018`) | Full CRUD across `notices/`, `downloads/`, `student-docs/`, `homework/` |
 
 ---
 
@@ -181,4 +181,8 @@ Migration `010_erp_sis_complete.sql` extends `user_roles` (`teacher`, `student`,
   - `class_sections` (extended): Adds `shift` (`morning | day | combined`, default `'day'`) and `gender_group` (`boys | girls | combined`, default `'combined'`), and replaces `unique_class_section` with `(class_id, shift, gender_group, name_en, stream)` so Morning Boys/Girls and Day Boys/Girls sections coexist cleanly per class.
   - `fee_structures` (extended): Expands `fee_structures_frequency_check` to allow `'per_exam'` alongside `'monthly'`, `'quarterly'`, `'annual'`, `'one_time'`.
   - `school_settings`, `admission_payments`, `payment_transactions`, and `guard_public_admission_insert()`: Adds `upay_number`, `upay_account_type`, `rocket_number`, `rocket_account_type` on `school_settings`, and extends gateway CHECK constraints + trigger allowlists to support `'upay'` and `'rocket'` alongside `'bkash'` and `'nagad'`.
+- **Pre-Launch RLS & Storage Hardening (`018_security_hardening_rls.sql`)**:
+  - Drops any surviving legacy `"Applicants can lookup admission application by application_no"` policy, enforces strict field length/format `WITH CHECK` policies on `student_admissions` and `contact_messages` inserts, restricts `storage.objects` `documents` `student-docs/%` reads to `public.is_school_teacher()`, and restricts bucket `allowed_mime_types` to safe non-SVG formats.
+- **Compatibility View Invoker Hardening (`019_security_invoker_views.sql`)**:
+  - Sets `security_invoker = true` on `public.classes`, `public.sections`, `public.admission_applications`, and `public.results` so PostgreSQL enforces querying users' RLS policies instead of view creator permissions, and revokes anonymous `SELECT` on `public.admission_applications` and `public.results`.
 - **Type Definitions**: Synchronized across `/src/types/database.ts` and `/src/types/erp.ts`.

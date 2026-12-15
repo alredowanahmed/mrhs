@@ -248,6 +248,32 @@ function AdminShellWrapper({ children }: { children: React.ReactNode }) {
   const resolvedLogo =
     resolveStorageUrl(schoolSettingsForm.logo_url) || schoolSettingsForm.logo_url || '/assets/logo.png';
 
+  const mobileBottomNav = useMemo(
+    () => [
+      { label: 'ওভারভিউ', href: '/admin/dashboard', icon: LayoutDashboard, exact: true },
+      { label: 'ভর্তি', href: '/admin/dashboard/admissions', icon: UserPlus, badge: pendingAdmissionsCount },
+      { label: 'শিক্ষার্থী', href: '/admin/dashboard/students', icon: Users },
+      { label: 'ফি চালান', href: '/admin/dashboard/invoices', icon: Receipt },
+    ],
+    [pendingAdmissionsCount]
+  );
+
+  const sidebarHighlight = useMemo(() => {
+    const totalPending = pendingAdmissionsCount + erpOverview.pendingCorrectionsCount;
+    if (totalPending > 0) {
+      return {
+        title: `${totalPending}টি অনুমোদন অপেক্ষমাণ`,
+        subtitle: `ভর্তি ${pendingAdmissionsCount}টি · হাজিরা সংশোধন ${erpOverview.pendingCorrectionsCount}টি`,
+        href: pendingAdmissionsCount > 0 ? '/admin/dashboard/admissions' : '/admin/dashboard/attendance',
+      };
+    }
+    return {
+      title: 'সকল কার্যক্রম হালনাগাদ',
+      subtitle: `${erpOverview.activeStudents} জন সক্রিয় শিক্ষার্থী · ${erpOverview.publishedExamsCount}টি প্রকাশিত পরীক্ষা`,
+      href: '/admin/dashboard/reports',
+    };
+  }, [pendingAdmissionsCount, erpOverview.pendingCorrectionsCount, erpOverview.activeStudents, erpOverview.publishedExamsCount]);
+
   return (
     <ErpShell
       portalName="অ্যাডমিন ও ERP কন্ট্রোল"
@@ -257,6 +283,8 @@ function AdminShellWrapper({ children }: { children: React.ReactNode }) {
       eiin={schoolSettingsForm.eiin || '112380'}
       storageKey="mrhs-admin-sidebar-collapsed"
       navGroups={navGroups}
+      mobileBottomNav={mobileBottomNav}
+      sidebarHighlight={sidebarHighlight}
       breadcrumbs={breadcrumbs}
       user={{
         name: userName,
@@ -273,7 +301,7 @@ function AdminShellWrapper({ children }: { children: React.ReactNode }) {
           onClick={() => loadAllDashboardData(true)}
           disabled={loading}
           title="ডাটাবেজ রিফ্রেশ করুন"
-          className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#475569] cursor-pointer disabled:opacity-50"
+          className="min-w-[42px] min-h-[42px] inline-flex items-center justify-center rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#475569] cursor-pointer disabled:opacity-50"
         >
           <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#15803D]' : ''}`} />
         </button>

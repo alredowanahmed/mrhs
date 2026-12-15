@@ -152,6 +152,31 @@ function StudentShellFrame({ children }: { children: React.ReactNode }) {
     session?.user?.email?.split('@')[0] ||
     'শিক্ষার্থী';
 
+  const mobileBottomNav = useMemo(
+    () => [
+      { label: 'ড্যাশবোর্ড', href: '/student-portal', icon: LayoutDashboard, exact: true },
+      { label: 'ফলাফল', href: '/student-portal/results', icon: Award },
+      { label: 'বেতন/ফি', href: '/student-portal/invoices', icon: Receipt, badge: unpaidInvoicesCount },
+      { label: 'নোটিশ', href: '/student-portal/notices', icon: Bell, badge: unreadNotifCount },
+    ],
+    [unpaidInvoicesCount, unreadNotifCount]
+  );
+
+  const sidebarHighlight = useMemo(() => {
+    if (unpaidInvoicesCount > 0) {
+      return {
+        title: `${unpaidInvoicesCount}টি বকেয়া ফি চালান`,
+        subtitle: 'সহজে অনলাইন পেমেন্ট বা রসিদ দেখতে ট্যাপ করুন।',
+        href: '/student-portal/invoices',
+      };
+    }
+    return {
+      title: 'সকল বেতন পরিশোধিত',
+      subtitle: 'ফলাফল, রুটিন এবং ডিজিটাল আইডি কার্ড সবসময় প্রস্তুত।',
+      href: '/student-portal/results',
+    };
+  }, [unpaidInvoicesCount]);
+
   return (
     <ErpShell
       portalName="শিক্ষার্থী পোর্টাল"
@@ -161,6 +186,8 @@ function StudentShellFrame({ children }: { children: React.ReactNode }) {
       eiin={schoolSettings?.eiin || '112380'}
       storageKey="mrhs_student_sidebar_collapsed"
       navGroups={navGroups}
+      mobileBottomNav={mobileBottomNav}
+      sidebarHighlight={sidebarHighlight}
       breadcrumbs={breadcrumbs}
       user={{
         name: userName,
@@ -178,7 +205,7 @@ function StudentShellFrame({ children }: { children: React.ReactNode }) {
               value={activeStudentId}
               onChange={(e) => setActiveStudentId(e.target.value)}
               aria-label="শিক্ষার্থী নির্বাচন করুন"
-              className={`${erpSelect} max-w-[160px] text-xs py-1.5 min-h-[38px]`}
+              className={`${erpSelect} max-w-[140px] sm:max-w-[170px] text-xs py-1.5 min-h-[40px]`}
             >
               {students.map((st) => (
                 <option key={st.id} value={st.id}>
@@ -190,9 +217,9 @@ function StudentShellFrame({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={() => setShowQrScanner(true)}
-            className={`${erpBtnSecondary} min-h-[38px] px-3 py-1.5`}
+            className={`${erpBtnSecondary} min-h-[40px] px-3 py-1.5`}
           >
-            <ScanLine className="w-3.5 h-3.5 text-[#15803D]" />
+            <ScanLine className="w-4 h-4 text-[#15803D]" />
             <span className="hidden sm:inline">QR স্ক্যানার</span>
           </button>
         </div>

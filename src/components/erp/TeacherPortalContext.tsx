@@ -1039,6 +1039,7 @@ export function TeacherPortalProvider({ children }: { children: React.ReactNode 
   );
 
   const handleSignOut = useCallback(async () => {
+    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => null);
     await supabase.auth.signOut();
     router.push('/portal/login');
   }, [router]);
