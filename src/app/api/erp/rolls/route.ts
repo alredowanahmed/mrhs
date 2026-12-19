@@ -108,7 +108,7 @@ export async function POST(req: NextRequest) {
 
       if (findErr && findErr.code === '42P01') {
         return NextResponse.json(
-          { error: 'Migration 012 (roll_settings) is required before configuring starting roll numbers.' },
+          { error: 'Roll number configuration service is not initialized yet.' },
           { status: 503 }
         );
       }

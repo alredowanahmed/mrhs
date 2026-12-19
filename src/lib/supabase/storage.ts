@@ -244,7 +244,7 @@ export async function uploadDocumentToStorage(
     });
 
   if (uploadError) {
-    throw new Error(uploadError.message || 'ডকুমেন্ট আপলোড ব্যর্থ হয়েছে। Migration 010 চালানো হয়েছে কিনা দেখুন।');
+    throw new Error(uploadError.message || 'ডকুমেন্ট আপলোড ব্যর্থ হয়েছে। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।');
   }
 
   const { data: urlData } = supabase.storage.from(DOCUMENTS_BUCKET).getPublicUrl(storageKey);
@@ -324,7 +324,7 @@ export async function uploadPrivateStudentDoc(
   if (uploadError) {
     throw new Error(
       uploadError.message ||
-        'প্রাইভেট ডকুমেন্ট আপলোড ব্যর্থ হয়েছে। Migration 012 (private-student-docs) চালানো হয়েছে কিনা দেখুন।'
+        'প্রাইভেট ডকুমেন্ট আপলোড ব্যর্থ হয়েছে। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।'
     );
   }
 

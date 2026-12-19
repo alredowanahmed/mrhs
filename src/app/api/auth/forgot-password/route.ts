@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
-import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
+import { checkDistributedRateLimit, getClientIp } from '@/lib/security/rate-limit';
 import { getTrustedAppUrl } from '@/lib/security/csrf';
 import { safeErrorMessage } from '@/lib/security/safe-url';
 
@@ -22,7 +22,7 @@ function resolveEmail(rawIdentifier: string): string {
 
 export async function POST(req: NextRequest) {
   const ip = getClientIp(req.headers);
-  const ipLimit = checkRateLimit(`auth-reset-ip:${ip}`, 5, 10 * 60_000);
+  const ipLimit = await checkDistributedRateLimit(`auth-reset-ip:${ip}`, 5, 10 * 60_000);
   if (!ipLimit.allowed) {
     return NextResponse.json(
       {
@@ -50,7 +50,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const accountLimit = checkRateLimit(`auth-reset-id:${email}`, 3, 15 * 60_000);
+    const accountLimit = await checkDistributedRateLimit(
+      `auth-reset-id:${email}`,
+      3,
+      15 * 60_000
+    );
     if (!accountLimit.allowed) {
       return NextResponse.json(
         {

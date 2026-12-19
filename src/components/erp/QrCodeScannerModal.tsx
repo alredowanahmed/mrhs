@@ -75,6 +75,8 @@ export function QrCodeScannerModal({ onClose }: QrCodeScannerModalProps) {
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState('');
   const [manualCode, setManualCode] = useState('');
+  const [manualSecondFactor, setManualSecondFactor] = useState('');
+  const [needsSecondFactor, setNeedsSecondFactor] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
   const [verifyError, setVerifyError] = useState('');
   const [lastScannedRaw, setLastScannedRaw] = useState('');
@@ -102,7 +104,7 @@ export function QrCodeScannerModal({ onClose }: QrCodeScannerModalProps) {
   }, [stopCamera]);
 
   const verifyCode = useCallback(
-    async (rawText: string) => {
+    async (rawText: string, extraFactor?: string) => {
       const code = extractVerifyCode(rawText);
       if (!code) {
         setVerifyError('QR কোড থেকে বৈধ শিক্ষার্থী আইডি বা টোকেন পাওয়া যায়নি।');
@@ -117,29 +119,49 @@ export function QrCodeScannerModal({ onClose }: QrCodeScannerModalProps) {
       stopCamera();
 
       try {
-        const res = await fetch(`/api/verify/${encodeURIComponent(code)}`, {
+        const factor = (extraFactor ?? manualSecondFactor).trim();
+        const params = new URLSearchParams();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(factor)) {
+          params.set('dob', factor);
+        } else {
+          const digits = factor.replace(/\D+/g, '');
+          if (digits.length === 4) params.set('phoneLast4', digits);
+        }
+        const qs = params.toString();
+        const res = await fetch(`/api/verify/${encodeURIComponent(code)}${qs ? `?${qs}` : ''}`, {
           method: 'GET',
           cache: 'no-store',
         });
 
         if (res.ok) {
           const json = (await res.json()) as VerificationResult;
+          setNeedsSecondFactor(false);
           setResult(json);
           return;
         }
 
         // If public verification API returns 503 (missing service role key in local dev),
-        // safely check authenticated RLS-accessible student records for matching qr_token / student_code
+        // safely check authenticated RLS-accessible student records via separate .eq() calls
         if (res.status === 503 && /^[A-Za-z0-9_-]{3,80}$/.test(code)) {
-          const { data: st } = await (supabase.from('students') as any)
-            .select(
-              'id, student_code, full_name_bn, full_name_en, photo_url, status, blood_group, current_session_id, current_class:school_classes(name_bn, name_en), current_section:class_sections(name_bn, name_en), current_session:academic_sessions(name)'
-            )
-            .or(`qr_token.eq.${code},student_code.eq.${code.toUpperCase()}`)
+          const stSelect =
+            'id, student_code, full_name_bn, full_name_en, photo_url, status, current_session_id, current_class:school_classes(name_bn, name_en), current_section:class_sections(name_bn, name_en), current_session:academic_sessions(name)';
+          const { data: stByToken } = await (supabase.from('students') as any)
+            .select(stSelect)
+            .eq('qr_token', code.toLowerCase())
             .limit(1)
             .maybeSingle();
+          const st =
+            stByToken ||
+            (
+              await (supabase.from('students') as any)
+                .select(stSelect)
+                .eq('student_code', code.toUpperCase())
+                .limit(1)
+                .maybeSingle()
+            ).data;
 
           if (st) {
+            setNeedsSecondFactor(false);
             setResult({
               verified: true,
               kind: 'student_id',
@@ -149,7 +171,6 @@ export function QrCodeScannerModal({ onClose }: QrCodeScannerModalProps) {
                 student_name_en: st.full_name_en,
                 photo_url: st.photo_url || null,
                 status: st.status,
-                blood_group: st.blood_group || null,
                 class_bn: st.current_class?.name_bn || null,
                 class_en: st.current_class?.name_en || null,
                 section_bn: st.current_section?.name_bn || null,
@@ -163,6 +184,15 @@ export function QrCodeScannerModal({ onClose }: QrCodeScannerModalProps) {
         }
 
         const errJson = await res.json().catch(() => ({}));
+        if (errJson?.requiresSecondFactor) {
+          setNeedsSecondFactor(true);
+          setResult(null);
+          setVerifyError(
+            errJson.error ||
+              'শিক্ষার্থী আইডি যাচাইয়ে জন্ম তারিখ (YYYY-MM-DD) অথবা মোবাইলের শেষ ৪ সংখ্যা দিন।'
+          );
+          return;
+        }
         setResult({ verified: false, kind: null, data: null });
         if (res.status !== 404) {
           setVerifyError(errJson.error || 'QR যাচাই ব্যর্থ হয়েছে।');
@@ -174,7 +204,7 @@ export function QrCodeScannerModal({ onClose }: QrCodeScannerModalProps) {
         isVerifyingRef.current = false;
       }
     },
-    [stopCamera]
+    [manualSecondFactor, stopCamera]
   );
 
   const startCamera = useCallback(async () => {
@@ -395,21 +425,32 @@ export function QrCodeScannerModal({ onClose }: QrCodeScannerModalProps) {
                 />
               </label>
 
-              <form onSubmit={handleManualSubmit} className="flex gap-1.5">
-                <input
-                  type="text"
-                  value={manualCode}
-                  onChange={(e) => setManualCode(e.target.value)}
-                  placeholder="MRHS-2026-XXXX বা টোকেন"
-                  className="flex-1 min-w-0 min-h-[44px] px-3 py-2 bg-white border border-[#E2E8F0] rounded-xl text-[#172033] font-mono text-xs focus:outline-none focus:border-[#15803D]"
-                />
-                <button
-                  type="submit"
-                  disabled={isVerifying}
-                  className="min-h-[44px] px-3.5 bg-[#15803D] hover:bg-[#166534] text-white font-semibold rounded-xl inline-flex items-center justify-center cursor-pointer shrink-0"
-                >
-                  <Search className="w-4 h-4" />
-                </button>
+              <form onSubmit={handleManualSubmit} className="space-y-1.5">
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={manualCode}
+                    onChange={(e) => setManualCode(e.target.value)}
+                    placeholder="MRHS-2026-XXXX বা টোকেন"
+                    className="flex-1 min-w-0 min-h-[44px] px-3 py-2 bg-white border border-[#E2E8F0] rounded-xl text-[#172033] font-mono text-xs focus:outline-none focus:border-[#15803D]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={isVerifying}
+                    className="min-h-[44px] px-3.5 bg-[#15803D] hover:bg-[#166534] text-white font-semibold rounded-xl inline-flex items-center justify-center cursor-pointer shrink-0"
+                  >
+                    <Search className="w-4 h-4" />
+                  </button>
+                </div>
+                {(needsSecondFactor || manualSecondFactor.length > 0) && (
+                  <input
+                    type="text"
+                    value={manualSecondFactor}
+                    onChange={(e) => setManualSecondFactor(e.target.value)}
+                    placeholder="YYYY-MM-DD বা মোবাইলের শেষ ৪ সংখ্যা"
+                    className="w-full min-h-[38px] px-3 py-1.5 bg-white border border-[#E2E8F0] rounded-xl text-[#172033] font-mono text-[11px] focus:outline-none focus:border-[#15803D]"
+                  />
+                )}
               </form>
             </div>
           </div>
@@ -496,12 +537,12 @@ export function QrCodeScannerModal({ onClose }: QrCodeScannerModalProps) {
                   </div>
                   <div className="bg-white border border-[#E2E8F0] rounded-xl p-2.5">
                     <div className="text-[#64748B]">
-                      {result.kind === 'certificate' ? 'সনদ নম্বর' : 'রক্তের গ্রুপ'}
+                      {result.kind === 'certificate' ? 'সনদ নম্বর' : 'শিক্ষার্থী আইডি'}
                     </div>
                     <div className="font-mono font-bold text-[#172033] mt-0.5">
                       {result.kind === 'certificate'
                         ? result.data.certificate_no || '—'
-                        : result.data.blood_group || '—'}
+                        : result.data.student_code || '—'}
                     </div>
                   </div>
                 </div>

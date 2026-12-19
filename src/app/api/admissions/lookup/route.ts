@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
+import { checkDistributedRateLimit, getClientIp } from '@/lib/security/rate-limit';
 import { safeErrorMessage } from '@/lib/security/safe-url';
 
 export const dynamic = 'force-dynamic';
@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET(req: NextRequest) {
   const ip = getClientIp(req.headers);
-  const rl = checkRateLimit(`admission-lookup:${ip}`, 20, 60_000);
+  const rl = await checkDistributedRateLimit(`admission-lookup:${ip}`, 20, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { error: 'Too many lookup requests. Please wait a minute and try again.' },

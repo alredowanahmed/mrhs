@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { createServiceRoleClient, isSupabaseServiceConfigured } from '@/lib/supabase/admin';
-import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
+import { checkDistributedRateLimit, getClientIp } from '@/lib/security/rate-limit';
 import { safeErrorMessage } from '@/lib/security/safe-url';
 import { ADMIN_ROLES, type ErpRole } from '@/lib/supabase/server-auth';
 
@@ -35,7 +35,7 @@ function resolveLoginEmail(rawIdentifier: string): string {
 
 export async function POST(req: NextRequest) {
   const ip = getClientIp(req.headers);
-  const ipLimit = checkRateLimit(`auth-login-ip:${ip}`, 15, 5 * 60_000);
+  const ipLimit = await checkDistributedRateLimit(`auth-login-ip:${ip}`, 15, 5 * 60_000);
   if (!ipLimit.allowed) {
     return NextResponse.json(
       {
@@ -63,7 +63,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const accountLimit = checkRateLimit(`auth-login-id:${resolvedEmail}`, 8, 10 * 60_000);
+    const accountLimit = await checkDistributedRateLimit(
+      `auth-login-id:${resolvedEmail}`,
+      8,
+      10 * 60_000
+    );
     if (!accountLimit.allowed) {
       return NextResponse.json(
         {

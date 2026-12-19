@@ -330,7 +330,13 @@ export async function getSchoolData<T>(
     const client = isPublicRead ? publicSupabase : supabase;
 
   try {
-    let query = (client.from(table) as any).select('*');
+    const isPublicTeacherRead = isPublicRead && table === 'teachers';
+    const fullPublicTeacherCols =
+      'id, name_bn, name_en, designation_bn, designation_en, department, qualification_bn, qualification_en, photo_url, display_order, is_active, created_at, updated_at, serial_number, subject, bio, is_published, needs_verification';
+    const corePublicTeacherCols =
+      'id, name_bn, name_en, designation_bn, designation_en, department, qualification_bn, qualification_en, photo_url, display_order, is_active, created_at, updated_at';
+    const selectCols = isPublicTeacherRead ? fullPublicTeacherCols : '*';
+    let query = (client.from(table) as any).select(selectCols);
 
     if (table === 'teachers') {
       if (options?.onlyPublished) {
@@ -370,7 +376,21 @@ export async function getSchoolData<T>(
       query = query.order('updated_at', { ascending: false }).limit(1);
     }
 
-    const { data, error } = await query;
+    let { data, error } = await query;
+
+    if (
+      error &&
+      isPublicTeacherRead &&
+      (error.code === '42703' || error.code === 'PGRST204' || error.code === '42501')
+    ) {
+      let retryQ = (client.from('teachers') as any)
+        .select(corePublicTeacherCols)
+        .eq('is_active', true)
+        .order('display_order', { ascending: true });
+      const retryRes = await retryQ;
+      data = retryRes.data;
+      error = retryRes.error;
+    }
 
     if (error) {
       // Gracefully handle optional settings table if migration 008 hasn't been applied yet
@@ -404,6 +424,7 @@ export async function getSchoolData<T>(
             const {
               phone: _phone,
               mobile_number: _mobile,
+              email: _email,
               user_id: _userId,
               ...publicRow
             } = row;

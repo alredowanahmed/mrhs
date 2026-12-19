@@ -149,7 +149,7 @@ export async function POST(req: NextRequest) {
 
       if (cfgErr && isMissingRelationError(cfgErr)) {
         return NextResponse.json(
-          { error: 'ডাটাবেজে Migration 015 (teacher_profile_submissions) এখনো চালানো হয়নি।' },
+          { error: 'টিচার্স প্রোফাইল আপডেট সেবাটি বর্তমানে প্রস্তুত নয়।' },
           { status: 503 }
         );
       }
@@ -202,7 +202,7 @@ export async function POST(req: NextRequest) {
 
     if (pendingRes.error && isMissingRelationError(pendingRes.error)) {
       return NextResponse.json(
-        { error: 'ডাটাবেজে Migration 015 (teacher_profile_submissions) এখনো চালানো হয়নি।' },
+        { error: 'টিচার্স প্রোফাইল আপডেট সেবাটি বর্তমানে প্রস্তুত নয়।' },
         { status: 503 }
       );
     }

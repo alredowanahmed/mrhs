@@ -475,7 +475,7 @@ export function FacultyUpdateClient() {
                   <p className="font-semibold">ফর্ম পিন এখনো সেট করা হয়নি</p>
                   <p className="mt-0.5 text-amber-800">
                     {migrationRequired
-                      ? 'ডাটাবেজে Migration 015 চালু করে অ্যাডমিন প্যানেল থেকে টিচার্স গ্রুপ পিন নির্ধারণ করতে হবে।'
+                      ? 'অ্যাডমিন প্যানেল থেকে টিচার্স গ্রুপ পিন নির্ধারণ করে এই সেবাটি চালু করতে হবে।'
                       : 'অনুগ্রহ করে প্রধান শিক্ষক বা সুপার অ্যাডমিনকে Admin Panel > Teachers পাতা থেকে গ্রুপ পিন সেট করতে বলুন।'}
                   </p>
                 </div>

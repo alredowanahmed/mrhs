@@ -363,7 +363,7 @@ export function AdminTeacherSubmissionsPanel({
           <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-lg p-3 text-xs text-[#92400E] flex items-start gap-2.5">
             <AlertTriangle className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
             <div>
-              <p className="font-semibold">ডাটাবেজ মাইগ্রেশন প্রয়োজন (Migration 015)</p>
+              <p className="font-semibold">ডাটাবেজ সেটআপ প্রয়োজন</p>
               <p className="mt-0.5">
                 ফর্ম ও অনুমোদন কিউ চালু করতে Supabase SQL Editor-এ{' '}
                 <code className="font-mono bg-white/80 px-1 py-0.5 rounded">

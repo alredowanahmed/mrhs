@@ -161,9 +161,9 @@ export function StudentIdCardModal({
                 </div>
                 <div className="flex-1 text-right space-y-2">
                   <div className="text-[10px] text-slate-500">
-                    যাচাই করতে QR স্ক্যান করুন অথবা ভিজিট করুন:
+                    যাচাই করতে QR স্ক্যান করুন অথবা <span className="font-mono text-[#0F2C59] font-semibold">/verify</span>-এ আইডি ও জন্ম তারিখ দিন:
                     <div className="font-mono text-[#0F2C59] font-semibold truncate">
-                      /verify?code={student.student_code}
+                      {student.student_code}
                     </div>
                   </div>
                   <div className="pt-3">
