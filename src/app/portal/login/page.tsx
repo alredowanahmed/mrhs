@@ -16,35 +16,43 @@ export default function UnifiedPortalLoginPage() {
   const [checkingExisting, setCheckingExisting] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [showForgot, setShowForgot] = useState(false);
-  const [forgotIdentifier, setForgotIdentifier] = useState('');
-  const [forgotSending, setForgotSending] = useState(false);
-  const [forgotNotice, setForgotNotice] = useState('');
 
   useEffect(() => {
     let active = true;
+    const safetyTimer = setTimeout(() => {
+      if (active) setCheckingExisting(false);
+    }, 3500);
+
     (async () => {
-      if (!isSupabaseConfigured) {
+      try {
+        if (!isSupabaseConfigured) {
+          return;
+        }
+        const session = await getCurrentPortalSession();
+        if (!active) return;
+        if (session) {
+          if (session.role === 'teacher') {
+            router.replace('/teacher-portal');
+            return;
+          }
+          if (session.role === 'student' || session.role === 'guardian') {
+            router.replace('/student-portal');
+            return;
+          }
+          router.replace('/admin/dashboard');
+          return;
+        }
+      } catch {
+        // Always fall through to the login form if checking an existing session fails
+      } finally {
+        clearTimeout(safetyTimer);
         if (active) setCheckingExisting(false);
-        return;
       }
-      const session = await getCurrentPortalSession();
-      if (!active) return;
-      if (session) {
-        if (session.role === 'teacher') {
-          router.replace('/teacher-portal');
-          return;
-        }
-        if (session.role === 'student' || session.role === 'guardian') {
-          router.replace('/student-portal');
-          return;
-        }
-        router.replace('/admin/dashboard');
-        return;
-      }
-      setCheckingExisting(false);
     })();
+
     return () => {
       active = false;
+      clearTimeout(safetyTimer);
     };
   }, [router]);
 
@@ -91,30 +99,6 @@ export default function UnifiedPortalLoginPage() {
       setErrorMsg(err?.message || 'লগইন প্রক্রিয়ায় ত্রুটি হয়েছে।');
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleForgotSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg('');
-    setForgotNotice('');
-    setForgotSending(true);
-    try {
-      const res = await fetch('/api/auth/forgot-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identifier: forgotIdentifier.trim() }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setErrorMsg(json?.error || 'পাসওয়ার্ড রিসেট অনুরোধ ব্যর্থ হয়েছে।');
-      } else {
-        setForgotNotice(json?.message || 'পাসওয়ার্ড রিসেট লিংক পাঠানো হয়েছে।');
-      }
-    } catch {
-      setErrorMsg('সার্ভারের সাথে সংযোগ করা যায়নি।');
-    } finally {
-      setForgotSending(false);
     }
   };
 
@@ -171,12 +155,6 @@ export default function UnifiedPortalLoginPage() {
           </div>
         )}
 
-        {forgotNotice && (
-          <div className="p-3 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] text-xs text-[#15803D]">
-            {forgotNotice}
-          </div>
-        )}
-
         {!showForgot ? (
           <form onSubmit={handleLogin} className="space-y-4 text-xs">
             <div>
@@ -204,9 +182,7 @@ export default function UnifiedPortalLoginPage() {
                   type="button"
                   onClick={() => {
                     setShowForgot(true);
-                    setForgotIdentifier(identifier);
                     setErrorMsg('');
-                    setForgotNotice('');
                   }}
                   className="text-[11px] font-semibold text-[#15803D] hover:underline cursor-pointer"
                 >
@@ -236,43 +212,30 @@ export default function UnifiedPortalLoginPage() {
             </button>
           </form>
         ) : (
-          <form onSubmit={handleForgotSubmit} className="space-y-4 text-xs">
-            <div>
-              <label className="block text-[#172033] font-semibold mb-1.5">
-                আপনার নিবন্ধিত ইমেইল অথবা শিক্ষার্থী আইডি দিন
-              </label>
-              <div className="relative">
-                <KeyRound className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  required
-                  value={forgotIdentifier}
-                  onChange={(e) => setForgotIdentifier(e.target.value)}
-                  placeholder="name@mrhs.edu.bd অথবা MRHS-2026-1001"
-                  className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 bg-white border border-[#E2E8F0] rounded-xl text-[#172033] text-sm focus:outline-none focus:border-[#15803D]"
-                />
+          <div className="space-y-4 text-xs">
+            <div className="p-4 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-[#92400E] space-y-2 leading-relaxed">
+              <div className="flex items-center gap-2 font-bold text-[#78350F]">
+                <KeyRound className="w-4 h-4 shrink-0" />
+                <span>পাসওয়ার্ড রিসেট সংক্রান্ত তথ্য</span>
               </div>
+              <p>
+                এই সিস্টেমে ইমেইলের মাধ্যমে পাসওয়ার্ড রিসেট সেবা চালু নেই। পাসওয়ার্ড ভুলে গেলে অনুগ্রহ করে বিদ্যালয়ের <strong>প্রধান শিক্ষক অথবা অ্যাডমিন</strong>-এর সাথে যোগাযোগ করে নতুন অস্থায়ী পাসওয়ার্ড নিন।
+              </p>
+              <p className="text-[11px]">
+                অস্থায়ী পাসওয়ার্ড দিয়ে লগইন করার পর আপনি নিজের পোর্টালের <strong>শিক্ষক প্রোফাইল</strong> থেকে সহজেই নতুন পাসওয়ার্ড সেট করতে পারবেন।
+              </p>
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowForgot(false);
-                  setErrorMsg('');
-                }}
-                className="px-4 py-2.5 rounded-xl border border-[#E2E8F0] font-semibold text-[#64748B] hover:bg-[#F8FAFC] cursor-pointer"
-              >
-                ফিরে যান
-              </button>
-              <button
-                type="submit"
-                disabled={forgotSending}
-                className="flex-1 min-h-[44px] bg-[#15803D] hover:bg-[#166534] disabled:opacity-50 text-white font-semibold rounded-xl text-xs cursor-pointer"
-              >
-                {forgotSending ? 'পাঠানো হচ্ছে...' : 'রিসেট লিংক পাঠান'}
-              </button>
-            </div>
-          </form>
+            <button
+              type="button"
+              onClick={() => {
+                setShowForgot(false);
+                setErrorMsg('');
+              }}
+              className="w-full min-h-[44px] rounded-xl border border-[#E2E8F0] font-semibold text-[#172033] hover:bg-[#F8FAFC] cursor-pointer"
+            >
+              লগইন ফর্মে ফিরে যান
+            </button>
+          </div>
         )}
 
         <div className="pt-4 border-t border-[#E2E8F0] flex items-center justify-between text-xs text-[#64748B]">

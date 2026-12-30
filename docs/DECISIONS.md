@@ -56,6 +56,19 @@ This document records mission-critical architectural decisions, bug fixes, and s
 - **Rationale**: Prevents simultaneous `next dev` and `next build` runs from overwriting `.next/routes-manifest.json` or webpack chunks (`./897.js`, empty build artifacts).
 - **Constraint**: Keep `PHASE_DEVELOPMENT_SERVER ? '.next-dev' : '.next'` in `next.config.ts` and `.next-dev/**` ignored in `eslint.config.mjs`.
 
+### DEC-011: Additive-Only Expansion, Portal Isolation & Automated Integrity Check
+- **Decision**: All future feature additions must be modular and additive—new sub-routes/components/helpers and sequential idempotent SQL migrations (`024+`)—without rewriting unrelated portals or removing existing context properties, routes, or columns.
+- **Rationale**: Prevents cross-portal regressions (e.g., editing Admin accidentally breaking Student/Teacher portals) as the platform grows over months across multiple AI sessions.
+- **Constraint**: Run `npm run verify:safe` (`scripts/check-integrity.mjs`), `npm run lint`, and `npm run build` before finalizing any change; keep `/docs/*` and `/PROJECT_INDEX.md` synchronized in the same turn. Follow `/docs/ADDING_FEATURES.md`.
+
+### DEC-012: Server-Only Security Boundaries for Payments, Alerts & Public Teachers Directory
+- **Decision**:
+  - `public.teachers` public reads route through `/api/public-data` using an explicit non-PII column allowlist (stripping phone/email/`user_id`).
+  - `/api/verify/[code]` requires a second factor and omits sensitive health fields (`blood_group`).
+  - Direct MFS SMS auto-verification (`/api/payments/sms-webhook`) bypasses browser CSRF origin checks in `src/middleware.ts` **only** because it enforces fail-closed constant-time `SMS_WEBHOOK_SECRET` verification, replay protection (`incoming_mfs_sms`), and atomic DB settlement guards.
+  - All outbound SMS alert queue rows and guardian-teacher notes reside behind `is_school_admin()` / `is_school_teacher()` / `can_access_student()` RLS with zero `anon` access.
+- **Constraint**: Never weaken RLS to `USING (true)` on private tables, never create `SECURITY DEFINER` views, and never prefix server secrets with `NEXT_PUBLIC_`.
+
 ---
 
 ## 2. Troubleshooting & Recovery Protocols

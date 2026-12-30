@@ -75,7 +75,10 @@ export async function POST(req: NextRequest) {
       password: input.password,
       email_confirm: true,
       app_metadata: { role: input.role },
-      user_metadata: { full_name: input.fullName.trim() },
+      user_metadata: {
+        full_name: input.fullName.trim(),
+        must_change_password: true,
+      },
     });
 
     if (createErr || !created?.user) {

@@ -19,10 +19,8 @@ import {
   CheckCircle2,
   ShieldCheck,
   Wallet,
-  Copy,
-  Check,
   Building2,
-  Smartphone,
+  QrCode,
   Info,
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase/client';
@@ -32,7 +30,7 @@ import { uploadImageToStorage, resolveStorageUrl } from '@/lib/supabase/storage'
 import { compressImageFile, formatFileBytes } from '@/lib/media/compress';
 import { AdmissionReceipt, type AdmissionReceiptData } from './AdmissionReceipt';
 
-type MfsMethod = 'bkash' | 'nagad' | 'upay' | 'rocket';
+type AdmissionPayMethod = 'banglaqr';
 
 const INITIAL_FORM = {
   session_id: '',
@@ -57,7 +55,7 @@ const INITIAL_FORM = {
   extra_doc_ref: '',
   extra_doc_name: '',
   payment_choice: 'pay_at_school' as 'online_mfs' | 'pay_at_school',
-  payment_method: 'bkash' as MfsMethod,
+  payment_method: 'banglaqr' as AdmissionPayMethod,
   payment_sender_number: '',
   transaction_id: '',
 };
@@ -68,7 +66,6 @@ export function AdmissionPortalView() {
 
   const [sessions, setSessions] = useState<Array<{ id: string; name: string; is_current: boolean }>>([]);
   const [paymentConfig, setPaymentConfig] = useState<Partial<SchoolSettingsRecord> | null>(null);
-  const [copiedWallet, setCopiedWallet] = useState<MfsMethod | null>(null);
   const [form, setForm] = useState(INITIAL_FORM);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState('');
@@ -86,7 +83,6 @@ export function AdmissionPortalView() {
   const [searchResult, setSearchResult] = useState<(AdmissionReceiptData & { review_notes?: string; enrolled_student_code?: string }) | 'not_found' | null>(null);
   const [isSearching, setIsSearching] = useState(false);
   const [showSearchReceipt, setShowSearchReceipt] = useState(false);
-  const [latePayMethod, setLatePayMethod] = useState<MfsMethod>('bkash');
   const [latePaySender, setLatePaySender] = useState('');
   const [latePayTrx, setLatePayTrx] = useState('');
   const [isSubmittingLatePay, setIsSubmittingLatePay] = useState(false);
@@ -116,35 +112,7 @@ export function AdmissionPortalView() {
       try {
         const rows = await getSchoolData<SchoolSettingsRecord>('school_settings');
         if (!active || !rows[0]) return;
-        const cfg = rows[0];
-        setPaymentConfig(cfg);
-        const firstAvailable: MfsMethod = cfg.bkash_number?.trim()
-          ? 'bkash'
-          : cfg.nagad_number?.trim()
-          ? 'nagad'
-          : cfg.upay_number?.trim()
-          ? 'upay'
-          : cfg.rocket_number?.trim()
-          ? 'rocket'
-          : 'bkash';
-        setForm((prev) => {
-          const currentHasNumber = Boolean(
-            (prev.payment_method === 'bkash' && cfg.bkash_number?.trim()) ||
-              (prev.payment_method === 'nagad' && cfg.nagad_number?.trim()) ||
-              (prev.payment_method === 'upay' && cfg.upay_number?.trim()) ||
-              (prev.payment_method === 'rocket' && cfg.rocket_number?.trim())
-          );
-          return currentHasNumber ? prev : { ...prev, payment_method: firstAvailable };
-        });
-        setLatePayMethod((prev) => {
-          const currentHasNumber = Boolean(
-            (prev === 'bkash' && cfg.bkash_number?.trim()) ||
-              (prev === 'nagad' && cfg.nagad_number?.trim()) ||
-              (prev === 'upay' && cfg.upay_number?.trim()) ||
-              (prev === 'rocket' && cfg.rocket_number?.trim())
-          );
-          return currentHasNumber ? prev : firstAvailable;
-        });
+        setPaymentConfig(rows[0]);
       } catch {
         // Non-blocking
       }
@@ -161,38 +129,8 @@ export function AdmissionPortalView() {
     };
   }, []);
 
-  const hasMfsOption = Boolean(
-    paymentConfig?.admission_fee_enabled &&
-      (paymentConfig?.bkash_number?.trim() ||
-        paymentConfig?.nagad_number?.trim() ||
-        paymentConfig?.upay_number?.trim() ||
-        paymentConfig?.rocket_number?.trim())
-  );
+  const hasBanglaQrOption = Boolean(paymentConfig?.banglaqr_enabled);
   const configuredFeeAmount = Number(paymentConfig?.admission_fee_amount || 0);
-
-  const pickPreferredWallet = (current?: MfsMethod): MfsMethod => {
-    if (current === 'bkash' && paymentConfig?.bkash_number?.trim()) return 'bkash';
-    if (current === 'nagad' && paymentConfig?.nagad_number?.trim()) return 'nagad';
-    if (current === 'upay' && paymentConfig?.upay_number?.trim()) return 'upay';
-    if (current === 'rocket' && paymentConfig?.rocket_number?.trim()) return 'rocket';
-    if (paymentConfig?.bkash_number?.trim()) return 'bkash';
-    if (paymentConfig?.nagad_number?.trim()) return 'nagad';
-    if (paymentConfig?.upay_number?.trim()) return 'upay';
-    if (paymentConfig?.rocket_number?.trim()) return 'rocket';
-    return 'bkash';
-  };
-
-  const handleCopyWallet = async (kind: MfsMethod, value: string) => {
-    try {
-      if (typeof navigator !== 'undefined' && navigator.clipboard) {
-        await navigator.clipboard.writeText(value);
-        setCopiedWallet(kind);
-        setTimeout(() => setCopiedWallet(null), 2000);
-      }
-    } catch {
-      // ignore clipboard errors
-    }
-  };
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
@@ -330,55 +268,35 @@ export function AdmissionPortalView() {
       return;
     }
 
-    if (!hasMfsOption && form.payment_choice === 'online_mfs') {
+    if (!hasBanglaQrOption && form.payment_choice === 'online_mfs') {
       setErrorMsg(
         isEn
-          ? 'Online MFS payment numbers are not configured yet. Please select "School-Counter Cash Payment" to submit your application.'
-          : 'অনলাইন বিকাশ/নগদ/উপায়/রকেট নম্বর এখনো চালু করা হয়নি। আবেদন জমা দিতে "স্কুল কাউন্টারে নগদ পরিশোধ" নির্বাচন করুন।'
+          ? 'BanglaQR payment is not enabled yet. Please select "School-Counter Cash Payment" to submit your application.'
+          : 'বাংলা কিউআর পেমেন্ট এখনো চালু করা হয়নি। আবেদন জমা দিতে "স্কুল কাউন্টারে নগদ পরিশোধ" নির্বাচন করুন।'
       );
       return;
     }
 
-    const isPayingOnline = hasMfsOption && form.payment_choice === 'online_mfs';
-    const cleanSender = form.payment_sender_number.replace(/[\s-]+/g, '');
+    const isPayingOnline = hasBanglaQrOption && form.payment_choice === 'online_mfs';
+    const cleanSender = form.payment_sender_number
+      .replace(/[\s\-()]+/g, '')
+      .replace(/^\+?88(?=01)/, '');
     const cleanTrxId = form.transaction_id.trim().toUpperCase();
 
     if (isPayingOnline) {
-      if (form.payment_method === 'bkash' && !paymentConfig?.bkash_number?.trim()) {
-        setErrorMsg(isEn ? 'bKash payment is not configured; choose another enabled wallet or School Office.' : 'বিকাশ নম্বর চালু নেই; অন্য চালু থাকা মাধ্যম অথবা স্কুল অফিস বেছে নিন।');
-        return;
-      }
-      if (form.payment_method === 'nagad' && !paymentConfig?.nagad_number?.trim()) {
-        setErrorMsg(isEn ? 'Nagad payment is not configured; choose another enabled wallet or School Office.' : 'নগদ নম্বর চালু নেই; অন্য চালু থাকা মাধ্যম অথবা স্কুল অফিস বেছে নিন।');
-        return;
-      }
-      if (form.payment_method === 'upay' && !paymentConfig?.upay_number?.trim()) {
-        setErrorMsg(isEn ? 'Upay payment is not configured; choose another enabled wallet or School Office.' : 'উপায় নম্বর চালু নেই; অন্য চালু থাকা মাধ্যম অথবা স্কুল অফিস বেছে নিন।');
-        return;
-      }
-      if (form.payment_method === 'rocket' && !paymentConfig?.rocket_number?.trim()) {
-        setErrorMsg(isEn ? 'Rocket payment is not configured; choose another enabled wallet or School Office.' : 'রকেট নম্বর চালু নেই; অন্য চালু থাকা মাধ্যম অথবা স্কুল অফিস বেছে নিন।');
-        return;
-      }
-      const isRocketMethod = form.payment_method === 'rocket';
-      const senderRegex = isRocketMethod ? /^01[3-9]\d{8,9}$/ : /^01[3-9]\d{8}$/;
-      if (!senderRegex.test(cleanSender)) {
+      if (!/^[A-Z0-9-]{4,30}$/.test(cleanTrxId)) {
         setErrorMsg(
           isEn
-            ? isRocketMethod
-              ? 'Please enter the valid 11 or 12-digit Rocket sender account number.'
-              : 'Please enter the valid 11-digit mobile wallet sender number.'
-            : isRocketMethod
-            ? 'যে রকেট অ্যাকাউন্ট থেকে টাকা পাঠিয়েছেন, তার সঠিক ১১ বা ১২ ডিজিটের নম্বর দিন।'
-            : 'যে মোবাইল ওয়ালেট (বিকাশ/নগদ/উপায়) নম্বর থেকে টাকা পাঠিয়েছেন, তার সঠিক ১১ ডিজিটের নম্বর দিন।'
+            ? 'Please enter a valid Transaction ID.'
+            : 'অনুগ্রহ করে সঠিক ট্রানজেকশন আইডি (Transaction ID) লিখুন।'
         );
         return;
       }
-      if (!/^[A-Z0-9]{6,25}$/.test(cleanTrxId)) {
+      if (!/^01[3-9]\d{8}$/.test(cleanSender)) {
         setErrorMsg(
           isEn
-            ? 'Please enter a valid Transaction ID (TrxID, 6–25 alphanumeric characters).'
-            : 'অনুগ্রহ করে সঠিক Transaction ID (TrxID) লিখুন (কমপক্ষে ৬ অক্ষর/সংখ্যা)।'
+            ? 'Please enter a valid 11-digit phone number (e.g., 01XXXXXXXXX).'
+            : 'সঠিক ১১ ডিজিটের ফোন নাম্বার দিন (যেমন: 01XXXXXXXXX)।'
         );
         return;
       }
@@ -419,7 +337,7 @@ export function AdmissionPortalView() {
           birth_certificate_url: form.birth_certificate_url || null,
           extra_documents: extraDocuments,
           payment_choice: isPayingOnline ? 'online_mfs' : 'school_office',
-          payment_method: isPayingOnline ? form.payment_method : 'school_office',
+          payment_method: isPayingOnline ? 'banglaqr' : 'school_office',
           payment_sender_number: isPayingOnline ? cleanSender : null,
           transaction_id: isPayingOnline ? cleanTrxId : null,
         }),
@@ -519,7 +437,7 @@ export function AdmissionPortalView() {
         body: JSON.stringify({
           applicationNo: searchResult.application_no,
           verify: searchVerify.trim(),
-          paymentMethod: latePayMethod,
+          paymentMethod: 'banglaqr',
           senderNumber: latePaySender.trim(),
           transactionId: latePayTrx.trim().toUpperCase(),
         }),
@@ -538,8 +456,8 @@ export function AdmissionPortalView() {
       setLatePayTrx('');
       setLatePaySuccess(
         isEn
-          ? 'Payment TrxID submitted! Admin will verify it shortly.'
-          : 'বিকাশ/নগদ/উপায়/রকেট TrxID জমা হয়েছে। অ্যাডমিন যাচাই করলে স্ট্যাটাস Paid হয়ে যাবে।'
+          ? 'BanglaQR payment details submitted! Admin will verify shortly.'
+          : 'বাংলা কিউআর পেমেন্ট তথ্য জমা হয়েছে। অ্যাডমিন যাচাই করলে স্ট্যাটাস Paid হয়ে যাবে।'
       );
     } catch (err: unknown) {
       setLatePayError(err instanceof Error ? err.message : 'পেমেন্ট জমা ব্যর্থ হয়েছে।');
@@ -697,7 +615,7 @@ export function AdmissionPortalView() {
                   </button>
                 </div>
 
-                {hasMfsOption &&
+                {hasBanglaQrOption &&
                   (searchResult.payment_status === 'unpaid' || searchResult.payment_status === 'failed') && (
                     <form
                       onSubmit={handleSubmitLateMfsPayment}
@@ -705,72 +623,40 @@ export function AdmissionPortalView() {
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-[#0F2C59]">
                         <span className="inline-flex items-center gap-1.5">
-                          <Wallet className="w-4 h-4 text-emerald-700" />
+                          <QrCode className="w-4 h-4 text-emerald-700" />
                           <span>
                             {isEn
-                              ? 'Pay Admission Fee Online via bKash / Nagad / Upay / Rocket (Optional)'
-                              : 'চাইলে এখনই বিকাশ / নগদ / উপায় / রকেটে আবেদন ফি জমা দিন (ঐচ্ছিক)'}
+                              ? 'Pay Admission Fee via BanglaQR (Optional)'
+                              : 'বাংলা কিউআর পেমেন্ট করতে নিচে ট্রানজেকশন আইডি ও ফোন নাম্বার দিন'}
                           </span>
                         </span>
                         {configuredFeeAmount > 0 && (
                           <span className="font-mono text-emerald-800">৳{configuredFeeAmount}</span>
                         )}
                       </div>
-                      <div className="flex flex-wrap gap-2 text-[11px] font-mono">
-                        {paymentConfig?.bkash_number && (
-                          <span className="bg-white border border-pink-200 text-pink-800 px-2.5 py-1 rounded-lg">
-                            bKash ({paymentConfig.bkash_account_type || 'merchant'}): {paymentConfig.bkash_number}
-                          </span>
-                        )}
-                        {paymentConfig?.nagad_number && (
-                          <span className="bg-white border border-orange-200 text-orange-800 px-2.5 py-1 rounded-lg">
-                            Nagad ({paymentConfig.nagad_account_type || 'merchant'}): {paymentConfig.nagad_number}
-                          </span>
-                        )}
-                        {paymentConfig?.upay_number && (
-                          <span className="bg-white border border-blue-200 text-blue-800 px-2.5 py-1 rounded-lg">
-                            Upay ({paymentConfig.upay_account_type || 'merchant'}): {paymentConfig.upay_number}
-                          </span>
-                        )}
-                        {paymentConfig?.rocket_number && (
-                          <span className="bg-white border border-purple-200 text-purple-800 px-2.5 py-1 rounded-lg">
-                            Rocket ({paymentConfig.rocket_account_type || 'merchant'}): {paymentConfig.rocket_number}
-                          </span>
-                        )}
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
-                        <select
-                          value={latePayMethod}
-                          onChange={(e) => setLatePayMethod(e.target.value as MfsMethod)}
-                          className="px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"
-                        >
-                          {paymentConfig?.bkash_number && <option value="bkash">বিকাশ (bKash)</option>}
-                          {paymentConfig?.nagad_number && <option value="nagad">নগদ (Nagad)</option>}
-                          {paymentConfig?.upay_number && <option value="upay">উপায় (Upay)</option>}
-                          {paymentConfig?.rocket_number && <option value="rocket">রকেট (Rocket)</option>}
-                        </select>
-                        <input
-                          type="tel"
-                          required
-                          value={latePaySender}
-                          onChange={(e) => setLatePaySender(e.target.value)}
-                          placeholder={isEn ? 'Sender 01XXXXXXXXX' : 'প্রেরক মোবাইল 01XXXXXXXXX'}
-                          className="px-3 py-2 text-xs font-mono rounded-lg border border-slate-300 bg-white"
-                        />
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         <input
                           type="text"
                           required
                           value={latePayTrx}
                           onChange={(e) => setLatePayTrx(e.target.value)}
-                          placeholder="Transaction ID (TrxID)"
+                          placeholder={isEn ? 'Transaction ID' : 'ট্রানজেকশন আইডি'}
                           className="px-3 py-2 text-xs font-mono uppercase rounded-lg border border-slate-300 bg-white"
+                        />
+                        <input
+                          type="tel"
+                          required
+                          value={latePaySender}
+                          onChange={(e) => setLatePaySender(e.target.value)}
+                          placeholder={isEn ? 'Phone Number (01XXXXXXXXX)' : 'ফোন নাম্বার (01XXXXXXXXX)'}
+                          className="px-3 py-2 text-xs font-mono rounded-lg border border-slate-300 bg-white"
                         />
                         <button
                           type="submit"
                           disabled={isSubmittingLatePay}
                           className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold px-3 py-2 rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
                         >
-                          {isSubmittingLatePay ? 'জমা হচ্ছে...' : 'TrxID জমা দিন'}
+                          {isSubmittingLatePay ? 'জমা হচ্ছে...' : 'জমা দিন'}
                         </button>
                       </div>
                       {latePayError && <div className="text-xs text-rose-700">{latePayError}</div>}
@@ -1247,8 +1133,8 @@ export function AdmissionPortalView() {
                     </h3>
                     <p className="text-xs text-slate-500 mt-0.5">
                       {isEn
-                        ? 'Choose whether to pay online now or pay cash at the school counter when submitting papers.'
-                        : 'অনলাইনে বিকাশ / নগদ / উপায় / রকেটে পরিশোধ করবেন নাকি স্কুল কাউন্টারে নগদ টাকা জমা দেবেন তা বেছে নিন।'}
+                        ? 'Choose whether to pay via BanglaQR now or pay cash at the school counter when submitting papers.'
+                        : 'বাংলা কিউআর (BanglaQR) দিয়ে পরিশোধ করবেন নাকি স্কুল কাউন্টারে নগদ টাকা জমা দেবেন তা বেছে নিন।'}
                     </p>
                   </div>
                   {configuredFeeAmount > 0 && (
@@ -1273,7 +1159,7 @@ export function AdmissionPortalView() {
                         setForm((prev) => ({
                           ...prev,
                           payment_choice: 'online_mfs',
-                          payment_method: pickPreferredWallet(prev.payment_method),
+                          payment_method: 'banglaqr',
                         }))
                       }
                       className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
@@ -1282,8 +1168,8 @@ export function AdmissionPortalView() {
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
-                      <Smartphone className="w-3.5 h-3.5" />
-                      <span>{isEn ? 'Online Payment' : 'অনলাইনে পেমেন্ট (বিকাশ/নগদ/উপায়/রকেট)'}</span>
+                      <QrCode className="w-3.5 h-3.5" />
+                      <span>{isEn ? 'BanglaQR Payment' : 'বাংলা কিউআর পেমেন্ট'}</span>
                     </button>
                     <button
                       type="button"
@@ -1325,24 +1211,24 @@ export function AdmissionPortalView() {
                           setForm((prev) => ({
                             ...prev,
                             payment_choice: 'online_mfs',
-                            payment_method: pickPreferredWallet(prev.payment_method),
+                            payment_method: 'banglaqr',
                           }))
                         }
                         className="mt-1 text-emerald-700 focus:ring-emerald-600"
                       />
                       <div className="space-y-1 text-xs">
                         <div className="font-bold text-slate-900 flex items-center gap-1.5">
-                          <Smartphone className="w-3.5 h-3.5 text-emerald-700" />
+                          <QrCode className="w-3.5 h-3.5 text-emerald-700" />
                           <span>
                             {isEn
-                              ? 'Pay Online Now (bKash / Nagad / Upay / Rocket)'
-                              : 'এখনই বিকাশ / নগদ / উপায় / রকেটে পেমেন্ট করুন'}
+                              ? 'Pay via BanglaQR Now'
+                              : 'বাংলা কিউআর পেমেন্ট করতে এখনই স্ক্যান করুন'}
                           </span>
                         </div>
                         <p className="text-slate-600 leading-relaxed">
                           {isEn
-                            ? 'Send the application fee and enter your Transaction ID (TrxID).'
-                            : 'নিচের নম্বরে ফি পাঠিয়ে Transaction ID (TrxID) দিলে স্কুলে এসে আলাদা করে আবেদন ফি দিতে হবে না।'}
+                            ? 'Scan BanglaQR to pay and enter your Transaction ID and Phone Number.'
+                            : 'বাংলা কিউআর স্ক্যান করে পেমেন্ট সম্পন্ন করুন এবং ট্রানজেকশন আইডি ও ফোন নাম্বার জমা দিন।'}
                         </p>
                       </div>
                     </label>
@@ -1387,171 +1273,61 @@ export function AdmissionPortalView() {
                   </div>
                 </div>
 
-                {/* Selected Panel: Online MFS vs School-Counter Cash */}
+                {/* Selected Panel: BanglaQR vs School-Counter Cash */}
                 {form.payment_choice === 'online_mfs' ? (
-                  hasMfsOption ? (
+                  hasBanglaQrOption ? (
                     <div className="p-4 sm:p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-4">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {paymentConfig?.bkash_number && (
-                          <div className="bg-white border border-pink-200 rounded-xl p-3.5 flex items-center justify-between gap-3">
-                            <div className="space-y-0.5">
-                              <div className="text-[11px] font-bold text-pink-700 uppercase">
-                                bKash ({paymentConfig.bkash_account_type || 'merchant'})
-                              </div>
-                              <div className="font-mono text-base font-bold text-slate-900 tabular-nums">
-                                {paymentConfig.bkash_number}
-                              </div>
-                              <div className="text-[11px] text-slate-500">
-                                {paymentConfig.bkash_account_type === 'personal'
-                                  ? 'bKash অ্যাপ থেকে Send Money করুন'
-                                  : 'bKash অ্যাপ থেকে Make Payment করুন'}
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleCopyWallet('bkash', paymentConfig.bkash_number || '')
-                              }
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-pink-50 hover:bg-pink-100 text-pink-800 text-xs font-semibold cursor-pointer"
-                            >
-                              {copiedWallet === 'bkash' ? (
-                                <Check className="w-3.5 h-3.5" />
-                              ) : (
-                                <Copy className="w-3.5 h-3.5" />
-                              )}
-                              <span>{copiedWallet === 'bkash' ? 'কপি হয়েছে' : 'কপি'}</span>
-                            </button>
+                      <div className="flex flex-col sm:flex-row items-center gap-4 bg-white border border-emerald-200 rounded-xl p-4">
+                        {paymentConfig?.banglaqr_image_url ? (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={paymentConfig.banglaqr_image_url}
+                            alt="BanglaQR Code"
+                            className="w-36 h-36 object-contain rounded-lg border border-slate-200 p-1 bg-white shrink-0"
+                          />
+                        ) : (
+                          <div className="w-28 h-28 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
+                            <QrCode className="w-14 h-14 text-emerald-700" />
                           </div>
                         )}
-
-                        {paymentConfig?.nagad_number && (
-                          <div className="bg-white border border-orange-200 rounded-xl p-3.5 flex items-center justify-between gap-3">
-                            <div className="space-y-0.5">
-                              <div className="text-[11px] font-bold text-orange-700 uppercase">
-                                Nagad ({paymentConfig.nagad_account_type || 'merchant'})
-                              </div>
-                              <div className="font-mono text-base font-bold text-slate-900 tabular-nums">
-                                {paymentConfig.nagad_number}
-                              </div>
-                              <div className="text-[11px] text-slate-500">
-                                {paymentConfig.nagad_account_type === 'personal'
-                                  ? 'Nagad অ্যাপ থেকে Send Money করুন'
-                                  : 'Nagad অ্যাপ থেকে Merchant Pay করুন'}
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleCopyWallet('nagad', paymentConfig.nagad_number || '')
-                              }
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-800 text-xs font-semibold cursor-pointer"
-                            >
-                              {copiedWallet === 'nagad' ? (
-                                <Check className="w-3.5 h-3.5" />
-                              ) : (
-                                <Copy className="w-3.5 h-3.5" />
-                              )}
-                              <span>{copiedWallet === 'nagad' ? 'কপি হয়েছে' : 'কপি'}</span>
-                            </button>
+                        <div className="space-y-1.5 text-center sm:text-left">
+                          <div className="text-sm font-bold text-[#0F2C59]">
+                            {isEn
+                              ? 'Scan BanglaQR to pay your application fee'
+                              : 'বাংলা কিউআর পেমেন্ট করতে QR কোড স্ক্যান করুন'}
                           </div>
-                        )}
-
-                        {paymentConfig?.upay_number && (
-                          <div className="bg-white border border-blue-200 rounded-xl p-3.5 flex items-center justify-between gap-3">
-                            <div className="space-y-0.5">
-                              <div className="text-[11px] font-bold text-blue-700 uppercase">
-                                Upay ({paymentConfig.upay_account_type || 'merchant'})
-                              </div>
-                              <div className="font-mono text-base font-bold text-slate-900 tabular-nums">
-                                {paymentConfig.upay_number}
-                              </div>
-                              <div className="text-[11px] text-slate-500">
-                                {paymentConfig.upay_account_type === 'personal'
-                                  ? 'Upay অ্যাপ থেকে Send Money করুন'
-                                  : 'Upay অ্যাপ থেকে Payment করুন'}
-                              </div>
+                          {paymentConfig?.banglaqr_merchant_name && (
+                            <div className="text-xs font-semibold text-slate-700">
+                              {paymentConfig.banglaqr_merchant_name}
                             </div>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleCopyWallet('upay', paymentConfig.upay_number || '')
-                              }
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-semibold cursor-pointer"
-                            >
-                              {copiedWallet === 'upay' ? (
-                                <Check className="w-3.5 h-3.5" />
-                              ) : (
-                                <Copy className="w-3.5 h-3.5" />
-                              )}
-                              <span>{copiedWallet === 'upay' ? 'কপি হয়েছে' : 'কপি'}</span>
-                            </button>
-                          </div>
-                        )}
-
-                        {paymentConfig?.rocket_number && (
-                          <div className="bg-white border border-purple-200 rounded-xl p-3.5 flex items-center justify-between gap-3">
-                            <div className="space-y-0.5">
-                              <div className="text-[11px] font-bold text-purple-700 uppercase">
-                                Rocket ({paymentConfig.rocket_account_type || 'merchant'})
-                              </div>
-                              <div className="font-mono text-base font-bold text-slate-900 tabular-nums">
-                                {paymentConfig.rocket_number}
-                              </div>
-                              <div className="text-[11px] text-slate-500">
-                                {paymentConfig.rocket_account_type === 'personal'
-                                  ? 'Rocket অ্যাপ থেকে Send Money করুন'
-                                  : 'Rocket অ্যাপ থেকে Merchant Pay করুন'}
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleCopyWallet('rocket', paymentConfig.rocket_number || '')
-                              }
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-800 text-xs font-semibold cursor-pointer"
-                            >
-                              {copiedWallet === 'rocket' ? (
-                                <Check className="w-3.5 h-3.5" />
-                              ) : (
-                                <Copy className="w-3.5 h-3.5" />
-                              )}
-                              <span>{copiedWallet === 'rocket' ? 'কপি হয়েছে' : 'কপি'}</span>
-                            </button>
-                          </div>
-                        )}
+                          )}
+                          <p className="text-xs text-slate-600 leading-relaxed">
+                            {isEn
+                              ? 'After scanning and paying with any BanglaQR-supported bank or app, enter your Transaction ID and Phone Number below.'
+                              : 'যেকোনো বাংলা কিউআর সমর্থিত ব্যাংক বা মোবাইল অ্যাপ থেকে স্ক্যান করে ফি পরিশোধের পর নিচে ট্রানজেকশন আইডি এবং ফোন নাম্বার দিন।'}
+                          </p>
+                        </div>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                           <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                            {isEn ? 'Payment Method *' : 'পেমেন্ট মাধ্যম *'}
+                            {isEn ? 'Transaction ID *' : 'ট্রানজেকশন আইডি (Transaction ID) *'}
                           </label>
-                          <select
-                            name="payment_method"
-                            value={form.payment_method}
+                          <input
+                            type="text"
+                            name="transaction_id"
+                            required={form.payment_choice === 'online_mfs'}
+                            value={form.transaction_id}
                             onChange={handleChange}
-                            className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
-                          >
-                            {paymentConfig?.bkash_number && (
-                              <option value="bkash">বিকাশ (bKash)</option>
-                            )}
-                            {paymentConfig?.nagad_number && (
-                              <option value="nagad">নগদ (Nagad)</option>
-                            )}
-                            {paymentConfig?.upay_number && (
-                              <option value="upay">উপায় (Upay)</option>
-                            )}
-                            {paymentConfig?.rocket_number && (
-                              <option value="rocket">রকেট (Rocket)</option>
-                            )}
-                          </select>
+                            placeholder="যেমন: BQR894321"
+                            className="w-full px-3.5 py-2.5 text-sm font-mono uppercase rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                          />
                         </div>
 
                         <div>
                           <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                            {isEn
-                              ? 'Sender Mobile Number *'
-                              : 'যে নম্বর থেকে টাকা পাঠিয়েছেন *'}
+                            {isEn ? 'Phone Number *' : 'ফোন নাম্বার (Phone Number) *'}
                           </label>
                           <input
                             type="tel"
@@ -1560,23 +1336,8 @@ export function AdmissionPortalView() {
                             inputMode="tel"
                             value={form.payment_sender_number}
                             onChange={handleChange}
-                            placeholder={form.payment_method === 'rocket' ? '01XXXXXXXXX / 12-digit' : '01XXXXXXXXX'}
+                            placeholder="01XXXXXXXXX"
                             className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                            {isEn ? 'Transaction ID (TrxID) *' : 'ট্রানজেকশন আইডি (TrxID) *'}
-                          </label>
-                          <input
-                            type="text"
-                            name="transaction_id"
-                            required={form.payment_choice === 'online_mfs'}
-                            value={form.transaction_id}
-                            onChange={handleChange}
-                            placeholder="যেমন: BGD7X9K2M1"
-                            className="w-full px-3.5 py-2.5 text-sm font-mono uppercase rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
                           />
                         </div>
                       </div>
@@ -1587,8 +1348,8 @@ export function AdmissionPortalView() {
                         <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                         <span>
                           {isEn
-                            ? 'Online MFS wallet numbers are not enabled yet by the school admin. Please select "School-Counter Cash Payment" to submit your application now.'
-                            : 'বিদ্যালয়ের অনলাইন বিকাশ/নগদ/উপায়/রকেট নম্বর এখনো সক্রিয় করা হয়নি। এখনই আবেদন জমা দিতে "স্কুল কাউন্টারে নগদ পরিশোধ" নির্বাচন করুন।'}
+                            ? 'BanglaQR payment is not enabled yet by the school admin. Please select "School-Counter Cash Payment" to submit your application now.'
+                            : 'বিদ্যালয়ের বাংলা কিউআর (BanglaQR) পেমেন্ট এখনো সক্রিয় করা হয়নি। এখনই আবেদন জমা দিতে "স্কুল কাউন্টারে নগদ পরিশোধ" নির্বাচন করুন।'}
                         </span>
                       </div>
                       <button
@@ -1636,8 +1397,8 @@ export function AdmissionPortalView() {
                   <ul className="text-xs text-slate-700 space-y-1 list-disc list-inside leading-relaxed">
                     <li>
                       {isEn
-                        ? 'Online Payment: Send the exact application fee to the school bKash/Nagad/Upay/Rocket number and enter the TrxID. Once marked "Verified Paid" on your receipt, you will NOT need to pay the application fee again at the school counter.'
-                        : 'অনলাইন পেমেন্ট: বিকাশ, নগদ, উপায় বা রকেটে নির্ধারিত আবেদন ফি পাঠিয়ে সঠিক TrxID ও প্রেরক নম্বর দিন। রসিদে "Verified Paid" দেখালে স্কুলে কাগজপত্র জমার সময় আর আবেদন ফি দিতে হবে না।'}
+                        ? 'BanglaQR Payment: Scan the BanglaQR code, pay the exact fee, and enter your Transaction ID and Phone Number. Once marked "Verified Paid" on your receipt, you will NOT need to pay again at the school counter.'
+                        : 'বাংলা কিউআর পেমেন্ট: QR কোড স্ক্যান করে নির্ধারিত আবেদন ফি পরিশোধ করে সঠিক ট্রানজেকশন আইডি ও ফোন নাম্বার দিন। রসিদে "Verified Paid" দেখালে স্কুলে কাগজপত্র জমার সময় আর আবেদন ফি দিতে হবে না।'}
                     </li>
                     <li>
                       {isEn

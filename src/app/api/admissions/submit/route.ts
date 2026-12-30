@@ -5,6 +5,7 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { createServiceRoleClient, isSupabaseServiceConfigured } from '@/lib/supabase/admin';
 import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
 import { safeErrorMessage, sanitizeHttpUrl } from '@/lib/security/safe-url';
+import { tryMatchWithExistingSms, type MfsProvider } from '@/lib/erp/mfs-sms';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +20,11 @@ const AdmissionSubmitSchema = z.object({
   academic_year: z.number().int().min(2020).max(2050).optional(),
   student_name_bn: z.string().trim().min(2, 'শিক্ষার্থীর বাংলা নাম আবশ্যক।').max(150),
   student_name_en: z.string().trim().min(2, 'শিক্ষার্থীর ইংরেজি নাম আবশ্যক।').max(150),
-  gender: z.enum(['Male', 'Female', 'Other']),
+  gender: z
+    .string()
+    .trim()
+    .transform((v) => v.toLowerCase())
+    .pipe(z.enum(['male', 'female', 'other'])),
   date_of_birth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'সঠিক জন্ম তারিখ প্রদান করুন।'),
   birth_registration_no: z
     .string()
@@ -27,7 +32,10 @@ const AdmissionSubmitSchema = z.object({
     .transform((v) => v.replace(/\s+/g, ''))
     .refine((v) => /^\d{10,17}$/.test(v), '১০ থেকে ১৭ ডিজিটের সঠিক জন্ম নিবন্ধন নম্বর দিন।'),
   applying_for_class: z.string().trim().min(2).max(50),
-  desired_stream: z.enum(['General', 'Science', 'Commerce', 'Arts', 'Humanities']).optional(),
+  desired_stream: z
+    .enum(['General', 'Science', 'Business Studies', 'Humanities', 'Commerce', 'Arts'])
+    .transform((v) => (v === 'Commerce' ? 'Business Studies' : v === 'Arts' ? 'Humanities' : v))
+    .optional(),
   father_name: z.string().trim().min(2, 'পিতার নাম আবশ্যক।').max(150),
   mother_name: z.string().trim().min(2, 'মাতার নাম আবশ্যক।').max(150),
   guardian_phone: z
@@ -49,7 +57,7 @@ const AdmissionSubmitSchema = z.object({
   birth_certificate_url: z.string().trim().max(1000).optional().nullable(),
   extra_documents: z.array(ExtraDocSchema).max(5).optional(),
   payment_choice: z.enum(['online_mfs', 'school_office']).default('school_office'),
-  payment_method: z.enum(['bkash', 'nagad', 'upay', 'rocket', 'school_office']).optional(),
+  payment_method: z.enum(['banglaqr', 'bkash', 'nagad', 'upay', 'rocket', 'school_office']).optional(),
   payment_sender_number: z.string().trim().max(20).optional().nullable(),
   transaction_id: z.string().trim().max(40).optional().nullable(),
 });
@@ -107,14 +115,15 @@ export async function POST(req: NextRequest) {
       applicantUserId = null;
     }
 
-    // Read authoritative fee & MFS settings on server (prevents price tampering)
+    // Read authoritative fee & BanglaQR settings on server (prevents price tampering)
     const { data: settingsRow } = await (db.from('school_settings') as any)
-      .select('admission_fee_enabled, admission_fee_amount, payment_config')
+      .select('admission_fee_enabled, admission_fee_amount, banglaqr_enabled, payment_config')
       .order('updated_at', { ascending: false })
       .limit(1)
       .maybeSingle();
 
     const payCfg = (settingsRow?.payment_config || {}) as Record<string, string>;
+    const hasEnabledBanglaQr = Boolean(settingsRow?.banglaqr_enabled);
     const hasEnabledMfs = Boolean(
       payCfg.bkash_number?.trim() ||
         payCfg.nagad_number?.trim() ||
@@ -126,36 +135,47 @@ export async function POST(req: NextRequest) {
         ? Number(settingsRow.admission_fee_amount)
         : 0;
 
-    const isPayingOnline = hasEnabledMfs && input.payment_choice === 'online_mfs';
+    const isPayingOnline = (hasEnabledBanglaQr || hasEnabledMfs) && input.payment_choice === 'online_mfs';
     const method = isPayingOnline ? input.payment_method : 'school_office';
     let cleanSender: string | null = null;
     let cleanTrxId: string | null = null;
 
     if (isPayingOnline) {
       if (!method || method === 'school_office') {
-        return NextResponse.json({ error: 'সঠিক মোবাইল ব্যাংকিং মাধ্যম নির্বাচন করুন।' }, { status: 400 });
+        return NextResponse.json({ error: 'সঠিক পেমেন্ট মাধ্যম নির্বাচন করুন।' }, { status: 400 });
       }
-      const walletNumber = payCfg[`${method}_number`]?.trim();
-      if (!walletNumber) {
-        return NextResponse.json(
-          { error: 'নির্বাচিত পেমেন্ট মাধ্যমটি বর্তমানে চালু নেই। অন্য মাধ্যম বা স্কুল অফিস বেছে নিন।' },
-          { status: 400 }
-        );
+      if (method === 'banglaqr') {
+        if (!hasEnabledBanglaQr) {
+          return NextResponse.json(
+            { error: 'বাংলা কিউআর পেমেন্ট বর্তমানে চালু নেই। স্কুল কাউন্টার বেছে নিন।' },
+            { status: 400 }
+          );
+        }
+      } else {
+        const walletNumber = payCfg[`${method}_number`]?.trim();
+        if (!walletNumber) {
+          return NextResponse.json(
+            { error: 'নির্বাচিত পেমেন্ট মাধ্যমটি বর্তমানে চালু নেই। বাংলা কিউআর বা স্কুল অফিস বেছে নিন।' },
+            { status: 400 }
+          );
+        }
       }
 
-      cleanSender = (input.payment_sender_number || '').replace(/[\s-]+/g, '');
+      cleanSender = (input.payment_sender_number || '')
+        .replace(/[\s\-()]+/g, '')
+        .replace(/^\+?88(?=01)/, '');
       const senderRegex = method === 'rocket' ? /^01[3-9]\d{8,9}$/ : /^01[3-9]\d{8}$/;
       if (!senderRegex.test(cleanSender)) {
         return NextResponse.json(
-          { error: 'সঠিক প্রেরক মোবাইল ওয়ালেট নম্বর প্রদান করুন।' },
+          { error: 'সঠিক ১১ ডিজিটের ফোন নাম্বার প্রদান করুন (যেমন: 01XXXXXXXXX)।' },
           { status: 400 }
         );
       }
 
       cleanTrxId = (input.transaction_id || '').trim().toUpperCase();
-      if (!/^[A-Z0-9]{6,25}$/.test(cleanTrxId)) {
+      if (!/^[A-Z0-9-]{4,30}$/.test(cleanTrxId)) {
         return NextResponse.json(
-          { error: 'সঠিক Transaction ID (TrxID) লিখুন (কমপক্ষে ৬ অক্ষর/সংখ্যা)।' },
+          { error: 'সঠিক ট্রানজেকশন আইডি (Transaction ID) লিখুন।' },
           { status: 400 }
         );
       }
@@ -247,7 +267,10 @@ export async function POST(req: NextRequest) {
       payment_sender_number: cleanSender,
     };
 
-    let { error } = await (db.from('student_admissions') as any).insert(upgradedPayload);
+    let { data: insertedRow, error } = await (db.from('student_admissions') as any)
+      .insert(upgradedPayload)
+      .select('id')
+      .maybeSingle();
 
     if (error && (error.code === 'PGRST204' || error.code === '42703')) {
       const legacyPayload = {
@@ -274,7 +297,11 @@ export async function POST(req: NextRequest) {
         payment_method: method || 'school_office',
         transaction_id: cleanTrxId,
       };
-      const retry = await (db.from('student_admissions') as any).insert(legacyPayload);
+      const retry = await (db.from('student_admissions') as any)
+        .insert(legacyPayload)
+        .select('id')
+        .maybeSingle();
+      insertedRow = retry.data;
       error = retry.error;
     }
 
@@ -290,6 +317,22 @@ export async function POST(req: NextRequest) {
         { error: safeErrorMessage(error, 'ভর্তি আবেদন দাখিলে ত্রুটি হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।') },
         { status: 500 }
       );
+    }
+
+    let resolvedPaymentStatus = isPayingOnline ? 'pending' : 'unpaid';
+    let resolvedPaidAt: string | null = null;
+    if (isPayingOnline && cleanTrxId && insertedRow?.id && isSupabaseServiceConfigured()) {
+      const m = await tryMatchWithExistingSms(db, {
+        entityType: 'student_admissions',
+        entityId: insertedRow.id,
+        provider: method as MfsProvider,
+        trxId: cleanTrxId,
+        expectedAmount: authoritativeFee,
+      });
+      if (m.matched) {
+        resolvedPaymentStatus = 'paid';
+        resolvedPaidAt = new Date().toISOString();
+      }
     }
 
     return NextResponse.json(
@@ -313,13 +356,15 @@ export async function POST(req: NextRequest) {
           previous_exam_gpa: input.previous_exam_gpa || null,
           student_photo_url: safePhoto,
           status: 'submitted',
-          payment_status: isPayingOnline ? 'pending' : 'unpaid',
+          payment_status: resolvedPaymentStatus,
           payment_amount: authoritativeFee,
           payment_method: method || 'school_office',
           transaction_id: cleanTrxId,
           payment_sender_number: cleanSender,
+          paid_at: resolvedPaidAt,
           submission_date: new Date().toISOString(),
         },
+        autoVerified: resolvedPaymentStatus === 'paid',
       },
       { status: 201 }
     );

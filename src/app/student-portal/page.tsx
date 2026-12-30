@@ -1,13 +1,16 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import {
   Award,
+  Bell,
   BookMarked,
   CalendarCheck2,
+  CheckCircle2,
   CreditCard,
+  MessageSquare,
   Printer,
   QrCode,
   Receipt,
@@ -15,6 +18,7 @@ import {
   Users,
 } from 'lucide-react';
 import { resolveStorageUrl } from '@/lib/supabase/storage';
+import { getAuthHeaders } from '@/lib/supabase/auth';
 import { useStudentPortal } from '@/components/erp/StudentPortalContext';
 import {
   EmptyState,
@@ -45,10 +49,50 @@ export default function StudentPortalOverviewPage() {
     studentHomeworks,
     exams,
     notices,
+    notifications,
+    handleMarkNotificationRead,
     setShowIdCard,
     setShowQrScanner,
     setMarksheetSummary,
   } = useStudentPortal();
+
+  const [notesState, setNotesState] = useState<{
+    studentId: string;
+    notes: Array<{
+      id: string;
+      category: string;
+      note_bn: string;
+      created_at: string;
+      teacher?: { name_bn?: string; designation_bn?: string } | null;
+    }>;
+  }>({ studentId: '', notes: [] });
+
+  useEffect(() => {
+    const studentId = activeStudent?.id;
+    if (!studentId) return;
+    let active = true;
+    (async () => {
+      try {
+        const headers = await getAuthHeaders();
+        const res = await fetch(
+          `/api/erp/guardian-notes?studentId=${encodeURIComponent(studentId)}`,
+          { headers, cache: 'no-store' }
+        );
+        if (!res.ok || !active) return;
+        const json = await res.json();
+        if (active && Array.isArray(json.notes)) {
+          setNotesState({ studentId, notes: json.notes });
+        }
+      } catch {
+        // Non-blocking notes load
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [activeStudent?.id]);
+
+  const teacherNotes = notesState.studentId === activeStudent?.id ? notesState.notes : [];
 
   const currentClass = classes.find((c) => c.id === activeStudent?.current_class_id);
   const currentSection = sections.find((s) => s.id === activeStudent?.current_section_id);
@@ -209,6 +253,65 @@ export default function StudentPortalOverviewPage() {
         </div>
         <Link href="/student-portal/profile" className={erpBtnSecondary}>
           সম্পূর্ণ প্রোফাইল →
+        </Link>
+      </div>
+
+      {/* Mobile-First Quick Action Grid */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Link
+          href="/student-portal/results"
+          className="bg-white border border-[#E2E8F0] hover:border-[#15803D] hover:bg-[#F0FDF4] rounded-2xl p-4 min-h-[82px] flex flex-col justify-between gap-2 transition-all shadow-xs"
+        >
+          <div className="w-9 h-9 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] flex items-center justify-center text-[#15803D]">
+            <Award className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="text-[13px] sm:text-sm font-bold text-[#172033]">ফলাফল ও মার্কশিট</div>
+            <div className="text-[11px] text-[#64748B]">{studentSummaries.length}টি প্রকাশিত</div>
+          </div>
+        </Link>
+
+        <Link
+          href="/student-portal/attendance"
+          className="bg-white border border-[#E2E8F0] hover:border-[#15803D] hover:bg-[#F0FDF4] rounded-2xl p-4 min-h-[82px] flex flex-col justify-between gap-2 transition-all shadow-xs"
+        >
+          <div className="w-9 h-9 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] flex items-center justify-center text-[#15803D]">
+            <CalendarCheck2 className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="text-[13px] sm:text-sm font-bold text-[#172033]">হাজিরা রেকর্ড</div>
+            <div className="text-[11px] text-[#64748B]">{attendancePct}% উপস্থিতি</div>
+          </div>
+        </Link>
+
+        <Link
+          href="/student-portal/payments"
+          className="bg-white border border-[#E2E8F0] hover:border-[#15803D] hover:bg-[#F0FDF4] rounded-2xl p-4 min-h-[82px] flex flex-col justify-between gap-2 transition-all shadow-xs"
+        >
+          <div className="w-9 h-9 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] flex items-center justify-center text-[#15803D]">
+            <CreditCard className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="text-[13px] sm:text-sm font-bold text-[#172033]">ফি ও পরিশোধ</div>
+            <div className="text-[11px] text-[#64748B]">
+              {unpaidInvoices.length > 0 ? `৳${totalDue.toLocaleString('en-US')} বকেয়া` : 'সব পরিশোধিত'}
+            </div>
+          </div>
+        </Link>
+
+        <Link
+          href="/student-portal/notices"
+          className="bg-white border border-[#E2E8F0] hover:border-[#15803D] hover:bg-[#F0FDF4] rounded-2xl p-4 min-h-[82px] flex flex-col justify-between gap-2 transition-all shadow-xs"
+        >
+          <div className="w-9 h-9 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] flex items-center justify-center text-[#15803D]">
+            <Bell className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="text-[13px] sm:text-sm font-bold text-[#172033]">বিজ্ঞপ্তি ও অ্যালার্ট</div>
+            <div className="text-[11px] text-[#64748B]">
+              {notifications.filter((n) => !n.is_read).length}টি নতুন বার্তা
+            </div>
+          </div>
         </Link>
       </div>
 
@@ -383,6 +486,87 @@ export default function StudentPortalOverviewPage() {
                     {n.published_at?.split('T')[0]}
                   </div>
                 </Link>
+              ))}
+            </div>
+          )}
+        </SectionCard>
+      </div>
+
+      {/* Teacher Feedback Notes & Unread Alerts for Guardians */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <SectionCard
+          title="শিক্ষকদের মন্তব্য (অভিভাবকদের জন্য)"
+          subtitle="আপনার সন্তান সম্পর্কে শিক্ষকদের সরাসরি পরামর্শ ও আপডেট"
+          actions={<MessageSquare className="w-4 h-4 text-[#15803D]" />}
+        >
+          {teacherNotes.length === 0 ? (
+            <p className="text-xs sm:text-[13px] text-[#64748B] py-4 text-center">
+              এই শিক্ষার্থীর জন্য এখনো কোনো শিক্ষক মন্তব্য নেই।
+            </p>
+          ) : (
+            <div className="space-y-2.5">
+              {teacherNotes.slice(0, 5).map((note) => (
+                <div key={note.id} className={`${erpSubCard} p-3.5 space-y-1.5`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[#15803D]">
+                      {note.teacher?.name_bn || 'শিক্ষক'}
+                    </span>
+                    <span className="text-[11px] font-mono text-[#64748B] tabular-nums">
+                      {note.created_at?.slice(0, 10)}
+                    </span>
+                  </div>
+                  <p className="text-xs sm:text-[13px] text-[#172033] leading-relaxed">
+                    {note.note_bn}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </SectionCard>
+
+        <SectionCard
+          title="সাম্প্রতিক অ্যালার্ট ও নোটিফিকেশন"
+          subtitle="অনুপস্থিতি, ফলাফল প্রকাশ, বাড়ির কাজ ও ফি রিমাইন্ডার"
+          actions={
+            <Link
+              href="/student-portal/notices"
+              className="text-xs sm:text-[13px] font-semibold text-[#15803D] hover:underline"
+            >
+              সব দেখুন →
+            </Link>
+          }
+        >
+          {notifications.length === 0 ? (
+            <p className="text-xs sm:text-[13px] text-[#64748B] py-4 text-center">
+              কোনো নতুন অ্যালার্ট নেই।
+            </p>
+          ) : (
+            <div className="space-y-2.5">
+              {notifications.slice(0, 4).map((n) => (
+                <div
+                  key={n.id}
+                  className={`${erpSubCard} p-3.5 flex items-start justify-between gap-3 ${
+                    !n.is_read ? 'border-[#86EFAC] bg-[#F0FDF4]/60' : ''
+                  }`}
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="text-[13px] font-bold text-[#172033]">{n.title_bn}</div>
+                    <p className="text-xs text-[#475569] line-clamp-2">{n.body}</p>
+                    <div className="text-[11px] font-mono text-[#64748B] tabular-nums">
+                      {n.created_at?.slice(0, 10)}
+                    </div>
+                  </div>
+                  {!n.is_read && (
+                    <button
+                      type="button"
+                      onClick={() => void handleMarkNotificationRead(n.id)}
+                      className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-[#E2E8F0] hover:bg-[#F0FDF4] text-[11px] font-semibold text-[#15803D] cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>পঠিত</span>
+                    </button>
+                  )}
+                </div>
               ))}
             </div>
           )}

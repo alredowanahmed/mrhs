@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { createServiceRoleClient, isSupabaseServiceConfigured } from '@/lib/supabase/admin';
 import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
 import { safeErrorMessage } from '@/lib/security/safe-url';
+import { tryMatchWithExistingSms, type MfsProvider } from '@/lib/erp/mfs-sms';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,18 +11,18 @@ const SubmitMfsPaymentSchema = z
   .object({
     applicationNo: z.string().trim().min(4).max(40),
     verify: z.string().trim().min(6).max(30),
-    paymentMethod: z.enum(['bkash', 'nagad', 'upay', 'rocket']),
+    paymentMethod: z.enum(['banglaqr', 'bkash', 'nagad', 'upay', 'rocket']),
     senderNumber: z
       .string()
       .trim()
-      .transform((v) => v.replace(/[\s-]+/g, '')),
+      .transform((v) => v.replace(/[\s\-()]+/g, '').replace(/^\+?88(?=01)/, '')),
     transactionId: z
       .string()
       .trim()
       .transform((v) => v.toUpperCase())
       .refine(
-        (v) => /^[A-Z0-9]{6,25}$/.test(v),
-        'সঠিক Transaction ID (TrxID) লিখুন (কমপক্ষে ৬ অক্ষর/সংখ্যা)।'
+        (v) => /^[A-Z0-9-]{4,30}$/.test(v),
+        'সঠিক ট্রানজেকশন আইডি (Transaction ID) লিখুন।'
       ),
   })
   .superRefine((val, ctx) => {
@@ -33,10 +34,7 @@ const SubmitMfsPaymentSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['senderNumber'],
-        message:
-          val.paymentMethod === 'rocket'
-            ? 'সঠিক ১১ বা ১২ ডিজিটের রকেট প্রেরক নম্বর দিন।'
-            : 'সঠিক ১১ ডিজিটের বিকাশ/নগদ/উপায় প্রেরক নম্বর দিন।',
+        message: 'সঠিক ১১ ডিজিটের ফোন নাম্বার দিন (যেমন: 01XXXXXXXXX)।',
       });
     }
   });
@@ -150,7 +148,31 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    return NextResponse.json({ admission: updated }, { status: 200 });
+    let finalAdmission = updated;
+    let autoVerified = false;
+    if (paymentMethod !== 'banglaqr') {
+      const match = await tryMatchWithExistingSms(db, {
+        entityType: 'student_admissions',
+        entityId: admission.id,
+        provider: paymentMethod as MfsProvider,
+        trxId: transactionId,
+        expectedAmount: configuredAmount,
+      });
+      autoVerified = match.matched;
+      if (match.matched) {
+        finalAdmission = {
+          ...updated,
+          payment_status: 'paid',
+          paid_at: new Date().toISOString(),
+          review_notes: 'SMS অটো-ভেরিফিকেশনের মাধ্যমে ভর্তি ফি যাচাই সম্পন্ন হয়েছে',
+        };
+      }
+    }
+
+    return NextResponse.json(
+      { admission: finalAdmission, autoVerified },
+      { status: 200 }
+    );
   } catch (err: unknown) {
     return NextResponse.json(
       { error: safeErrorMessage(err, 'Payment submission failed.') },

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -11,10 +11,12 @@ import {
   CalendarCheck,
   ClipboardCheck,
   Clock,
+  MessageSquarePlus,
   RefreshCw,
   Users,
 } from 'lucide-react';
 import { useTeacherPortal } from '@/components/erp/TeacherPortalContext';
+import { TeacherGuardianNoteModal } from '@/components/erp/TeacherGuardianNoteModal';
 import {
   ErpDonutChart,
   PageHeader,
@@ -61,12 +63,16 @@ export default function TeacherOverviewPage() {
     sections,
     subjects,
     enrollments,
+    students,
     accessibleExams,
     attendanceRecords,
     homeworks,
     notices,
     reloadTeacherData,
+    showToast,
   } = useTeacherPortal();
+
+  const [showNoteModal, setShowNoteModal] = useState(false);
 
   const currentSession = useMemo(
     () => sessions.find((s) => s.is_current) || sessions[0] || null,
@@ -137,6 +143,62 @@ export default function TeacherOverviewPage() {
           </>
         }
       />
+
+      {/* Mobile-First Quick Action Grid */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Link
+          href="/teacher-portal/attendance"
+          className="group bg-white border border-[#E2E8F0] hover:border-[#15803D] hover:bg-[#F0FDF4] rounded-2xl p-4 min-h-[84px] flex flex-col justify-between gap-2 transition-all shadow-xs"
+        >
+          <div className="w-9 h-9 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] flex items-center justify-center text-[#15803D]">
+            <CalendarCheck className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="text-[13px] sm:text-sm font-bold text-[#172033]">আজকের হাজিরা</div>
+            <div className="text-[11px] text-[#64748B]">অনুপস্থিত হলে অটো অ্যালার্ট</div>
+          </div>
+        </Link>
+
+        <Link
+          href="/teacher-portal/marks"
+          className="group bg-white border border-[#E2E8F0] hover:border-[#15803D] hover:bg-[#F0FDF4] rounded-2xl p-4 min-h-[84px] flex flex-col justify-between gap-2 transition-all shadow-xs"
+        >
+          <div className="w-9 h-9 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] flex items-center justify-center text-[#15803D]">
+            <ClipboardCheck className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="text-[13px] sm:text-sm font-bold text-[#172033]">নম্বর এন্ট্রি</div>
+            <div className="text-[11px] text-[#64748B]">{openExams.length}টি পরীক্ষা বাকি</div>
+          </div>
+        </Link>
+
+        <Link
+          href="/teacher-portal/homework"
+          className="group bg-white border border-[#E2E8F0] hover:border-[#15803D] hover:bg-[#F0FDF4] rounded-2xl p-4 min-h-[84px] flex flex-col justify-between gap-2 transition-all shadow-xs"
+        >
+          <div className="w-9 h-9 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] flex items-center justify-center text-[#15803D]">
+            <BookMarked className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="text-[13px] sm:text-sm font-bold text-[#172033]">বাড়ির কাজ দিন</div>
+            <div className="text-[11px] text-[#64748B]">শিক্ষার্থীদের তাৎক্ষণিক নোটিশ</div>
+          </div>
+        </Link>
+
+        <button
+          type="button"
+          onClick={() => setShowNoteModal(true)}
+          className="group text-left bg-white border border-[#E2E8F0] hover:border-[#15803D] hover:bg-[#F0FDF4] rounded-2xl p-4 min-h-[84px] flex flex-col justify-between gap-2 transition-all shadow-xs cursor-pointer"
+        >
+          <div className="w-9 h-9 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] flex items-center justify-center text-[#15803D]">
+            <MessageSquarePlus className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="text-[13px] sm:text-sm font-bold text-[#172033]">অভিভাবক নোট</div>
+            <div className="text-[11px] text-[#64748B]">মন্তব্য ও SMS অ্যালার্ট</div>
+          </div>
+        </button>
+      </div>
 
       {/* Top 4 KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -457,6 +519,14 @@ export default function TeacherOverviewPage() {
           </SectionCard>
         </div>
       </div>
+
+      {showNoteModal && (
+        <TeacherGuardianNoteModal
+          students={students}
+          onClose={() => setShowNoteModal(false)}
+          onSuccess={(msg) => showToast(msg)}
+        />
+      )}
     </div>
   );
 }

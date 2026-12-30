@@ -426,15 +426,17 @@ export function AdminExamReportsPanel({
 
       {printPreviewOpen && (
         <div
-          className={erpModalOverlay}
+          className={`print-modal-root ${erpModalOverlay}`}
           onClick={() => setPrintPreviewOpen(false)}
         >
           <div
-            className={`${erpModalPanel} max-w-6xl`}
+            className={`print-modal-panel ${erpModalPanel} max-w-6xl`}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between px-6 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] no-print">
-              <span className="font-bold text-sm text-[#172033]">প্রিন্ট / PDF রিপোর্ট প্রিভিউ</span>
+              <span className="font-bold text-sm text-[#172033]">
+                প্রিন্ট / PDF রিপোর্ট প্রিভিউ ({reportView === 'tabulation' ? 'A4 Landscape' : 'A4 Portrait'})
+              </span>
               <div className="flex gap-2">
                 <button type="button" onClick={() => window.print()} className={erpBtnPrimary}>
                   <Printer className="w-3.5 h-3.5" />
@@ -446,8 +448,12 @@ export function AdminExamReportsPanel({
               </div>
             </div>
 
-            <div className="printable-document p-6 bg-white text-[#172033] space-y-5">
-              <div className="border-b-2 border-[#15803D] pb-3 flex items-center justify-between">
+            <div
+              className={`printable-document print-document-frame ${
+                reportView === 'tabulation' ? 'print-report-landscape' : 'print-transcript'
+              } p-6 bg-white text-[#172033] space-y-4`}
+            >
+              <div className="print-keep-together border-b-2 border-[#0F2C59] pb-3 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <div className="relative w-12 h-12 shrink-0">
                     <Image
@@ -460,14 +466,16 @@ export function AdminExamReportsPanel({
                     />
                   </div>
                   <div>
-                    <h2 className="text-lg font-bold text-[#172033]">মদনপুর রহমানিয়া উচ্চ বিদ্যালয়</h2>
-                    <div className="text-[11px] text-[#64748B]">
+                    <h2 className="text-lg print:text-[14pt] font-bold text-[#0F2C59]">
+                      মদনপুর রহমানিয়া উচ্চ বিদ্যালয়
+                    </h2>
+                    <div className="text-[11px] print:text-[8pt] text-[#64748B]">
                       EIIN: 112380 · Center Code: 848 · বন্দর, নারায়ণগঞ্জ
                     </div>
                   </div>
                 </div>
                 <div className="text-right">
-                  <div className="font-bold text-sm text-[#15803D]">
+                  <div className="font-bold text-sm print:text-[10.5pt] text-[#15803D]">
                     {reportView === 'merit'
                       ? 'মেধাতালিকা (MERIT LIST)'
                       : reportView === 'tabulation'
@@ -476,99 +484,110 @@ export function AdminExamReportsPanel({
                       ? 'বিষয়ভিত্তিক ফলাফল বিশ্লেষণ'
                       : 'শ্রেণি ফলাফল শীট (CLASS RESULT SHEET)'}
                   </div>
-                  <div className="text-xs text-[#475569]">
+                  <div className="text-xs print:text-[8.5pt] text-[#475569]">
                     {exam.name_bn} · {exam.class_name_bn} · শিক্ষাবর্ষ {exam.session_name}
+                  </div>
+                  <div className="text-[10px] print:text-[7pt] text-[#64748B] tabular-nums mt-0.5">
+                    মুদ্রণের তারিখ: {new Date().toISOString().split('T')[0]}
                   </div>
                 </div>
               </div>
 
               {reportView === 'subject_stats' ? (
-                <table className="w-full text-xs border-collapse border border-[#CBD5E1]">
-                  <thead className="bg-[#15803D] text-white">
-                    <tr>
-                      <th className="p-2 border border-[#CBD5E1]">বিষয়</th>
-                      <th className="p-2 border border-[#CBD5E1] text-center">মূল্যায়িত</th>
-                      <th className="p-2 border border-[#CBD5E1] text-center">সর্বোচ্চ</th>
-                      <th className="p-2 border border-[#CBD5E1] text-center">সর্বনিম্ন</th>
-                      <th className="p-2 border border-[#CBD5E1] text-center">গড়</th>
-                      <th className="p-2 border border-[#CBD5E1] text-center">পাসের হার</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {subjectAnalytics.map((sa: any) => (
-                      <tr key={sa.subject_id}>
-                        <td className="p-2 border border-[#CBD5E1] font-semibold">{sa.name_bn}</td>
-                        <td className="p-2 border border-[#CBD5E1] text-center font-mono tabular-nums">{sa.evaluated_count}</td>
-                        <td className="p-2 border border-[#CBD5E1] text-center font-mono tabular-nums">{sa.highest_marks}</td>
-                        <td className="p-2 border border-[#CBD5E1] text-center font-mono tabular-nums">{sa.lowest_marks}</td>
-                        <td className="p-2 border border-[#CBD5E1] text-center font-mono tabular-nums">{sa.average_marks}</td>
-                        <td className="p-2 border border-[#CBD5E1] text-center font-bold font-mono tabular-nums">{sa.pass_rate}%</td>
+                <div className="print-table-wrap">
+                  <table className="print-table w-full text-xs print:text-[8.5pt] border-collapse border border-[#CBD5E1] tabular-nums">
+                    <thead className="bg-[#0F2C59] text-white">
+                      <tr>
+                        <th className="p-2 border border-[#CBD5E1] text-left">বিষয়</th>
+                        <th className="p-2 border border-[#CBD5E1] text-center">মূল্যায়িত</th>
+                        <th className="p-2 border border-[#CBD5E1] text-center">সর্বোচ্চ</th>
+                        <th className="p-2 border border-[#CBD5E1] text-center">সর্বনিম্ন</th>
+                        <th className="p-2 border border-[#CBD5E1] text-center">গড়</th>
+                        <th className="p-2 border border-[#CBD5E1] text-center">পাসের হার</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {subjectAnalytics.map((sa: any, idx: number) => (
+                        <tr key={sa.subject_id} className={idx % 2 === 1 ? 'bg-slate-50/70' : 'bg-white'}>
+                          <td className="p-2 border border-[#CBD5E1] font-semibold">{sa.name_bn}</td>
+                          <td className="p-2 border border-[#CBD5E1] text-center font-mono">{sa.evaluated_count}</td>
+                          <td className="p-2 border border-[#CBD5E1] text-center font-mono">{sa.highest_marks}</td>
+                          <td className="p-2 border border-[#CBD5E1] text-center font-mono">{sa.lowest_marks}</td>
+                          <td className="p-2 border border-[#CBD5E1] text-center font-mono">{sa.average_marks}</td>
+                          <td className="p-2 border border-[#CBD5E1] text-center font-bold font-mono">{sa.pass_rate}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               ) : (
-                <table className="w-full text-[11px] border-collapse border border-[#CBD5E1]">
-                  <thead className="bg-[#15803D] text-white">
-                    <tr>
-                      <th className="p-1.5 border border-[#CBD5E1]">মেধা</th>
-                      <th className="p-1.5 border border-[#CBD5E1]">রোল</th>
-                      <th className="p-1.5 border border-[#CBD5E1]">নাম ও আইডি</th>
-                      {reportView === 'tabulation' &&
-                        subjects.map((s: any) => (
-                          <th key={s.subject_id} className="p-1.5 border border-[#CBD5E1] text-center">
-                            {s.code}
-                          </th>
-                        ))}
-                      <th className="p-1.5 border border-[#CBD5E1] text-center">মোট নম্বর</th>
-                      <th className="p-1.5 border border-[#CBD5E1] text-center">GPA</th>
-                      <th className="p-1.5 border border-[#CBD5E1] text-center">গ্রেড</th>
-                      <th className="p-1.5 border border-[#CBD5E1] text-center">অবস্থা</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(reportView === 'merit' ? meritList : tabulation).map((r: any) => (
-                      <tr key={r.student_id}>
-                        <td className="p-1.5 border border-[#CBD5E1] font-mono text-center tabular-nums">
-                          {r.scoped_merit_position ? `#${r.scoped_merit_position}` : '—'}
-                        </td>
-                        <td className="p-1.5 border border-[#CBD5E1] font-mono text-center tabular-nums">#{r.roll_number}</td>
-                        <td className="p-1.5 border border-[#CBD5E1]">
-                          <span className="font-bold">{r.full_name_bn}</span> ({r.student_code})
-                        </td>
+                <div className="print-table-wrap">
+                  <table
+                    className={`print-table ${
+                      reportView === 'tabulation' ? 'print-table-compact' : ''
+                    } w-full text-[11px] print:text-[7.8pt] border-collapse border border-[#CBD5E1] tabular-nums`}
+                  >
+                    <thead className="bg-[#0F2C59] text-white">
+                      <tr>
+                        <th className="p-1.5 border border-[#CBD5E1]">মেধা</th>
+                        <th className="p-1.5 border border-[#CBD5E1]">রোল</th>
+                        <th className="p-1.5 border border-[#CBD5E1] text-left">নাম ও আইডি</th>
                         {reportView === 'tabulation' &&
-                          subjects.map((s: any) => {
-                            const m = r.subject_marks?.[s.subject_id];
-                            return (
-                              <td key={s.subject_id} className="p-1.5 border border-[#CBD5E1] text-center font-mono tabular-nums">
-                                {!m
-                                  ? '—'
-                                  : m.attendance_status === 'absent'
-                                  ? 'AB'
-                                  : m.attendance_status === 'exempted'
-                                  ? 'EX'
-                                  : `${m.total_marks} (${m.grade_letter})`}
-                              </td>
-                            );
-                          })}
-                        <td className="p-1.5 border border-[#CBD5E1] text-center font-mono tabular-nums">
-                          {r.obtained_marks}/{r.total_full_marks}
-                        </td>
-                        <td className="p-1.5 border border-[#CBD5E1] text-center font-mono font-bold tabular-nums">
-                          {Number(r.gpa).toFixed(2)}
-                        </td>
-                        <td className="p-1.5 border border-[#CBD5E1] text-center font-bold">{r.grade_letter}</td>
-                        <td className="p-1.5 border border-[#CBD5E1] text-center uppercase">{r.result_status}</td>
+                          subjects.map((s: any) => (
+                            <th key={s.subject_id} className="p-1.5 border border-[#CBD5E1] text-center">
+                              {s.code}
+                            </th>
+                          ))}
+                        <th className="p-1.5 border border-[#CBD5E1] text-center">মোট নম্বর</th>
+                        <th className="p-1.5 border border-[#CBD5E1] text-center">GPA</th>
+                        <th className="p-1.5 border border-[#CBD5E1] text-center">গ্রেড</th>
+                        <th className="p-1.5 border border-[#CBD5E1] text-center">অবস্থা</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {(reportView === 'merit' ? meritList : tabulation).map((r: any, idx: number) => (
+                        <tr key={r.student_id} className={idx % 2 === 1 ? 'bg-slate-50/70' : 'bg-white'}>
+                          <td className="p-1.5 border border-[#CBD5E1] font-mono text-center">
+                            {r.scoped_merit_position ? `#${r.scoped_merit_position}` : '—'}
+                          </td>
+                          <td className="p-1.5 border border-[#CBD5E1] font-mono text-center">#{r.roll_number}</td>
+                          <td className="p-1.5 border border-[#CBD5E1]">
+                            <span className="font-bold">{r.full_name_bn}</span> ({r.student_code})
+                          </td>
+                          {reportView === 'tabulation' &&
+                            subjects.map((s: any) => {
+                              const m = r.subject_marks?.[s.subject_id];
+                              return (
+                                <td key={s.subject_id} className="p-1.5 border border-[#CBD5E1] text-center font-mono">
+                                  {!m
+                                    ? '—'
+                                    : m.attendance_status === 'absent'
+                                    ? 'AB'
+                                    : m.attendance_status === 'exempted'
+                                    ? 'EX'
+                                    : `${m.total_marks} (${m.grade_letter})`}
+                                </td>
+                              );
+                            })}
+                          <td className="p-1.5 border border-[#CBD5E1] text-center font-mono">
+                            {r.obtained_marks}/{r.total_full_marks}
+                          </td>
+                          <td className="p-1.5 border border-[#CBD5E1] text-center font-mono font-bold text-[#0F2C59]">
+                            {Number(r.gpa).toFixed(2)}
+                          </td>
+                          <td className="p-1.5 border border-[#CBD5E1] text-center font-bold">{r.grade_letter}</td>
+                          <td className="p-1.5 border border-[#CBD5E1] text-center uppercase">{r.result_status}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
 
-              <div className="pt-8 grid grid-cols-3 gap-6 text-center text-xs text-[#64748B]">
-                <div className="border-t border-[#CBD5E1] pt-2">শ্রেণি শিক্ষক</div>
-                <div className="border-t border-[#CBD5E1] pt-2">পরীক্ষা নিয়ন্ত্রক</div>
-                <div className="border-t border-[#CBD5E1] pt-2 font-semibold text-[#172033]">প্রধান শিক্ষক</div>
+              <div className="print-signature-block pt-8 grid grid-cols-3 gap-8 text-center text-xs print:text-[8.5pt] text-[#475569]">
+                <div className="border-t border-slate-500 pt-1.5">শ্রেণি শিক্ষক</div>
+                <div className="border-t border-slate-500 pt-1.5">পরীক্ষা নিয়ন্ত্রক</div>
+                <div className="border-t border-slate-500 pt-1.5 font-bold text-[#0F2C59]">প্রধান শিক্ষক</div>
               </div>
             </div>
           </div>

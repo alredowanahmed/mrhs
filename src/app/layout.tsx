@@ -24,14 +24,23 @@ const jetbrainsMono = localFont({
   display: 'swap',
 });
 
+const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL || 'https://mrhsedubd.vercel.app').replace(
+  /\/+$/,
+  ''
+);
+
 export const metadata: Metadata = {
-  metadataBase: new URL('https://madanpur-rahmania.edu.bd'),
+  metadataBase: new URL(SITE_URL),
+  alternates: {
+    canonical: '/',
+  },
   title: 'Madanpur Rahmania High School - মদনপুর রহমানিয়া উচ্চ বিদ্যালয় (EIIN: 112380)',
   description: 'Official digital platform for Madanpur Rahmania High School (মদনপুর রহমানিয়া উচ্চ বিদ্যালয়), EIIN 112380, Bandar, Narayanganj. Established 1937. Classes 6–10 secondary academic programs under Dhaka Education Board.',
   openGraph: {
     title: 'Madanpur Rahmania High School - মদনপুর রহমানিয়া উচ্চ বিদ্যালয় (EIIN: 112380)',
     description: 'Official institutional platform for Madanpur Rahmania High School, Bandar, Narayanganj. Established 1937. Secondary curricula, admissions, notices, and facilities.',
     type: 'website',
+    url: SITE_URL,
     locale: 'bn_BD',
     siteName: 'Madanpur Rahmania High School',
     images: [
@@ -95,7 +104,7 @@ export default function RootLayout({
                 latitude: '23.6874',
                 longitude: '90.5471',
               },
-              url: 'https://madanpur-rahmania.edu.bd',
+              url: SITE_URL,
               logo: 'https://e.top4top.io/p_39650apt91.png',
               description:
                 'Official institutional portal of Madanpur Rahmania High School (EIIN 112380), Est. 1937 in Bandar, Narayanganj. Secondary education under Board of Intermediate and Secondary Education, Dhaka.',

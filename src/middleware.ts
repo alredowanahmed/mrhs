@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifySameOrigin } from '@/lib/security/csrf';
 
-const WEBHOOK_BYPASS_PATHS = new Set(['/api/payments/ipn']);
+const WEBHOOK_BYPASS_PATHS = new Set(['/api/payments/ipn', '/api/payments/sms-webhook']);
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;

@@ -10,8 +10,8 @@ export default function AdminPaymentsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="পেমেন্ট ও রসিদ লেনদেন"
-        description="নগদ এবং অনলাইন SSLCommerz পেমেন্ট লেনদেনের ইতিহাস ও ডিজিটাল মানি রসিদ দেখুন।"
+        title="বাংলা কিউআর পেমেন্ট ও রসিদ"
+        description="BanglaQR সেটিংস, পেন্ডিং ট্রানজেকশন যাচাই, ব্যাংক/কাউন্টার রসিদ এবং ডিজিটাল মানি রসিদ পরিচালনা করুন।"
       />
       <AdminErpFeesTab onToast={showToast} view="payments" />
     </div>

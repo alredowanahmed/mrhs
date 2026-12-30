@@ -1212,35 +1212,9 @@ export function AdminPortalProvider({ children }: { children: React.ReactNode })
       showToast('অন্তত বাংলা অথবা ইংরেজি বিদ্যালয়ের নাম দিন');
       return;
     }
-    const cleanBkash = (schoolSettingsForm.bkash_number || '').replace(/[\s-]+/g, '');
-    const cleanNagad = (schoolSettingsForm.nagad_number || '').replace(/[\s-]+/g, '');
-    const cleanUpay = (schoolSettingsForm.upay_number || '').replace(/[\s-]+/g, '');
-    const cleanRocket = (schoolSettingsForm.rocket_number || '').replace(/[\s-]+/g, '');
-    if (cleanBkash && !/^01[3-9]\d{8}$/.test(cleanBkash)) {
-      showToast('সঠিক ১১ ডিজিটের বিকাশ নম্বর দিন (যেমন: 017XXXXXXXX)');
-      return;
-    }
-    if (cleanNagad && !/^01[3-9]\d{8}$/.test(cleanNagad)) {
-      showToast('সঠিক ১১ ডিজিটের নগদ নম্বর দিন (যেমন: 017XXXXXXXX)');
-      return;
-    }
-    if (cleanUpay && !/^01[3-9]\d{8}$/.test(cleanUpay)) {
-      showToast('সঠিক ১১ ডিজিটের উপায় নম্বর দিন (যেমন: 017XXXXXXXX)');
-      return;
-    }
-    if (cleanRocket && !/^01[3-9]\d{8,9}$/.test(cleanRocket)) {
-      showToast('সঠিক ১১ বা ১২ ডিজিটের রকেট নম্বর দিন (যেমন: 017XXXXXXXX বা 017XXXXXXXXX)');
-      return;
-    }
     setIsSavingSettings(true);
     try {
-      const saved = await upsertSchoolSettings({
-        ...schoolSettingsForm,
-        bkash_number: cleanBkash || null,
-        nagad_number: cleanNagad || null,
-        upay_number: cleanUpay || null,
-        rocket_number: cleanRocket || null,
-      });
+      const saved = await upsertSchoolSettings(schoolSettingsForm);
       setSchoolSettingsForm(saved);
       showToast('প্রতিষ্ঠানের তথ্য, হেডার ও পেমেন্ট সেটিংস সংরক্ষিত হয়েছে');
     } catch (err: any) {

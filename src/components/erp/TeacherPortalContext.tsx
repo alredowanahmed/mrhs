@@ -338,31 +338,47 @@ export function TeacherPortalProvider({ children }: { children: React.ReactNode 
   }, []);
 
   const reloadTeacherData = useCallback(async () => {
-    if (session?.user?.id) {
-      await loadTeacherData(session.user.id);
+    try {
+      const ses = await getCurrentPortalSession();
+      if (ses) {
+        setSession(ses);
+        await loadTeacherData(ses.user.id);
+        return;
+      }
+      if (session?.user?.id) {
+        await loadTeacherData(session.user.id);
+      }
+    } catch {
+      if (session?.user?.id) {
+        await loadTeacherData(session.user.id);
+      }
     }
   }, [session, loadTeacherData]);
 
   useEffect(() => {
     let active = true;
     (async () => {
-      if (!isSupabaseConfigured) {
+      try {
+        if (!isSupabaseConfigured) {
+          return;
+        }
+        const ses = await getCurrentPortalSession();
+        if (!active) return;
+        if (
+          !ses ||
+          (ses.role !== 'teacher' &&
+            !ses.roles.some((r) => ['super_admin', 'admin', 'supervisor', 'editor'].includes(r)))
+        ) {
+          router.replace('/portal/login');
+          return;
+        }
+        setSession(ses);
+        await loadTeacherData(ses.user.id);
+      } catch {
+        if (active) router.replace('/portal/login');
+      } finally {
         if (active) setChecking(false);
-        return;
       }
-      const ses = await getCurrentPortalSession();
-      if (!active) return;
-      if (
-        !ses ||
-        (ses.role !== 'teacher' &&
-          !ses.roles.some((r) => ['super_admin', 'admin', 'supervisor', 'editor'].includes(r)))
-      ) {
-        router.replace('/portal/login');
-        return;
-      }
-      setSession(ses);
-      await loadTeacherData(ses.user.id);
-      if (active) setChecking(false);
     })();
     return () => {
       active = false;
@@ -934,6 +950,29 @@ export function TeacherPortalProvider({ children }: { children: React.ReactNode 
       });
       if (error) throw error;
       showToast('উপস্থিতি সংরক্ষণ সম্পন্ন হয়েছে।');
+      const absentStudentIds = rows
+        .filter((r) => r.status === 'absent')
+        .map((r) => r.student_id);
+      if (absentStudentIds.length > 0) {
+        void (async () => {
+          try {
+            const headers = await getAuthHeaders();
+            const clsLabel = classes.find((c) => c.id === selectedClassId)?.name_bn;
+            await fetch('/api/erp/alerts/send', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', ...headers },
+              body: JSON.stringify({
+                eventType: 'absence',
+                date: attDate,
+                studentIds: absentStudentIds,
+                classLabel: clsLabel,
+              }),
+            });
+          } catch {
+            // Non-blocking alert dispatch
+          }
+        })();
+      }
       const { data } = await (supabase.from('attendance_records') as any)
         .select('*')
         .eq('session_id', selectedSessionId)
@@ -943,7 +982,7 @@ export function TeacherPortalProvider({ children }: { children: React.ReactNode 
     } catch (err: any) {
       showToast('ত্রুটি: ' + (err?.message || ''));
     }
-  }, [selectedSessionId, selectedClassId, classEnrollments, attDate, attDraft, session, showToast]);
+  }, [selectedSessionId, selectedClassId, classEnrollments, attDate, attDraft, session, classes, showToast]);
 
   const handleRequestCorrection = useCallback(
     async (
@@ -1012,13 +1051,35 @@ export function TeacherPortalProvider({ children }: { children: React.ReactNode 
         });
         if (error) throw error;
         showToast('বাড়ির কাজ প্রকাশিত হয়েছে।');
+        const createdHwTitle = hwForm.title_bn.trim();
+        const createdHwClassId = hwForm.class_id;
+        const createdHwDue = hwForm.due_date;
+        void (async () => {
+          try {
+            const headers = await getAuthHeaders();
+            const clsLabel = classes.find((c) => c.id === createdHwClassId)?.name_bn;
+            await fetch('/api/erp/alerts/send', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', ...headers },
+              body: JSON.stringify({
+                eventType: 'homework',
+                classId: createdHwClassId,
+                classLabel: clsLabel,
+                titleBn: createdHwTitle,
+                dueDate: createdHwDue || undefined,
+              }),
+            });
+          } catch {
+            // Non-blocking alert dispatch
+          }
+        })();
         setHwForm((p) => ({ ...p, title_bn: '', description: '', attachment_url: '' }));
         await reloadTeacherData();
       } catch (err: any) {
         showToast('ত্রুটি: ' + (err?.message || ''));
       }
     },
-    [selectedSessionId, hwForm, teacherProfile, showToast, reloadTeacherData]
+    [selectedSessionId, hwForm, teacherProfile, classes, showToast, reloadTeacherData]
   );
 
   const handleCloseHomework = useCallback(

@@ -8,6 +8,7 @@ import {
   FileBadge2,
   History,
   Plus,
+  Printer,
   RefreshCw,
   ShieldAlert,
   Trash2,
@@ -15,6 +16,8 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase/client';
 import { getAuthHeaders } from '@/lib/supabase/auth';
+import { AdminSmsQueuePanel } from '@/components/erp/AdminSmsQueuePanel';
+import { CertificatePrintModal } from '@/components/erp/CertificatePrintModal';
 import {
   deleteStorageObjectByUrl,
   DOCUMENTS_BUCKET,
@@ -90,6 +93,7 @@ export function AdminErpOperationsTab({
 
   const [deletingHomework, setDeletingHomework] = useState<HomeworkAssignment | null>(null);
   const [revokingCert, setRevokingCert] = useState<StudentCertificate | null>(null);
+  const [printingCert, setPrintingCert] = useState<StudentCertificate | null>(null);
   const [isMutatingOp, setIsMutatingOp] = useState(false);
 
   const fetchOperationsData = useCallback(async () => {
@@ -512,6 +516,14 @@ export function AdminErpOperationsTab({
                           </div>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setPrintingCert(cert)}
+                            className={`${erpBtnSecondary} !min-h-[30px] !px-2.5 !py-1 !text-[11px]`}
+                          >
+                            <Printer className="w-3 h-3 text-[#15803D]" />
+                            <span>প্রিন্ট</span>
+                          </button>
                           <a
                             href={`/verify?code=${encodeURIComponent(cert.verification_code)}`}
                             target="_blank"
@@ -594,52 +606,56 @@ export function AdminErpOperationsTab({
           } gap-6`}
         >
           {showNotifications && (
-            <SectionCard
-              title="পোর্টাল নোটিফিকেশন পাঠান (Broadcast)"
-              subtitle="শিক্ষার্থী, অভিভাবক বা শিক্ষক পোর্টালে সরাসরি নোটিফিকেশন প্রেরণ করুন"
-              actions={<Bell className="w-4 h-4 text-[#15803D]" />}
-            >
-              <form onSubmit={handleSendNotification} className="space-y-3">
-                <div>
-                  <label className={erpLabel}>প্রাপক পোর্টাল *</label>
-                  <select
-                    value={notifForm.target_role}
-                    onChange={(e: any) => setNotifForm({ ...notifForm, target_role: e.target.value })}
-                    className={`${erpSelect} w-full`}
-                  >
-                    <option value="all">সকল ব্যবহারকারী (All Portals)</option>
-                    <option value="student">শুধুমাত্র শিক্ষার্থী (Students)</option>
-                    <option value="guardian">শুধুমাত্র অভিভাবক (Guardians)</option>
-                    <option value="teacher">শুধুমাত্র শিক্ষক (Teachers)</option>
-                  </select>
-                </div>
-                <div>
-                  <label className={erpLabel}>নোটিফিকেশন শিরোনাম *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="শিরোনাম লিখুন..."
-                    value={notifForm.title_bn}
-                    onChange={(e) => setNotifForm({ ...notifForm, title_bn: e.target.value })}
-                    className={erpInput}
-                  />
-                </div>
-                <div>
-                  <label className={erpLabel}>বার্তার বিস্তারিত *</label>
-                  <textarea
-                    required
-                    rows={3}
-                    placeholder="পোর্টাল ব্যবহারকারীদের জন্য বার্তা লিখুন..."
-                    value={notifForm.body}
-                    onChange={(e) => setNotifForm({ ...notifForm, body: e.target.value })}
-                    className={erpTextarea}
-                  />
-                </div>
-                <button type="submit" className={`${erpBtnPrimary} w-full`}>
-                  নোটিফিকেশন প্রেরণ করুন
-                </button>
-              </form>
-            </SectionCard>
+            <div className="space-y-6">
+              <SectionCard
+                title="পোর্টাল নোটিফিকেশন পাঠান (Broadcast)"
+                subtitle="শিক্ষার্থী, অভিভাবক বা শিক্ষক পোর্টালে সরাসরি নোটিফিকেশন প্রেরণ করুন"
+                actions={<Bell className="w-4 h-4 text-[#15803D]" />}
+              >
+                <form onSubmit={handleSendNotification} className="space-y-3">
+                  <div>
+                    <label className={erpLabel}>প্রাপক পোর্টাল *</label>
+                    <select
+                      value={notifForm.target_role}
+                      onChange={(e: any) => setNotifForm({ ...notifForm, target_role: e.target.value })}
+                      className={`${erpSelect} w-full`}
+                    >
+                      <option value="all">সকল ব্যবহারকারী (All Portals)</option>
+                      <option value="student">শুধুমাত্র শিক্ষার্থী (Students)</option>
+                      <option value="guardian">শুধুমাত্র অভিভাবক (Guardians)</option>
+                      <option value="teacher">শুধুমাত্র শিক্ষক (Teachers)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className={erpLabel}>নোটিফিকেশন শিরোনাম *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="শিরোনাম লিখুন..."
+                      value={notifForm.title_bn}
+                      onChange={(e) => setNotifForm({ ...notifForm, title_bn: e.target.value })}
+                      className={erpInput}
+                    />
+                  </div>
+                  <div>
+                    <label className={erpLabel}>বার্তার বিস্তারিত *</label>
+                    <textarea
+                      required
+                      rows={3}
+                      placeholder="পোর্টাল ব্যবহারকারীদের জন্য বার্তা লিখুন..."
+                      value={notifForm.body}
+                      onChange={(e) => setNotifForm({ ...notifForm, body: e.target.value })}
+                      className={erpTextarea}
+                    />
+                  </div>
+                  <button type="submit" className={`${erpBtnPrimary} w-full`}>
+                    নোটিফিকেশন প্রেরণ করুন
+                  </button>
+                </form>
+              </SectionCard>
+
+              <AdminSmsQueuePanel onToast={onToast} />
+            </div>
           )}
 
           {showAudit && (
@@ -745,6 +761,13 @@ export function AdminErpOperationsTab({
             </div>
           </div>
         </div>
+      )}
+      {printingCert && (
+        <CertificatePrintModal
+          certificate={printingCert}
+          student={students.find((s) => s.id === printingCert.student_id) || null}
+          onClose={() => setPrintingCert(null)}
+        />
       )}
     </div>
   );

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo } from 'react';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   Award,
@@ -12,6 +13,7 @@ import {
   ClipboardCheck,
   FileSpreadsheet,
   History,
+  KeyRound,
   LayoutDashboard,
   TrendingUp,
   User,
@@ -185,6 +187,9 @@ function TeacherShellFrame({ children }: { children: React.ReactNode }) {
     };
   }, [openExamCount]);
 
+  const mustChangePassword = Boolean(session?.user?.user_metadata?.must_change_password);
+  const showPasswordBanner = mustChangePassword && pathname !== '/teacher-portal/profile';
+
   return (
     <ErpShell
       portalName="টিচার পোর্টাল"
@@ -207,6 +212,26 @@ function TeacherShellFrame({ children }: { children: React.ReactNode }) {
       notifications={shellNotifications}
       toastMessage={toast}
     >
+      {showPasswordBanner && (
+        <div className="mb-5 p-3.5 sm:p-4 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="flex items-start gap-2.5 text-[#92400E]">
+            <KeyRound className="w-4 h-4 shrink-0 mt-0.5 text-[#D97706]" />
+            <div>
+              <div className="font-bold">আপনি অস্থায়ী পাসওয়ার্ড দিয়ে লগইন করেছেন</div>
+              <p className="mt-0.5 leading-relaxed">
+                নিরাপত্তার জন্য এখনই প্রোফাইলে গিয়ে নিজের পছন্দমতো নতুন পাসওয়ার্ড সেট করুন।
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/teacher-portal/profile#change-password"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#D97706] hover:bg-[#B45309] text-white font-semibold whitespace-nowrap shrink-0 transition-colors"
+          >
+            <KeyRound className="w-3.5 h-3.5" />
+            <span>পাসওয়ার্ড পরিবর্তন করুন</span>
+          </Link>
+        </div>
+      )}
       {children}
     </ErpShell>
   );

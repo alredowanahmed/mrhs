@@ -57,51 +57,78 @@ export interface PortalSession {
   accessToken: string | null;
 }
 
+async function withTimeout<T>(promise: PromiseLike<T>, ms: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      Promise.resolve(promise),
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), ms);
+      }),
+    ]);
+  } catch {
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 /**
  * Resolves the currently signed-in Supabase user and validates any ERP/SIS Portal role.
+ * Never throws or hangs indefinitely on stale tokens, iframe lock contention, or slow networks.
  */
 export async function getCurrentPortalSession(): Promise<PortalSession | null> {
   if (!isSupabaseConfigured) return null;
 
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
+  try {
+    const sessionRes = await withTimeout(supabase.auth.getSession(), 4000);
+    const localSession = sessionRes?.data?.session ?? null;
+    if (!localSession?.access_token) {
+      return null;
+    }
 
-  if (userError || !user) {
-    return null;
-  }
+    const userRes = await withTimeout(
+      supabase.auth.getUser(localSession.access_token),
+      5000
+    );
+    const user = userRes?.data?.user ?? null;
+    if (userRes?.error || !user) {
+      return null;
+    }
 
-  const { data: sessionData } = await supabase.auth.getSession();
-  const accessToken = sessionData?.session?.access_token || null;
+    const accessToken = localSession.access_token || null;
 
-  const { data: roleRows, error: roleError } = await (supabase.from('user_roles') as any)
-    .select('role')
-    .eq('user_id', user.id);
+    const rolesRes = await withTimeout<{ data: Array<{ role?: string }> | null; error: unknown }>(
+      (supabase.from('user_roles') as any).select('role').eq('user_id', user.id),
+      5000
+    );
 
-  const foundRoles = new Set<PortalRole>();
-  if (!roleError && Array.isArray(roleRows)) {
-    for (const r of roleRows) {
-      if (isAllowedPortalRole(r?.role)) {
-        foundRoles.add(r.role);
+    const foundRoles = new Set<PortalRole>();
+    if (rolesRes && !rolesRes.error && Array.isArray(rolesRes.data)) {
+      for (const r of rolesRes.data) {
+        if (isAllowedPortalRole(r?.role)) {
+          foundRoles.add(r.role);
+        }
       }
     }
+
+    const metaRole = user.app_metadata?.role;
+    if (isAllowedPortalRole(metaRole)) {
+      foundRoles.add(metaRole);
+    }
+
+    const roles = PORTAL_ROLE_PRIORITY.filter((r) => foundRoles.has(r));
+    if (roles.length === 0) return null;
+
+    return {
+      user,
+      role: roles[0],
+      roles,
+      accessToken,
+    };
+  } catch {
+    return null;
   }
-
-  const metaRole = user.app_metadata?.role;
-  if (isAllowedPortalRole(metaRole)) {
-    foundRoles.add(metaRole);
-  }
-
-  const roles = PORTAL_ROLE_PRIORITY.filter((r) => foundRoles.has(r));
-  if (roles.length === 0) return null;
-
-  return {
-    user,
-    role: roles[0],
-    roles,
-    accessToken,
-  };
 }
 
 /**
@@ -127,7 +154,11 @@ export function hasFullCmsAccess(role: CmsRole | null | undefined): boolean {
 
 export async function getAuthHeaders(): Promise<Record<string, string>> {
   if (!isSupabaseConfigured) return {};
-  const { data } = await supabase.auth.getSession();
-  const token = data?.session?.access_token;
-  return token ? { Authorization: `Bearer ${token}` } : {};
+  try {
+    const res = await withTimeout(supabase.auth.getSession(), 3000);
+    const token = res?.data?.session?.access_token;
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  } catch {
+    return {};
+  }
 }

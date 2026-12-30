@@ -134,6 +134,11 @@ export interface SchoolSettingsRecord {
   upay_account_type?: 'merchant' | 'personal' | 'agent' | null;
   rocket_number?: string | null;
   rocket_account_type?: 'merchant' | 'personal' | 'agent' | null;
+  banglaqr_enabled?: boolean | null;
+  banglaqr_merchant_name?: string | null;
+  banglaqr_bank_name?: string | null;
+  banglaqr_payload?: string | null;
+  banglaqr_image_url?: string | null;
   payment_instructions_bn?: string | null;
   updated_at?: string;
 }
@@ -492,38 +497,21 @@ export async function upsertSchoolSettings(
     updated_at: new Date().toISOString(),
   };
 
-  const baseMfsPayload: Record<string, any> = {
+  const feeSettingsPayload: Record<string, any> = {
     ...corePayload,
     admission_fee_enabled: Boolean(settings.admission_fee_enabled),
     admission_fee_amount: Number(settings.admission_fee_amount) > 0 ? Number(settings.admission_fee_amount) : 0,
-    bkash_number: settings.bkash_number?.trim() || null,
-    bkash_account_type: settings.bkash_account_type || 'merchant',
-    nagad_number: settings.nagad_number?.trim() || null,
-    nagad_account_type: settings.nagad_account_type || 'merchant',
     payment_instructions_bn: settings.payment_instructions_bn?.trim() || null,
   };
 
-  const extendedPayload: Record<string, any> = {
-    ...baseMfsPayload,
-    upay_number: settings.upay_number?.trim() || null,
-    upay_account_type: settings.upay_account_type || 'merchant',
-    rocket_number: settings.rocket_number?.trim() || null,
-    rocket_account_type: settings.rocket_account_type || 'merchant',
-  };
-
   let { data, error } = await (supabase.from('school_settings') as any)
-    .upsert(extendedPayload, { onConflict: 'id' })
+    .upsert(feeSettingsPayload, { onConflict: 'id' })
     .select()
     .single();
 
-  if (
-    error &&
-    (error.code === 'PGRST204' || error.code === '42703') &&
-    !extendedPayload.upay_number &&
-    !extendedPayload.rocket_number
-  ) {
+  if (error && (error.code === 'PGRST204' || error.code === '42703')) {
     const fallbackRes = await (supabase.from('school_settings') as any)
-      .upsert(baseMfsPayload, { onConflict: 'id' })
+      .upsert(corePayload, { onConflict: 'id' })
       .select()
       .single();
     data = fallbackRes.data;
@@ -531,11 +519,6 @@ export async function upsertSchoolSettings(
   }
 
   if (error) {
-    if (error.code === 'PGRST204' || error.code === '42703') {
-      throw new Error(
-        'বিকাশ/নগদ/উপায়/রকেট ও ভর্তি ফি কলাম সংরক্ষণের আগে Supabase SQL Editor-এ 016_admission_mfs_payments.sql ও 017_shifts_upay_rocket_and_fee_updates.sql মাইগ্রেশন রান করুন।'
-      );
-    }
     throw new Error(error.message || 'Failed to save school settings');
   }
 

@@ -117,3 +117,15 @@ All three authenticated portals (**Admin Dashboard**, **Teacher Portal**, **Stud
   - Scrollable content canvas (`max-w-[1440px]`) with dynamic breadcrumbs, `PageHeader`, `ErpFilterTabs`, `ErpTrendChart`, and `ErpDonutChart` pure-SVG analytics.
   - Mobile off-canvas left drawer plus a 4-slot thumb-zone bottom navigation bar (`lg:hidden`) with `>= 44px` touch hitboxes (`min-h-[44px]` inputs/buttons and mobile card layouts for marks entry, attendance, and admissions) ensuring senior faculty usability with zero horizontal overflow.
 
+---
+
+## 9. A4 Print Layout & Typography System (`src/app/globals.css`)
+
+All official printable documents enforce exact color fidelity (`print-color-adjust: exact`), unclipped modal flow (`print-modal-root`, `print-modal-panel`), repeating table headers (`thead { display: table-header-group; }`), and non-splitting blocks (`break-inside: avoid`):
+
+| Document Type | Print Class / Named `@page` | Orientation & Margins | Key Features |
+|---|---|---|---|
+| **Marksheets** (`MarksheetModal.tsx`, `/results`) | `.print-marksheet` (`mrhs-a4-portrait`) | A4 Portrait (`9mm 10mm`) | Double navy border, crest watermark, compact `8.5pt` `tabular-nums` marks table, grading scale strip, non-splitting 3-signatory footer |
+| **Cumulative Transcript** (`StudentTranscriptModal.tsx`) | `.print-transcript` (`mrhs-a4-portrait`) | A4 Portrait (`9mm 10mm`) | Repeating table header across multi-page exam history, row `break-inside: avoid`, grading legend, non-splitting signatures |
+| **Tabulation & Exam Reports** (`AdminExamReportsPanel.tsx`) | `.print-report-landscape` (`mrhs-a4-landscape`) / `.print-transcript` | A4 Landscape (`8mm 9mm`) for tabulation; Portrait for merit/class sheets | Compact cell padding (`.print-table-compact`), repeating subject code headers, clean multi-page pagination |
+| **Digital Certificates** (`CertificatePrintModal.tsx`) | `.print-certificate` (`mrhs-a4-certificate`) | A4 Portrait (`8mm`, single sheet) | Ornate navy double border + gold inner hairline, serif English contrast wording, bilingual body for all 5 certificate types, revoked stamp overlay, real `QrCodeSvg` verification block |

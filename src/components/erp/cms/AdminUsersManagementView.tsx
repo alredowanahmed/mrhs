@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { KeyRound, Plus, RefreshCw, ShieldCheck, UserCheck, X } from 'lucide-react';
+import { Check, Copy, KeyRound, Plus, RefreshCw, ShieldCheck, UserCheck, X } from 'lucide-react';
 import { getAuthHeaders, PORTAL_ROLE_LABELS, type PortalRole } from '@/lib/supabase/auth';
 import { useAdminPortal } from '../AdminPortalContext';
 import {
@@ -51,6 +51,45 @@ export function AdminUsersManagementView() {
     phone: '',
     role: 'teacher' as PortalRole,
   });
+  const [createdSlip, setCreatedSlip] = useState<{
+    fullName: string;
+    email: string;
+    password: string;
+    role: PortalRole;
+  } | null>(null);
+  const [copiedSlip, setCopiedSlip] = useState(false);
+
+  const generateTempPassword = () => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+    const arr = new Uint8Array(10);
+    if (typeof window !== 'undefined' && window.crypto) {
+      window.crypto.getRandomValues(arr);
+    } else {
+      for (let i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 256);
+    }
+    const pwd = Array.from(arr, (b) => chars[b % chars.length]).join('') + '@1';
+    setForm((p) => ({ ...p, password: pwd }));
+  };
+
+  const handleCopySlip = () => {
+    if (!createdSlip) return;
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const slipText = [
+      'মদনপুর রহমানিয়া উচ্চ বিদ্যালয় — পোর্টাল লগইন তথ্য',
+      `নাম: ${createdSlip.fullName}`,
+      `লগইন লিংক: ${origin}/portal/login`,
+      `ইমেইল: ${createdSlip.email}`,
+      `অস্থায়ী পাসওয়ার্ড: ${createdSlip.password}`,
+      '(প্রথম লগইনের পর প্রোফাইল থেকে নিজের নতুন পাসওয়ার্ড সেট করুন।)',
+    ].join('\n');
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(slipText).then(() => {
+        setCopiedSlip(true);
+        showToast('লগইন তথ্য কপি হয়েছে — এখন WhatsApp বা SMS-এ পাঠিয়ে দিন।');
+        setTimeout(() => setCopiedSlip(false), 2500);
+      });
+    }
+  };
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -114,6 +153,13 @@ export function AdminUsersManagementView() {
       if (!res.ok) throw new Error(json.error || 'Account provisioning failed');
 
       showToast(`নতুন ${form.role} অ্যাকাউন্ট (${json.email}) তৈরি হয়েছে`);
+      setCreatedSlip({
+        fullName: form.fullName,
+        email: json.email || form.email,
+        password: form.password,
+        role: form.role,
+      });
+      setCopiedSlip(false);
       setIsModalOpen(false);
       setForm({ fullName: '', email: '', password: '', phone: '', role: 'teacher' });
       await loadUsers();
@@ -153,6 +199,49 @@ export function AdminUsersManagementView() {
         <StatCard label="শিক্ষক অ্যাকাউন্ট" value={teacherCount} icon={UserCheck} />
         <StatCard label="শিক্ষার্থী ও অভিভাবক" value={familyCount} icon={KeyRound} />
       </div>
+
+      {createdSlip && (
+        <div className={`${erpCard} p-4 sm:p-5 bg-[#F0FDF4] border-[#BBF7D0] space-y-3`}>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <div className="text-sm font-bold text-[#15803D]">
+                অ্যাকাউন্ট তৈরি সফল — এখনই লগইন তথ্য কপি করে পাঠান
+              </div>
+              <p className="text-[11px] text-[#166534] mt-0.5">
+                নিরাপত্তার কারণে এই পাসওয়ার্ড ডাটাবেজে বা তালিকায় আবার দেখানো হবে না।
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setCreatedSlip(null)}
+              className="text-[#166534] hover:text-[#14532D] p-1"
+              aria-label="বন্ধ করুন"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs font-mono bg-white border border-[#BBF7D0] rounded-xl p-3">
+            <div className="truncate">
+              <span className="text-[#64748B] font-sans block text-[10px]">নাম</span>
+              <span className="font-sans font-semibold text-[#172033]">{createdSlip.fullName}</span>
+            </div>
+            <div className="truncate">
+              <span className="text-[#64748B] font-sans block text-[10px]">ইমেইল</span>
+              <span className="text-[#172033]">{createdSlip.email}</span>
+            </div>
+            <div className="truncate">
+              <span className="text-[#64748B] font-sans block text-[10px]">অস্থায়ী পাসওয়ার্ড</span>
+              <span className="font-bold text-[#15803D]">{createdSlip.password}</span>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={handleCopySlip} className={erpBtnPrimary}>
+              {copiedSlip ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+              <span>{copiedSlip ? 'কপি হয়েছে' : 'লগইন তথ্য কপি করুন (WhatsApp/SMS)'}</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className={`${erpCard} p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3`}>
         <div className="text-xs text-[#64748B]">
@@ -259,14 +348,24 @@ export function AdminUsersManagementView() {
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className={erpLabel}>পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর) *</label>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className="text-[11px] font-semibold text-[#334155]">পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর) *</label>
+                    <button
+                      type="button"
+                      onClick={generateTempPassword}
+                      className="text-[11px] font-semibold text-[#15803D] hover:underline cursor-pointer"
+                    >
+                      অটো-তৈরি
+                    </button>
+                  </div>
                   <input
-                    type="password"
+                    type="text"
                     required
                     minLength={8}
                     value={form.password}
                     onChange={(e) => setForm({ ...form, password: e.target.value })}
-                    className={erpInput}
+                    className={`${erpInput} font-mono`}
+                    placeholder="অটো-তৈরি বা লিখুন"
                   />
                 </div>
                 <div>

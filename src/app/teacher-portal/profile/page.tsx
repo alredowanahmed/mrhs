@@ -7,9 +7,12 @@ import { PORTAL_ROLE_LABELS } from '@/lib/supabase/auth';
 import { useTeacherPortal } from '@/components/erp/TeacherPortalContext';
 import { PageHeader, SectionCard, StatusBadge } from '@/components/erp/ui/ErpPrimitives';
 import { erpCard } from '@/components/erp/ui/erp-styles';
+import { ChangePasswordCard } from '@/components/erp/ChangePasswordCard';
 
 export default function TeacherProfilePage() {
-  const { session, teacherProfile, assignments, classes, subjects } = useTeacherPortal();
+  const { session, teacherProfile, assignments, classes, subjects, reloadTeacherData } =
+    useTeacherPortal();
+  const mustChangePassword = Boolean(session?.user?.user_metadata?.must_change_password);
 
   const distinctClasses = Array.from(
     new Set(assignments.map((a) => classes.find((c) => c.id === a.class_id)?.name_bn).filter(Boolean))
@@ -112,6 +115,13 @@ export default function TeacherProfilePage() {
           </div>
         </SectionCard>
       </div>
+
+      <ChangePasswordCard
+        mustChangePassword={mustChangePassword}
+        onSuccess={() => {
+          void reloadTeacherData();
+        }}
+      />
     </div>
   );
 }

@@ -5,6 +5,8 @@ import { Banknote, CheckCircle2, Plus, Printer, Receipt, RefreshCw, Trash2, X } 
 import { supabase } from '@/lib/supabase/client';
 import { getAuthHeaders } from '@/lib/supabase/auth';
 import { DigitalReceiptModal } from './DigitalReceiptModal';
+import { AdminBanglaQrPanel } from './AdminBanglaQrPanel';
+import { AdminBanglaQrPendingPanel } from './AdminBanglaQrPendingPanel';
 import {
   erpBtnDanger,
   erpBtnPrimary,
@@ -596,7 +598,10 @@ export function AdminErpFeesTab({ onToast, view, viewMode }: AdminErpFeesTabProp
       )}
 
       {showPayments && (
-        <div className={`${erpCard} p-5 space-y-3`}>
+        <div className="space-y-6">
+          <AdminBanglaQrPanel onToast={onToast} />
+          <AdminBanglaQrPendingPanel onToast={onToast} onRefreshFees={loadFees} />
+          <div className={`${erpCard} p-5 space-y-3`}>
           <h3 className="text-sm font-bold text-[#172033]">
             পেমেন্ট লেনদেন ইতিহাস ({transactions.length} টি)
           </h3>
@@ -657,6 +662,7 @@ export function AdminErpFeesTab({ onToast, view, viewMode }: AdminErpFeesTabProp
               </tbody>
             </table>
           </div>
+        </div>
         </div>
       )}
 

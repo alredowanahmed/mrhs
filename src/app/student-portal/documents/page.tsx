@@ -1,9 +1,10 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
-import { ExternalLink, FileBadge2, FolderOpen, Lock } from 'lucide-react';
+import { ExternalLink, FileBadge2, FolderOpen, Lock, Printer } from 'lucide-react';
 import { useStudentPortal } from '@/components/erp/StudentPortalContext';
+import { CertificatePrintModal } from '@/components/erp/CertificatePrintModal';
 import {
   EmptyState,
   PageHeader,
@@ -11,10 +12,12 @@ import {
   StatusBadge,
   getSemanticTone,
 } from '@/components/erp/ui/ErpPrimitives';
-import { erpBtnSecondary, erpSubCard } from '@/components/erp/ui/erp-styles';
+import { erpBtnPrimary, erpBtnSecondary, erpSubCard } from '@/components/erp/ui/erp-styles';
+import type { StudentCertificate } from '@/types/erp';
 
 export default function StudentDocumentsPage() {
   const { activeStudent, studentCertificates, myAdmissions, handleOpenSignedDocument } = useStudentPortal();
+  const [printingCert, setPrintingCert] = useState<StudentCertificate | null>(null);
 
   return (
     <div className="space-y-5">
@@ -34,8 +37,8 @@ export default function StudentDocumentsPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {studentCertificates.map((cert) => (
               <div key={cert.id} className={`${erpSubCard} p-3.5 text-xs flex items-center justify-between gap-3`}>
-                <div>
-                  <div className="flex items-center gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-mono font-bold text-[#15803D] tabular-nums">{cert.certificate_no}</span>
                     <StatusBadge tone={getSemanticTone(cert.status)}>{cert.status}</StatusBadge>
                   </div>
@@ -44,14 +47,24 @@ export default function StudentDocumentsPage() {
                     ইস্যুর তারিখ: {cert.issue_date}
                   </div>
                 </div>
-                <Link
-                  href={`/verify?code=${encodeURIComponent(cert.verification_code)}`}
-                  target="_blank"
-                  className={erpBtnSecondary}
-                >
-                  <ExternalLink className="w-3.5 h-3.5 text-[#15803D]" />
-                  <span>যাচাই</span>
-                </Link>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setPrintingCert(cert)}
+                    className={`${erpBtnPrimary} !min-h-[34px] !px-3 !py-1.5 !text-[11px]`}
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>প্রিন্ট / PDF</span>
+                  </button>
+                  <Link
+                    href={`/verify?code=${encodeURIComponent(cert.verification_code)}`}
+                    target="_blank"
+                    className={`${erpBtnSecondary} !min-h-[34px] !px-2.5 !py-1.5 !text-[11px]`}
+                  >
+                    <ExternalLink className="w-3.5 h-3.5 text-[#15803D]" />
+                    <span>যাচাই</span>
+                  </Link>
+                </div>
               </div>
             ))}
           </div>
@@ -115,6 +128,14 @@ export default function StudentDocumentsPage() {
           </div>
         )}
       </SectionCard>
+
+      {printingCert && (
+        <CertificatePrintModal
+          certificate={printingCert}
+          student={activeStudent}
+          onClose={() => setPrintingCert(null)}
+        />
+      )}
     </div>
   );
 }

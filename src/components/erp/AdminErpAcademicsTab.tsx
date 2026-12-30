@@ -162,6 +162,11 @@ export function AdminErpAcademicsTab({
     email: '',
     password: '',
   });
+  const [teacherCreatedSlip, setTeacherCreatedSlip] = useState<{
+    name: string;
+    email: string;
+    password: string;
+  } | null>(null);
   const [editingSubject, setEditingSubject] = useState<SubjectItem | null>(null);
   const [editingSection, setEditingSection] = useState<ClassSection | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{
@@ -442,6 +447,36 @@ export function AdminErpAcademicsTab({
     }
   };
 
+  const generateTeacherPassword = () => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+    const arr = new Uint8Array(10);
+    if (typeof window !== 'undefined' && window.crypto) {
+      window.crypto.getRandomValues(arr);
+    } else {
+      for (let i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 256);
+    }
+    const pwd = Array.from(arr, (b) => chars[b % chars.length]).join('') + '@1';
+    setTeacherAuthForm((p) => ({ ...p, password: pwd }));
+  };
+
+  const copyTeacherSlip = () => {
+    if (!teacherCreatedSlip) return;
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const txt = [
+      'মদনপুর রহমানিয়া উচ্চ বিদ্যালয় — টিচার পোর্টাল লগইন তথ্য',
+      `শিক্ষক: ${teacherCreatedSlip.name}`,
+      `লগইন লিংক: ${origin}/portal/login`,
+      `ইমেইল: ${teacherCreatedSlip.email}`,
+      `অস্থায়ী পাসওয়ার্ড: ${teacherCreatedSlip.password}`,
+      '(প্রথম লগইনের পর টিচার পোর্টালের প্রোফাইল থেকে নিজের নতুন পাসওয়ার্ড সেট করুন।)',
+    ].join('\n');
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(txt).then(() =>
+        onToast('শিক্ষকের লগইন তথ্য কপি হয়েছে — WhatsApp বা SMS-এ পাঠান।')
+      );
+    }
+  };
+
   const handleProvisionTeacherLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     const t = teachers.find((x) => x.id === teacherAuthForm.teacherId);
@@ -462,6 +497,11 @@ export function AdminErpAcademicsTab({
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Failed');
+      setTeacherCreatedSlip({
+        name: t.name_bn,
+        email: json.email || teacherAuthForm.email.trim(),
+        password: teacherAuthForm.password,
+      });
       onToast(`${t.name_bn}-এর টিচার পোর্টাল অ্যাকাউন্ট তৈরি হয়েছে।`);
       setTeacherAuthForm((p) => ({ ...p, email: '', password: '' }));
     } catch (err: any) {
@@ -1026,22 +1066,62 @@ export function AdminErpAcademicsTab({
                   }
                   className={erpInput}
                 />
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  placeholder="Password (min 8) *"
-                  value={teacherAuthForm.password}
-                  onChange={(e) =>
-                    setTeacherAuthForm({ ...teacherAuthForm, password: e.target.value })
-                  }
-                  className={erpInput}
-                />
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    required
+                    minLength={8}
+                    placeholder="Password (min 8) *"
+                    value={teacherAuthForm.password}
+                    onChange={(e) =>
+                      setTeacherAuthForm({ ...teacherAuthForm, password: e.target.value })
+                    }
+                    className={`${erpInput} font-mono flex-1`}
+                  />
+                  <button
+                    type="button"
+                    onClick={generateTeacherPassword}
+                    className={`${erpBtnSecondary} px-2.5 shrink-0`}
+                  >
+                    অটো
+                  </button>
+                </div>
               </div>
               <button type="submit" className={`${erpBtnPrimary} w-full`}>
                 টিচার পোর্টাল অ্যাকাউন্ট তৈরি ও লিঙ্ক করুন
               </button>
+              <p className="text-[11px] text-[#64748B]">
+                অ্যাকাউন্ট তৈরির পর সাথে সাথে কপি করার মতো লগইন স্লিপ দেখাবে। ওই অস্থায়ী পাসওয়ার্ড দিয়ে প্রথমবার লগইন করলে শিক্ষককে প্রোফাইল থেকে নিজের নতুন পাসওয়ার্ড সেট করার নির্দেশনা দেখাবে।
+              </p>
             </form>
+
+            {teacherCreatedSlip && (
+              <div className={`${erpSubCard} p-3.5 bg-[#F0FDF4] border-[#BBF7D0] space-y-2 text-xs`}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-[#15803D]">
+                    {teacherCreatedSlip.name} — লগইন স্লিপ (একবারই দেখাবে)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setTeacherCreatedSlip(null)}
+                    className="text-[#166534] text-[11px] font-semibold cursor-pointer"
+                  >
+                    বন্ধ
+                  </button>
+                </div>
+                <div className="font-mono text-[11px] text-[#172033] break-all">
+                  ইমেইল: {teacherCreatedSlip.email} · পাসওয়ার্ড:{' '}
+                  <strong className="text-[#15803D]">{teacherCreatedSlip.password}</strong>
+                </div>
+                <button
+                  type="button"
+                  onClick={copyTeacherSlip}
+                  className={`${erpBtnPrimary} min-h-[34px] px-3 py-1.5`}
+                >
+                  লগইন তথ্য কপি করুন (WhatsApp/SMS)
+                </button>
+              </div>
+            )}
 
             <div className={`${erpSubCard} p-3.5 space-y-2.5`}>
               <div className="font-semibold text-[#172033]">

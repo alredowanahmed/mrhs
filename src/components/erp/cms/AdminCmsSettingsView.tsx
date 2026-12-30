@@ -10,18 +10,19 @@ import {
   Download,
   FileSpreadsheet,
   GraduationCap,
+  QrCode,
   Receipt,
   RefreshCw,
-  Smartphone,
   Upload,
   Users,
   Wallet,
 } from 'lucide-react';
+import Link from 'next/link';
 import { supabase } from '@/lib/supabase/client';
 import { resolveStorageUrl } from '@/lib/supabase/storage';
 import { downloadRecordsAsCsv } from '@/lib/erp/backup-export';
 import { useAdminPortal } from '../AdminPortalContext';
-import { erpBtnPrimary, erpBtnSecondary, erpCard, erpInput, erpLabel, erpSelect, erpSubCard, erpTextarea } from '../ui/erp-styles';
+import { erpBtnPrimary, erpBtnSecondary, erpCard, erpInput, erpLabel, erpSubCard, erpTextarea } from '../ui/erp-styles';
 import { PageHeader } from '../ui/ErpPrimitives';
 
 export function AdminCmsSettingsView() {
@@ -232,7 +233,7 @@ export function AdminCmsSettingsView() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E2E8F0] pb-3">
               <div className="flex items-center gap-2 text-sm font-bold text-[#172033]">
                 <Wallet className="w-4 h-4 text-[#15803D]" />
-                <span>ভর্তি আবেদন ফি ও অনলাইন পেমেন্ট (বিকাশ / নগদ / উপায় / রকেট) সেটিংস</span>
+                <span>ভর্তি আবেদন ফি ও বাংলা কিউআর (BanglaQR) সেটিংস</span>
               </div>
               <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-[#172033] select-none">
                 <input
@@ -246,173 +247,40 @@ export function AdminCmsSettingsView() {
                   }
                   className="w-4 h-4 rounded border-[#CBD5E1] text-[#15803D] focus:ring-[#15803D]"
                 />
-                <span>অনলাইন ফর্মে বিকাশ / নগদ / উপায় / রকেট পেমেন্ট অপশন চালু রাখুন</span>
+                <span>ভর্তি ফর্মে অনলাইন ফি নির্দেশনা দেখান</span>
               </label>
             </div>
 
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+              <div className="max-w-xs w-full">
+                <label className={erpLabel}>আবেদন ফি-র পরিমাণ (টাকা / BDT)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={50000}
+                  value={schoolSettingsForm.admission_fee_amount ?? 0}
+                  onChange={(e) =>
+                    setSchoolSettingsForm({
+                      ...schoolSettingsForm,
+                      admission_fee_amount: Number(e.target.value) || 0,
+                    })
+                  }
+                  placeholder="যেমন: 200"
+                  className={`${erpInput} font-mono tabular-nums`}
+                />
+              </div>
+              <Link
+                href="/admin/dashboard/payments"
+                className={`${erpBtnSecondary} inline-flex items-center gap-2 shrink-0`}
+              >
+                <QrCode className="w-4 h-4 text-[#15803D]" />
+                <span>BanglaQR কোড সেটআপ করুন</span>
+              </Link>
+            </div>
+
             <p className="text-[11px] text-[#64748B] leading-relaxed">
-              এখানে দেওয়া বিকাশ, নগদ, উপায় এবং রকেট নম্বর পাবলিক অনলাইন ভর্তি ফর্মে প্রদর্শিত হবে। যেসব মাধ্যমের নম্বর খালি থাকবে, সেগুলো ফর্মে দেখাবে না। আবেদনকারীরা চাইলে অনলাইনে পেমেন্ট করে TrxID দিতে পারবেন, অথবা &ldquo;স্কুল অফিসে পরিশোধ&rdquo; অপশন বেছে নিতে পারবেন।
+              এখন শুধুমাত্র <strong>বাংলা কিউআর (BanglaQR)</strong> এবং স্কুল কাউন্টারে নগদ পেমেন্ট চালু রাখা হয়েছে। আলাদা বিকাশ/নগদ/উপায়/রকেট নম্বর দেওয়ার প্রয়োজন নেই।
             </p>
-
-            <div className="max-w-xs">
-              <label className={erpLabel}>আবেদন ফি-র পরিমাণ (টাকা / BDT)</label>
-              <input
-                type="number"
-                min={0}
-                max={50000}
-                value={schoolSettingsForm.admission_fee_amount ?? 0}
-                onChange={(e) =>
-                  setSchoolSettingsForm({
-                    ...schoolSettingsForm,
-                    admission_fee_amount: Number(e.target.value) || 0,
-                  })
-                }
-                placeholder="যেমন: 200"
-                className={`${erpInput} font-mono tabular-nums`}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <label className={erpLabel}>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Smartphone className="w-3.5 h-3.5 text-pink-600" />
-                    <span>বিকাশ (bKash) নম্বর</span>
-                  </span>
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="tel"
-                    inputMode="tel"
-                    value={schoolSettingsForm.bkash_number || ''}
-                    onChange={(e) =>
-                      setSchoolSettingsForm({ ...schoolSettingsForm, bkash_number: e.target.value })
-                    }
-                    placeholder="01XXXXXXXXX"
-                    className={`flex-1 ${erpInput} font-mono tabular-nums`}
-                  />
-                  <select
-                    value={schoolSettingsForm.bkash_account_type || 'merchant'}
-                    onChange={(e) =>
-                      setSchoolSettingsForm({
-                        ...schoolSettingsForm,
-                        bkash_account_type: e.target.value as 'merchant' | 'personal' | 'agent',
-                      })
-                    }
-                    className={`${erpSelect} w-28`}
-                  >
-                    <option value="merchant">Merchant</option>
-                    <option value="personal">Personal</option>
-                    <option value="agent">Agent</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <label className={erpLabel}>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Smartphone className="w-3.5 h-3.5 text-orange-600" />
-                    <span>নগদ (Nagad) নম্বর</span>
-                  </span>
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="tel"
-                    inputMode="tel"
-                    value={schoolSettingsForm.nagad_number || ''}
-                    onChange={(e) =>
-                      setSchoolSettingsForm({ ...schoolSettingsForm, nagad_number: e.target.value })
-                    }
-                    placeholder="01XXXXXXXXX"
-                    className={`flex-1 ${erpInput} font-mono tabular-nums`}
-                  />
-                  <select
-                    value={schoolSettingsForm.nagad_account_type || 'merchant'}
-                    onChange={(e) =>
-                      setSchoolSettingsForm({
-                        ...schoolSettingsForm,
-                        nagad_account_type: e.target.value as 'merchant' | 'personal' | 'agent',
-                      })
-                    }
-                    className={`${erpSelect} w-28`}
-                  >
-                    <option value="merchant">Merchant</option>
-                    <option value="personal">Personal</option>
-                    <option value="agent">Agent</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <label className={erpLabel}>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Smartphone className="w-3.5 h-3.5 text-blue-600" />
-                    <span>উপায় (Upay) নম্বর</span>
-                  </span>
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="tel"
-                    inputMode="tel"
-                    value={schoolSettingsForm.upay_number || ''}
-                    onChange={(e) =>
-                      setSchoolSettingsForm({ ...schoolSettingsForm, upay_number: e.target.value })
-                    }
-                    placeholder="01XXXXXXXXX"
-                    className={`flex-1 ${erpInput} font-mono tabular-nums`}
-                  />
-                  <select
-                    value={schoolSettingsForm.upay_account_type || 'merchant'}
-                    onChange={(e) =>
-                      setSchoolSettingsForm({
-                        ...schoolSettingsForm,
-                        upay_account_type: e.target.value as 'merchant' | 'personal' | 'agent',
-                      })
-                    }
-                    className={`${erpSelect} w-28`}
-                  >
-                    <option value="merchant">Merchant</option>
-                    <option value="personal">Personal</option>
-                    <option value="agent">Agent</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <label className={erpLabel}>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Smartphone className="w-3.5 h-3.5 text-purple-600" />
-                    <span>রকেট (Rocket) নম্বর</span>
-                  </span>
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="tel"
-                    inputMode="tel"
-                    value={schoolSettingsForm.rocket_number || ''}
-                    onChange={(e) =>
-                      setSchoolSettingsForm({ ...schoolSettingsForm, rocket_number: e.target.value })
-                    }
-                    placeholder="01XXXXXXXXX / 12-digit"
-                    className={`flex-1 ${erpInput} font-mono tabular-nums`}
-                  />
-                  <select
-                    value={schoolSettingsForm.rocket_account_type || 'merchant'}
-                    onChange={(e) =>
-                      setSchoolSettingsForm({
-                        ...schoolSettingsForm,
-                        rocket_account_type: e.target.value as 'merchant' | 'personal' | 'agent',
-                      })
-                    }
-                    className={`${erpSelect} w-28`}
-                  >
-                    <option value="merchant">Merchant</option>
-                    <option value="personal">Personal</option>
-                    <option value="agent">Agent</option>
-                  </select>
-                </div>
-              </div>
-            </div>
 
             <div>
               <label className={erpLabel}>অভিভাবকদের জন্য পেমেন্ট নির্দেশনা (ঐচ্ছিক)</label>

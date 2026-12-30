@@ -72,11 +72,12 @@ The application uses Supabase PostgreSQL & Supabase Storage as the single source
 - **Unified Portal Path**: `/portal/login` → `/admin/dashboard` | `/teacher-portal` | `/student-portal`
 - **Password Reset Path**: `/auth/reset-password` (triggered via rate-limited `POST /api/auth/forgot-password` using `getTrustedAppUrl(req)`).
 - **Method**: Server-mediated login via `POST /api/auth/login` (`src/app/api/auth/login/route.ts`) with dual IP + identifier sliding-window rate limiting, setting `HttpOnly`, `SameSite=Lax`, and production `Secure` SSR auth cookies (`src/lib/supabase/server.ts`), paired with `POST /api/auth/logout`. Also supports Permanent Student ID `MRHS-YYYY-NNNN` (normalized to `${studentCode.toLowerCase()}@student.mrhs.edu.bd`). On Admin Admission Approval (`POST /api/erp/admissions/approve`), Admins can optionally trigger `autoGenerateCredentials` to provision the Student Auth account server-side using `crypto.randomBytes` and `SUPABASE_SERVICE_ROLE_KEY`.
-- **CSRF, Headers & XSS Sanitization**: `src/middleware.ts` enforces same-origin validation (`src/lib/security/csrf.ts`) on all state-changing `/api/*` endpoints (except gateway IPN webhook `/api/payments/ipn`), `next.config.ts` sets `Strict-Transport-Security`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, and disables `poweredByHeader` & `productionBrowserSourceMaps`. All dynamic external URLs and file links pass through `sanitizeHttpUrl` / `sanitizeMediaUrl` (`src/lib/security/safe-url.ts`), and `safeErrorMessage` hides raw server/database error messages in production.
+- **CSRF, Headers & XSS Sanitization**: `src/middleware.ts` enforces same-origin validation (`src/lib/security/csrf.ts`) on all state-changing `/api/*` endpoints (except secret-verified webhooks `/api/payments/ipn` and `/api/payments/sms-webhook`), `next.config.ts` sets `Strict-Transport-Security`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, and disables `poweredByHeader` & `productionBrowserSourceMaps`. All dynamic external URLs and file links pass through `sanitizeHttpUrl` / `sanitizeMediaUrl` (`src/lib/security/safe-url.ts`), and `safeErrorMessage` hides raw server/database error messages in production.
 - **Role Verification & Signed Document Binding**: `getCurrentCmsSession()` / `getCurrentPortalSession()` verifies authenticated users against `public.user_roles`, while backend API routes enforce `verifyServerAuth(req, allowedRoles)` (`src/lib/supabase/server-auth.ts`) — including `POST /api/revalidate` (`ADMIN_ROLES`). `POST /api/erp/documents/signed-url` verifies both caller ownership/teacher assignment AND confirms the requested file reference is actually linked to that `studentId` or `admissionId`.
 - **Rate Limiting, Upload Validation & Audit Logging**: Public submission and lookup routes (`/api/contact`, `/api/admissions/submit`, `/api/admissions/lookup`, `/api/verify/[code]`, `/api/results/search`) enforce Zod validation and IP rate limiting (`src/lib/security/rate-limit.ts`). Document and photo uploads (`/api/admissions/upload-doc`, `/api/faculty-update/upload-photo`, `src/lib/supabase/storage.ts`) validate binary magic bytes (`src/lib/security/file-validation.ts`) and reject SVG uploads. ERP mutations record tamper-evident `audit_logs` (`src/lib/erp/audit.ts`), while exam/result actions write append-only `result_audit_logs` (`src/lib/erp/exam-helpers.ts`).
 - **Server-Side Result Calculation & Access Guards**: Exam configuration (`/api/erp/exams`), grading scales (`/api/erp/exams/grading-scales`), teacher-guarded marks entry (`/api/erp/exams/marks`), approval/publishing/reopening/correction (`/api/erp/exams/calculate`), and tabulation/merit reports (`/api/erp/exams/reports`) execute all GPA, component-pass, optional bonus, rounding, and merit tie-breaking calculations exclusively on the server (`src/lib/erp/grading.ts`) without trusting client totals.
-- **Server-Side Payment Verification**: `/api/payments/init` computes authoritative due balances from `fee_invoices`, `/api/payments/ipn` verifies SSLCommerz Validator API or HMAC using atomic transition checks (`neq('status', 'verified_paid')`) before marking invoices paid, and `/api/payments/verify` enforces owner/admission ownership checks on `GET` and admin-only bank counter receipts on `POST`. For online admission fees, `/api/admissions/submit` and `/api/admissions/submit-payment` resolve authoritative fee amounts from `school_settings` on the server.
+- **Server-Side Payment Verification (SSLCommerz Optional + Direct MFS SMS Auto-Verify)**: `/api/payments/init` computes authoritative due balances from `fee_invoices`, `/api/payments/ipn` verifies SSLCommerz Validator API or HMAC using atomic transition checks (`neq('status', 'verified_paid')`) before marking invoices paid, and `/api/payments/verify` enforces owner/admission ownership checks on `GET` and admin-only bank counter receipts on `POST`. For SSLCommerz-free bKash/Nagad/Upay/Rocket payments, `/api/payments/sms-webhook` authenticates via constant-time `SMS_WEBHOOK_SECRET`, logs to `incoming_mfs_sms`, and atomically settles matching pending `student_admissions` and `payment_transactions` (forward and reverse order via `/api/payments/mfs/submit`, `/api/admissions/submit`, and `/api/admissions/submit-payment`), backed by Admin log/manual controls at `/api/erp/payments/mfs-logs`.
+- **In-App Alerts, SMS-Ready Queue & Guardian Notes**: `/api/erp/alerts/send`, `/api/erp/alerts/queue` (with formula-safe CSV export), and `/api/erp/guardian-notes` automate alerts across absence, published results, due fee reminders, homework/notices, and teacher notes, with optional server-only webhook dispatch when `SMS_GATEWAY_WEBHOOK_URL` is configured.
 
 ---
 
@@ -94,6 +95,16 @@ All variables are declared in `.env.example`. **Never commit actual secret value
 | `SSLCZ_STORE_PASSWORD` | Server Only | Optional (Payments) | SSLCommerz Merchant Store Password |
 | `SSLCZ_IS_SANDBOX` | Server Only | Optional (Payments) | `'true'` for SSLCommerz sandbox mode, `'false'` for production |
 | `PAYMENT_WEBHOOK_SECRET` | Server Only | Optional (Payments) | HMAC secret verifying webhook signatures |
+| `SMS_WEBHOOK_SECRET` | Server Only | Required for SMS Auto-Verify | Secret verifying Android SMS Forwarder webhook (`/api/payments/sms-webhook`) |
+| `BKASH_APP_KEY` | Server Only | Optional (bKash API) | Official bKash Tokenized Checkout App Key |
+| `BKASH_APP_SECRET` | Server Only | Optional (bKash API) | Official bKash Tokenized Checkout App Secret |
+| `BKASH_USERNAME` | Server Only | Optional (bKash API) | Official bKash Merchant Username |
+| `BKASH_PASSWORD` | Server Only | Optional (bKash API) | Official bKash Merchant Password |
+| `BKASH_IS_SANDBOX` | Server Only | Optional (bKash API) | `'true'` for bKash sandbox mode, `'false'` for live OTP/PIN checkout |
+| `SMS_GATEWAY_WEBHOOK_URL` | Server Only | Optional (Alerts) | External SMS provider endpoint for queued alerts |
+| `SMS_GATEWAY_API_KEY` | Server Only | Optional (Alerts) | API key for external SMS alert gateway |
+| `SMS_SENDER_ID` | Server Only | Optional (Alerts) | Optional sender ID for outbound SMS alerts |
+| `FACULTY_UPDATE_PIN` | Server Only | Optional | Server override PIN for unlisted `/faculty-update` form |
 | `DISABLE_HMR` | Server/Dev | Optional | Set to `'true'` in AI Studio sandbox to prevent HMR WebSocket flickering |
 
 ---
@@ -103,6 +114,9 @@ All variables are declared in `.env.example`. **Never commit actual secret value
 ```bash
 # Run local development server
 npm run dev
+
+# Architectural integrity & anti-regression check (read-only)
+npm run verify:safe
 
 # Production build (standard Vercel / Next.js)
 npm run build

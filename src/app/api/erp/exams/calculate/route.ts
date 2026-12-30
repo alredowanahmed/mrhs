@@ -589,13 +589,38 @@ export async function POST(req: NextRequest) {
       });
 
       if (!isFutureSchedule && calcRes.studentsEvaluated > 0) {
+        const resultTitle = `${exam.name_bn} — ফলাফল প্রকাশিত হয়েছে`;
+        const resultBody =
+          announcementBn ||
+          'শিক্ষার্থী ও অভিভাবক পোর্টালে ফলাফল এবং PDF মার্কশিট এখন দেখা যাবে।';
         await (db.from('portal_notifications') as any).insert({
           target_role: 'student',
-          title_bn: `${exam.name_bn} — ফলাফল প্রকাশিত হয়েছে`,
+          title_bn: resultTitle,
           title_en: `${exam.name_en} — Results Published`,
-          body: announcementBn || 'শিক্ষার্থী ও অভিভাবক পোর্টালে ফলাফল এবং PDF মার্কশিট এখন দেখা যাবে।',
+          body: resultBody,
           link_url: '/student-portal',
         });
+
+        try {
+          const { queueSchoolAlerts } = await import('@/lib/erp/alerts');
+          await queueSchoolAlerts(
+            db,
+            [
+              {
+                eventType: 'result_published',
+                channel: 'sms_only',
+                targetRole: 'guardian',
+                titleBn: resultTitle,
+                messageBn: `${resultTitle}। ${resultBody} — মদনপুর রহমানিয়া উচ্চ বিদ্যালয়`,
+                createdBy: auth.user.id,
+                metadata: { examId, studentsEvaluated: calcRes.studentsEvaluated },
+              },
+            ],
+            { alsoInAppNotification: false }
+          );
+        } catch {
+          // Non-blocking alert queue
+        }
       }
     }
 
