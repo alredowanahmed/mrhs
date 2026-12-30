@@ -2,11 +2,13 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import Image from 'next/image';
-import { Quote, MessageSquareQuote, RefreshCw } from 'lucide-react';
+import Link from 'next/link';
+import { Quote, MessageSquareQuote, RefreshCw, Play, X, ArrowRight } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/context';
 import { getSchoolData, NewsRecord } from '@/lib/data/school-store';
 import { subscribeToTable } from '@/lib/supabase/realtime';
 import { resolveStorageUrl } from '@/lib/supabase/storage';
+import { getSafeVideoEmbed } from '@/lib/media/video-embed';
 import {
   isTestimonialArticle,
   parseTestimonialArticle,
@@ -21,6 +23,7 @@ export function TestimonialsSection() {
   const [testimonials, setTestimonials] = useState<ParentTestimonialItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [activeVideoReview, setActiveVideoReview] = useState<ParentTestimonialItem | null>(null);
 
   const loadTestimonials = useCallback(async () => {
     try {
@@ -181,38 +184,120 @@ export function TestimonialsSection() {
                     </p>
                   </div>
 
-                  <div className="pt-4 border-t border-slate-100 flex items-center gap-3 relative z-10">
-                    {resolvedPhoto ? (
-                      <div className="relative w-10 h-10 rounded-full overflow-hidden border border-slate-200 shrink-0">
-                        <Image
-                          src={resolvedPhoto}
-                          alt={author}
-                          fill
-                          sizes="40px"
-                          referrerPolicy="no-referrer"
-                          className="object-cover"
-                        />
-                      </div>
-                    ) : (
-                      <div className="w-10 h-10 rounded-full bg-[#0F2C59] text-amber-300 font-bold flex items-center justify-center text-sm shrink-0">
-                        {author.charAt(0)}
-                      </div>
-                    )}
-                    <div className="flex flex-col min-w-0">
-                      <div className="font-bold text-slate-900 text-sm leading-tight truncate">
-                        {author}
-                      </div>
-                      <div className="text-xs text-slate-500 font-medium leading-tight truncate mt-0.5">
-                        {role}
+                  <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-3 relative z-10">
+                    <div className="flex items-center gap-3 min-w-0">
+                      {resolvedPhoto ? (
+                        <div className="relative w-10 h-10 rounded-full overflow-hidden border border-slate-200 shrink-0">
+                          <Image
+                            src={resolvedPhoto}
+                            alt={author}
+                            fill
+                            sizes="40px"
+                            referrerPolicy="no-referrer"
+                            className="object-cover"
+                          />
+                        </div>
+                      ) : (
+                        <div className="w-10 h-10 rounded-full bg-[#0F2C59] text-amber-300 font-bold flex items-center justify-center text-sm shrink-0">
+                          {author.charAt(0)}
+                        </div>
+                      )}
+                      <div className="flex flex-col min-w-0">
+                        <div className="font-bold text-slate-900 text-sm leading-tight truncate">
+                          {author}
+                        </div>
+                        <div className="text-xs text-slate-500 font-medium leading-tight truncate mt-0.5">
+                          {role}
+                        </div>
                       </div>
                     </div>
+
+                    {getSafeVideoEmbed(item.videoUrl) && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveVideoReview(item)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F2C59] hover:bg-[#163D76] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        <Play className="w-3 h-3 fill-current" />
+                        <span>{isEn ? 'Watch' : 'ভিডিও'}</span>
+                      </button>
+                    )}
                   </div>
                 </article>
               );
             })}
           </div>
         )}
+
+        {/* Quiet Bottom Conversion Strip */}
+        <div className="mt-12 text-center">
+          <Link
+            href="/admission-portal"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#0F2C59] hover:bg-[#163D76] text-white text-sm font-semibold shadow-sm transition-colors"
+          >
+            <span>{isEn ? 'Apply for Admission Now' : 'এখনই ভর্তি আবেদন করুন'}</span>
+            <ArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
       </div>
+
+      {/* Video Review Lightbox Modal */}
+      {activeVideoReview && (() => {
+        const embed = getSafeVideoEmbed(activeVideoReview.videoUrl);
+        if (!embed) return null;
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={isEn ? activeVideoReview.authorEn : activeVideoReview.authorBn}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+            onClick={() => setActiveVideoReview(null)}
+          >
+            <div
+              className="w-full max-w-3xl bg-[#0A1F3E] border border-white/15 rounded-3xl overflow-hidden shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-white/10">
+                <div className="text-sm font-bold text-white truncate">
+                  {isEn ? 'Video Review:' : 'অভিভাবক ভিডিও রিভিউ:'}{' '}
+                  {isEn ? activeVideoReview.authorEn : activeVideoReview.authorBn}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveVideoReview(null)}
+                  aria-label="Close video review"
+                  className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="relative aspect-video w-full bg-black">
+                {embed.type === 'video' ? (
+                  <video src={embed.embedUrl} controls autoPlay playsInline className="w-full h-full object-contain" />
+                ) : (
+                  <iframe
+                    src={embed.embedUrl}
+                    title={isEn ? activeVideoReview.authorEn : activeVideoReview.authorBn}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                    className="w-full h-full border-0"
+                  />
+                )}
+              </div>
+              <div className="px-5 py-4 bg-[#07172F] flex justify-center">
+                <Link
+                  href="/admission-portal"
+                  onClick={() => setActiveVideoReview(null)}
+                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors"
+                >
+                  <span>{isEn ? 'Apply for Admission Now' : 'এখনই ভর্তি আবেদন করুন'}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </section>
   );
 }

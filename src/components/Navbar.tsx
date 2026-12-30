@@ -66,6 +66,7 @@ export function Navbar() {
     { href: '/academics', key: 'academics' },
     { href: '/results', labelBn: 'ফলাফল', labelEn: 'Results', accent: 'blue' },
     { href: '/admission-portal', key: 'admissions' },
+    { href: '/fees', labelBn: 'ফি তালিকা', labelEn: 'Fees' },
     { href: '/facilities', key: 'facilities' },
     { href: '/administration', key: 'administration' },
     { href: '/teachers', key: 'teachers', accent: 'blue' },
@@ -113,6 +114,24 @@ export function Navbar() {
         locale === 'en'
           ? 'Online student admission form and application tracking'
           : 'ষষ্ঠ থেকে দশম শ্রেণিতে ভর্তির আবেদন ও ট্র্যাকিং',
+    },
+    {
+      title: locale === 'en' ? 'Fee Structure & Tuition' : 'ভর্তি ও বেতন কাঠামো (ফি তালিকা)',
+      category: locale === 'en' ? 'Fees' : 'ফি',
+      href: '/fees',
+      desc:
+        locale === 'en'
+          ? 'Published admission fee, monthly tuition, and exam fee chart'
+          : 'প্রকাশিত আবেদন ফি, মাসিক বেতন ও অন্যান্য নির্ধারিত ফি তালিকা',
+    },
+    {
+      title: locale === 'en' ? 'Careers & Recruitment' : 'ক্যারিয়ার ও নিয়োগ বিজ্ঞপ্তি',
+      category: locale === 'en' ? 'Career' : 'নিয়োগ',
+      href: '/career',
+      desc:
+        locale === 'en'
+          ? 'Official teacher and staff recruitment circulars'
+          : 'শিক্ষক ও কর্মচারী নিয়োগ সংক্রান্ত সরকারি বিজ্ঞপ্তিসমূহ',
     },
     {
       title: getLabel('notices'),

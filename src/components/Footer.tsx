@@ -5,11 +5,13 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useI18n } from '@/lib/i18n/context';
 import { Landmark, Shield, Award, ExternalLink, Heart, UserCheck, QrCode } from 'lucide-react';
+import { FloatingQuickActions } from './FloatingQuickActions';
 
 export function Footer() {
   const { t } = useI18n();
 
   return (
+    <>
     <footer className="bg-[#0A1D3B] text-slate-300 border-t border-white/10 pt-14 pb-8">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
@@ -92,6 +94,16 @@ export function Footer() {
                 <a href="#admissions" className="hover:text-amber-300 transition-colors">
                   ভর্তি নীতিমালা ও তথ্য (Admissions)
                 </a>
+              </li>
+              <li>
+                <Link href="/fees" className="hover:text-amber-300 transition-colors">
+                  ফি ও বেতন কাঠামো (Fee Structure)
+                </Link>
+              </li>
+              <li>
+                <Link href="/career" className="hover:text-amber-300 transition-colors">
+                  নিয়োগ বিজ্ঞপ্তি (Careers)
+                </Link>
               </li>
               <li>
                 <Link href="/results" className="hover:text-amber-300 transition-colors font-semibold text-amber-300/90">
@@ -178,5 +190,7 @@ export function Footer() {
 
       </div>
     </footer>
+    <FloatingQuickActions />
+    </>
   );
 }

@@ -8,6 +8,7 @@ export interface ParentTestimonialMeta {
   roleEn: string;
   relationBn?: string;
   relationEn?: string;
+  videoUrl?: string | null;
 }
 
 export interface ParentTestimonialItem {
@@ -21,6 +22,7 @@ export interface ParentTestimonialItem {
   quoteBn: string;
   quoteEn: string;
   photoUrl?: string | null;
+  videoUrl?: string | null;
   order: number;
   status: 'draft' | 'published' | 'archived';
   publishedAt: string;
@@ -49,6 +51,7 @@ export function parseTestimonialArticle(article: NewsRecord): ParentTestimonialI
         roleEn: typeof parsed.roleEn === 'string' && parsed.roleEn.trim() ? parsed.roleEn.trim() : (article.summary_bn || 'Parent / Guardian'),
         relationBn: typeof parsed.relationBn === 'string' ? parsed.relationBn.trim() : '',
         relationEn: typeof parsed.relationEn === 'string' ? parsed.relationEn.trim() : '',
+        videoUrl: typeof parsed.videoUrl === 'string' && parsed.videoUrl.trim() ? parsed.videoUrl.trim() : null,
       };
     } catch {
       // Fallback to summary_bn if metadata JSON is malformed
@@ -66,6 +69,7 @@ export function parseTestimonialArticle(article: NewsRecord): ParentTestimonialI
     quoteBn: article.content_bn,
     quoteEn: article.content_en || article.content_bn,
     photoUrl: article.cover_image_url || null,
+    videoUrl: meta.videoUrl || null,
     order: meta.order,
     status: (article.status as 'draft' | 'published' | 'archived') || 'published',
     publishedAt: article.published_at,
@@ -82,6 +86,7 @@ export function buildTestimonialPayload(input: {
   quoteBn: string;
   quoteEn?: string;
   photoUrl?: string | null;
+  videoUrl?: string | null;
   order?: number;
   status?: 'draft' | 'published' | 'archived';
 }) {
@@ -97,6 +102,7 @@ export function buildTestimonialPayload(input: {
     roleEn,
     relationBn,
     relationEn,
+    ...(input.videoUrl?.trim() ? { videoUrl: input.videoUrl.trim() } : {}),
   };
 
   return {

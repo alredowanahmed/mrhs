@@ -66,9 +66,17 @@ export type StudentsViewMode = 'all' | 'directory' | 'rolls' | 'guardians' | 'pr
 interface AdminErpStudentsTabProps {
   onToast: (msg: string) => void;
   view?: StudentsViewMode;
+  mode?: 'admin' | 'teacher';
+  onDataChanged?: () => void | Promise<void>;
 }
 
-export function AdminErpStudentsTab({ onToast, view = 'all' }: AdminErpStudentsTabProps) {
+export function AdminErpStudentsTab({
+  onToast,
+  view = 'all',
+  mode = 'admin',
+  onDataChanged,
+}: AdminErpStudentsTabProps) {
+  const isTeacherMode = mode === 'teacher';
   const [loading, setLoading] = useState(true);
   const [students, setStudents] = useState<StudentRecord[]>([]);
   const [sessions, setSessions] = useState<AcademicSession[]>([]);
@@ -177,6 +185,24 @@ export function AdminErpStudentsTab({ onToast, view = 'all' }: AdminErpStudentsT
   const [isMutatingDelete, setIsMutatingDelete] = useState(false);
 
   const fetchStudentsData = useCallback(async () => {
+    if (isTeacherMode) {
+      const headers = await getAuthHeaders();
+      const res = await fetch('/api/erp/students/manage', { headers });
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json?.error || 'শিক্ষার্থী তথ্য লোড ব্যর্থ');
+      }
+      return {
+        stList: (json.students || []) as StudentRecord[],
+        sesList: (json.sessions || []) as AcademicSession[],
+        clsList: (json.classes || []) as SchoolClass[],
+        secList: (json.sections || []) as ClassSection[],
+        enrList: (json.enrollments || []) as StudentEnrollment[],
+        grdList: (json.guardians || []) as StudentGuardian[],
+        docList: (json.documents || []) as any[],
+      };
+    }
+
     const [stRes, sesRes, clsRes, secRes, enrRes, grdRes, docRes] = await Promise.all([
       (supabase.from('students') as any).select('*').order('created_at', { ascending: false }),
       (supabase.from('academic_sessions') as any).select('*').order('start_date', { ascending: false }),
@@ -198,7 +224,7 @@ export function AdminErpStudentsTab({ onToast, view = 'all' }: AdminErpStudentsT
       grdList: (grdRes.data || []) as StudentGuardian[],
       docList: (docRes.data || []) as any[],
     };
-  }, []);
+  }, [isTeacherMode]);
 
   const applyStudentsData = useCallback((data: Awaited<ReturnType<typeof fetchStudentsData>>) => {
     setStudents(data.stList);
@@ -319,97 +345,128 @@ export function AdminErpStudentsTab({ onToast, view = 'all' }: AdminErpStudentsT
     }
 
     try {
-      const ses = sessionMap.get(newStudent.session_id);
-      const yearNum = Number(ses?.name?.match(/\d{4}/)?.[0]) || new Date().getFullYear();
-
       let studentCode = '';
-      try {
-        const { data: rpcCode } = await (supabase as any).rpc('generate_student_code', { p_year: yearNum });
-        if (typeof rpcCode === 'string' && rpcCode.startsWith('MRHS-')) {
-          studentCode = rpcCode;
-        }
-      } catch {
-        // Fallback if sequence RPC is not applied
-      }
-      if (!studentCode) {
-        const { data: latestStudents } = await (supabase.from('students') as any)
-          .select('student_code')
-          .ilike('student_code', `MRHS-${yearNum}-%`)
-          .order('student_code', { ascending: false })
-          .limit(1);
-        const lastNum = Number(String(latestStudents?.[0]?.student_code || '').split('-')[2]) || 1000;
-        studentCode = `MRHS-${yearNum}-${String(lastNum + 1).padStart(4, '0')}`;
-      }
 
-      const { data: created, error: stErr } = await (supabase.from('students') as any)
-        .insert({
-          student_code: studentCode,
-          full_name_bn: newStudent.full_name_bn.trim(),
-          full_name_en: (newStudent.full_name_en || newStudent.full_name_bn).trim(),
-          gender: newStudent.gender,
-          date_of_birth: newStudent.date_of_birth,
-          birth_registration_no: newStudent.birth_registration_no.trim() || null,
-          blood_group: newStudent.blood_group.trim() || null,
-          phone: newStudent.phone.trim() || null,
-          email: newStudent.email.trim() || null,
-          present_address: newStudent.present_address.trim() || null,
-          current_session_id: newStudent.session_id,
-          current_class_id: newStudent.class_id,
-          current_section_id: newStudent.section_id || null,
-          status: 'active',
-        })
-        .select()
-        .single();
-
-      if (stErr || !created) throw new Error(stErr?.message || 'Student insert failed');
-
-      const { error: enrErr } = await (supabase.from('student_enrollments') as any).insert({
-        student_id: created.id,
-        session_id: newStudent.session_id,
-        class_id: newStudent.class_id,
-        section_id: newStudent.section_id || null,
-        stream: newStudent.stream || 'General',
-        roll_number: Math.max(1, Number(newStudent.roll_number) || 1),
-        enrollment_status: 'active',
-      });
-
-      if (enrErr) {
-        await (supabase.from('students') as any).delete().eq('id', created.id);
-        throw new Error(
-          enrErr.message.includes('unique') || enrErr.message.includes('duplicate')
-            ? 'এই শ্রেণি ও শাখায় উক্ত রোল নম্বর ইতিমধ্যেই ব্যবহৃত হয়েছে।'
-            : enrErr.message
-        );
-      }
-
-      if (newStudent.guardian_name_bn.trim() && newStudent.guardian_phone.trim()) {
-        let guardianMasterId: string | null = null;
-        try {
-          const { data: gMaster } = await (supabase.from('guardians') as any)
-            .upsert(
-              {
-                full_name_bn: newStudent.guardian_name_bn.trim(),
-                full_name_en: newStudent.guardian_name_bn.trim(),
-                phone: newStudent.guardian_phone.trim(),
-              },
-              { onConflict: 'phone' }
-            )
-            .select('id')
-            .single();
-          guardianMasterId = gMaster?.id || null;
-        } catch {
-          // Best-effort sync
-        }
-
-        const { error: grdErr } = await (supabase.from('student_guardians') as any).insert({
-          student_id: created.id,
-          guardian_id: guardianMasterId,
-          relation: newStudent.guardian_relation,
-          full_name_bn: newStudent.guardian_name_bn.trim(),
-          phone: newStudent.guardian_phone.trim(),
-          is_primary: true,
+      if (isTeacherMode) {
+        const headers = await getAuthHeaders();
+        const res = await fetch('/api/erp/students/manage', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...headers },
+          body: JSON.stringify({
+            full_name_bn: newStudent.full_name_bn.trim(),
+            full_name_en: (newStudent.full_name_en || newStudent.full_name_bn).trim(),
+            gender: newStudent.gender,
+            date_of_birth: newStudent.date_of_birth,
+            birth_registration_no: newStudent.birth_registration_no.trim() || '',
+            blood_group: newStudent.blood_group.trim() || '',
+            phone: newStudent.phone.trim() || '',
+            email: newStudent.email.trim() || '',
+            present_address: newStudent.present_address.trim() || '',
+            session_id: newStudent.session_id,
+            class_id: newStudent.class_id,
+            section_id: newStudent.section_id || null,
+            stream: newStudent.stream || 'General',
+            roll_number: Math.max(1, Number(newStudent.roll_number) || 1),
+            guardian_name_bn: newStudent.guardian_name_bn.trim() || '',
+            guardian_phone: newStudent.guardian_phone.trim() || '',
+            guardian_relation: newStudent.guardian_relation,
+          }),
         });
-        if (grdErr) throw grdErr;
+        const json = await res.json();
+        if (!res.ok) throw new Error(json?.error || 'শিক্ষার্থী সংরক্ষণ ব্যর্থ');
+        studentCode = json.studentCode || json.student?.student_code || '';
+      } else {
+        const ses = sessionMap.get(newStudent.session_id);
+        const yearNum = Number(ses?.name?.match(/\d{4}/)?.[0]) || new Date().getFullYear();
+
+        try {
+          const { data: rpcCode } = await (supabase as any).rpc('generate_student_code', { p_year: yearNum });
+          if (typeof rpcCode === 'string' && rpcCode.startsWith('MRHS-')) {
+            studentCode = rpcCode;
+          }
+        } catch {
+          // Fallback if sequence RPC is not applied
+        }
+        if (!studentCode) {
+          const { data: latestStudents } = await (supabase.from('students') as any)
+            .select('student_code')
+            .ilike('student_code', `MRHS-${yearNum}-%`)
+            .order('student_code', { ascending: false })
+            .limit(1);
+          const lastNum = Number(String(latestStudents?.[0]?.student_code || '').split('-')[2]) || 1000;
+          studentCode = `MRHS-${yearNum}-${String(lastNum + 1).padStart(4, '0')}`;
+        }
+
+        const { data: created, error: stErr } = await (supabase.from('students') as any)
+          .insert({
+            student_code: studentCode,
+            full_name_bn: newStudent.full_name_bn.trim(),
+            full_name_en: (newStudent.full_name_en || newStudent.full_name_bn).trim(),
+            gender: newStudent.gender,
+            date_of_birth: newStudent.date_of_birth,
+            birth_registration_no: newStudent.birth_registration_no.trim() || null,
+            blood_group: newStudent.blood_group.trim() || null,
+            phone: newStudent.phone.trim() || null,
+            email: newStudent.email.trim() || null,
+            present_address: newStudent.present_address.trim() || null,
+            current_session_id: newStudent.session_id,
+            current_class_id: newStudent.class_id,
+            current_section_id: newStudent.section_id || null,
+            status: 'active',
+          })
+          .select()
+          .single();
+
+        if (stErr || !created) throw new Error(stErr?.message || 'Student insert failed');
+
+        const { error: enrErr } = await (supabase.from('student_enrollments') as any).insert({
+          student_id: created.id,
+          session_id: newStudent.session_id,
+          class_id: newStudent.class_id,
+          section_id: newStudent.section_id || null,
+          stream: newStudent.stream || 'General',
+          roll_number: Math.max(1, Number(newStudent.roll_number) || 1),
+          enrollment_status: 'active',
+        });
+
+        if (enrErr) {
+          await (supabase.from('students') as any).delete().eq('id', created.id);
+          throw new Error(
+            enrErr.message.includes('unique') || enrErr.message.includes('duplicate')
+              ? 'এই শ্রেণি ও শাখায় উক্ত রোল নম্বর ইতিমধ্যেই ব্যবহৃত হয়েছে।'
+              : enrErr.message
+          );
+        }
+
+        if (newStudent.guardian_name_bn.trim() && newStudent.guardian_phone.trim()) {
+          let guardianMasterId: string | null = null;
+          try {
+            const { data: gMaster } = await (supabase.from('guardians') as any)
+              .upsert(
+                {
+                  full_name_bn: newStudent.guardian_name_bn.trim(),
+                  full_name_en: newStudent.guardian_name_bn.trim(),
+                  phone: newStudent.guardian_phone.trim(),
+                },
+                { onConflict: 'phone' }
+              )
+              .select('id')
+              .single();
+            guardianMasterId = gMaster?.id || null;
+          } catch {
+            // Best-effort sync
+          }
+
+          const { error: grdErr } = await (supabase.from('student_guardians') as any).insert({
+            student_id: created.id,
+            guardian_id: guardianMasterId,
+            relation: newStudent.guardian_relation,
+            full_name_bn: newStudent.guardian_name_bn.trim(),
+            phone: newStudent.guardian_phone.trim(),
+            is_primary: true,
+          });
+          if (grdErr) throw grdErr;
+        }
       }
 
       onToast(`✓ শিক্ষার্থী নিবন্ধিত হয়েছে (${studentCode})`);
@@ -425,7 +482,8 @@ export function AdminErpStudentsTab({ onToast, view = 'all' }: AdminErpStudentsT
         guardian_name_bn: '',
         guardian_phone: '',
       }));
-      loadData();
+      await loadData();
+      if (onDataChanged) void onDataChanged();
     } catch (err: any) {
       onToast('ত্রুটি: ' + (err?.message || 'শিক্ষার্থী সংরক্ষণ ব্যর্থ'));
     }
@@ -470,41 +528,61 @@ export function AdminErpStudentsTab({ onToast, view = 'all' }: AdminErpStudentsT
     e.preventDefault();
     if (!selectedStudent || !guardianForm.full_name_bn || !guardianForm.phone) return;
     try {
-      let guardianMasterId: string | null = null;
-      try {
-        const { data: gMaster } = await (supabase.from('guardians') as any)
-          .upsert(
-            {
-              full_name_bn: guardianForm.full_name_bn.trim(),
-              full_name_en: (guardianForm.full_name_en || guardianForm.full_name_bn).trim(),
-              phone: guardianForm.phone.trim(),
-              email: guardianForm.email.trim() || null,
-              nid_number: guardianForm.nid_number.trim() || null,
-            },
-            { onConflict: 'phone' }
-          )
-          .select('id')
-          .single();
-        guardianMasterId = gMaster?.id || null;
-      } catch {
-        // Best-effort sync
+      if (isTeacherMode) {
+        const headers = await getAuthHeaders();
+        const res = await fetch('/api/erp/students/guardians', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...headers },
+          body: JSON.stringify({
+            student_id: selectedStudent.id,
+            relation: guardianForm.relation,
+            full_name_bn: guardianForm.full_name_bn.trim(),
+            full_name_en: guardianForm.full_name_en.trim() || '',
+            phone: guardianForm.phone.trim(),
+            email: guardianForm.email.trim() || '',
+            nid_number: guardianForm.nid_number.trim() || '',
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json?.error || 'অভিভাবক যুক্ত করা যায়নি');
+      } else {
+        let guardianMasterId: string | null = null;
+        try {
+          const { data: gMaster } = await (supabase.from('guardians') as any)
+            .upsert(
+              {
+                full_name_bn: guardianForm.full_name_bn.trim(),
+                full_name_en: (guardianForm.full_name_en || guardianForm.full_name_bn).trim(),
+                phone: guardianForm.phone.trim(),
+                email: guardianForm.email.trim() || null,
+                nid_number: guardianForm.nid_number.trim() || null,
+              },
+              { onConflict: 'phone' }
+            )
+            .select('id')
+            .single();
+          guardianMasterId = gMaster?.id || null;
+        } catch {
+          // Best-effort sync
+        }
+
+        const { error } = await (supabase.from('student_guardians') as any).insert({
+          student_id: selectedStudent.id,
+          guardian_id: guardianMasterId,
+          relation: guardianForm.relation,
+          full_name_bn: guardianForm.full_name_bn.trim(),
+          full_name_en: guardianForm.full_name_en.trim() || null,
+          phone: guardianForm.phone.trim(),
+          email: guardianForm.email.trim() || null,
+          nid_number: guardianForm.nid_number.trim() || null,
+          is_primary: guardians.filter((g) => g.student_id === selectedStudent.id).length === 0,
+        });
+        if (error) throw error;
       }
 
-      const { error } = await (supabase.from('student_guardians') as any).insert({
-        student_id: selectedStudent.id,
-        guardian_id: guardianMasterId,
-        relation: guardianForm.relation,
-        full_name_bn: guardianForm.full_name_bn.trim(),
-        full_name_en: guardianForm.full_name_en.trim() || null,
-        phone: guardianForm.phone.trim(),
-        email: guardianForm.email.trim() || null,
-        nid_number: guardianForm.nid_number.trim() || null,
-        is_primary: guardians.filter((g) => g.student_id === selectedStudent.id).length === 0,
-      });
-      if (error) throw error;
       onToast('✓ অভিভাবকের তথ্য যুক্ত হয়েছে');
       setGuardianForm({ relation: 'father', full_name_bn: '', full_name_en: '', phone: '', email: '', nid_number: '' });
-      loadData();
+      await loadData();
     } catch (err: any) {
       onToast('ত্রুটি: ' + (err?.message || ''));
     }
@@ -537,46 +615,75 @@ export function AdminErpStudentsTab({ onToast, view = 'all' }: AdminErpStudentsT
     if (!editingStudent) return;
     setIsSavingEdit(true);
     try {
-      const { error: stErr } = await (supabase.from('students') as any)
-        .update({
-          full_name_bn: editingStudent.full_name_bn.trim(),
-          full_name_en: (editingStudent.full_name_en || editingStudent.full_name_bn).trim(),
-          gender: editingStudent.gender,
-          date_of_birth: editingStudent.date_of_birth,
-          birth_registration_no: editingStudent.birth_registration_no.trim() || null,
-          blood_group: editingStudent.blood_group.trim() || null,
-          phone: editingStudent.phone.trim() || null,
-          email: editingStudent.email.trim() || null,
-          present_address: editingStudent.present_address.trim() || null,
-          status: editingStudent.status,
-          current_class_id: editingStudent.current_class_id || null,
-          current_section_id: editingStudent.current_section_id || null,
-        })
-        .eq('id', editingStudent.id);
-
-      if (stErr) throw stErr;
-
-      if (editingStudent.enrollment_id) {
-        const { error: enrErr } = await (supabase.from('student_enrollments') as any)
-          .update({
-            class_id: editingStudent.current_class_id || undefined,
-            section_id: editingStudent.current_section_id || null,
+      if (isTeacherMode) {
+        const headers = await getAuthHeaders();
+        const res = await fetch('/api/erp/students/manage', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', ...headers },
+          body: JSON.stringify({
+            id: editingStudent.id,
+            full_name_bn: editingStudent.full_name_bn.trim(),
+            full_name_en: (editingStudent.full_name_en || editingStudent.full_name_bn).trim(),
+            gender: editingStudent.gender,
+            date_of_birth: editingStudent.date_of_birth,
+            birth_registration_no: editingStudent.birth_registration_no.trim() || '',
+            blood_group: editingStudent.blood_group.trim() || '',
+            phone: editingStudent.phone.trim() || '',
+            email: editingStudent.email.trim() || '',
+            present_address: editingStudent.present_address.trim() || '',
+            status: editingStudent.status,
+            current_class_id: editingStudent.current_class_id || null,
+            current_section_id: editingStudent.current_section_id || null,
+            enrollment_id: editingStudent.enrollment_id,
             roll_number: Math.max(1, Number(editingStudent.roll_number) || 1),
             stream: editingStudent.stream || 'General',
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json?.error || 'আপডেট ব্যর্থ');
+      } else {
+        const { error: stErr } = await (supabase.from('students') as any)
+          .update({
+            full_name_bn: editingStudent.full_name_bn.trim(),
+            full_name_en: (editingStudent.full_name_en || editingStudent.full_name_bn).trim(),
+            gender: editingStudent.gender,
+            date_of_birth: editingStudent.date_of_birth,
+            birth_registration_no: editingStudent.birth_registration_no.trim() || null,
+            blood_group: editingStudent.blood_group.trim() || null,
+            phone: editingStudent.phone.trim() || null,
+            email: editingStudent.email.trim() || null,
+            present_address: editingStudent.present_address.trim() || null,
+            status: editingStudent.status,
+            current_class_id: editingStudent.current_class_id || null,
+            current_section_id: editingStudent.current_section_id || null,
           })
-          .eq('id', editingStudent.enrollment_id);
-        if (enrErr) {
-          throw new Error(
-            enrErr.message.includes('unique') || enrErr.message.includes('duplicate')
-              ? 'উক্ত শ্রেণি/শাখায় এই রোল নম্বর ইতিমধ্যেই অন্য শিক্ষার্থীর নামে রয়েছে।'
-              : enrErr.message
-          );
+          .eq('id', editingStudent.id);
+
+        if (stErr) throw stErr;
+
+        if (editingStudent.enrollment_id) {
+          const { error: enrErr } = await (supabase.from('student_enrollments') as any)
+            .update({
+              class_id: editingStudent.current_class_id || undefined,
+              section_id: editingStudent.current_section_id || null,
+              roll_number: Math.max(1, Number(editingStudent.roll_number) || 1),
+              stream: editingStudent.stream || 'General',
+            })
+            .eq('id', editingStudent.enrollment_id);
+          if (enrErr) {
+            throw new Error(
+              enrErr.message.includes('unique') || enrErr.message.includes('duplicate')
+                ? 'উক্ত শ্রেণি/শাখায় এই রোল নম্বর ইতিমধ্যেই অন্য শিক্ষার্থীর নামে রয়েছে।'
+                : enrErr.message
+            );
+          }
         }
       }
 
       onToast('✓ শিক্ষার্থীর তথ্য আপডেট হয়েছে');
       setEditingStudent(null);
-      loadData();
+      await loadData();
+      if (onDataChanged) void onDataChanged();
     } catch (err: any) {
       onToast('আপডেট ব্যর্থ: ' + (err?.message || ''));
     } finally {
@@ -694,25 +801,43 @@ export function AdminErpStudentsTab({ onToast, view = 'all' }: AdminErpStudentsT
     if (!file || !selectedStudent) return;
     setIsUploadingDoc(true);
     try {
-      let storedUrl = '';
-      try {
-        const { privateRef } = await uploadPrivateStudentDoc(file, 'student-docs');
-        storedUrl = privateRef;
-      } catch {
-        const { publicUrl } = await uploadDocumentToStorage(file, 'student-docs');
-        storedUrl = publicUrl;
+      if (isTeacherMode) {
+        const headers = await getAuthHeaders();
+        const fd = new FormData();
+        fd.append('studentId', selectedStudent.id);
+        fd.append('docType', docForm.doc_type);
+        fd.append('title', docForm.title.trim() || file.name);
+        fd.append('file', file);
+
+        const res = await fetch('/api/erp/students/documents', {
+          method: 'POST',
+          headers,
+          body: fd,
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json?.error || 'নথি আপলোড ব্যর্থ');
+      } else {
+        let storedUrl = '';
+        try {
+          const { privateRef } = await uploadPrivateStudentDoc(file, 'student-docs');
+          storedUrl = privateRef;
+        } catch {
+          const { publicUrl } = await uploadDocumentToStorage(file, 'student-docs');
+          storedUrl = publicUrl;
+        }
+        const { error } = await (supabase.from('student_documents') as any).insert({
+          student_id: selectedStudent.id,
+          doc_type: docForm.doc_type,
+          title: docForm.title.trim() || file.name,
+          file_url: storedUrl,
+          file_name: file.name,
+        });
+        if (error) throw error;
       }
-      const { error } = await (supabase.from('student_documents') as any).insert({
-        student_id: selectedStudent.id,
-        doc_type: docForm.doc_type,
-        title: docForm.title.trim() || file.name,
-        file_url: storedUrl,
-        file_name: file.name,
-      });
-      if (error) throw error;
+
       onToast('✓ শিক্ষার্থীর নথি সুরক্ষিতভাবে সংরক্ষিত হয়েছে');
       setDocForm({ doc_type: 'birth_certificate', title: '' });
-      loadData();
+      await loadData();
     } catch (err: any) {
       onToast('নথি আপলোড ব্যর্থ: ' + (err?.message || ''));
     } finally {
@@ -810,14 +935,16 @@ export function AdminErpStudentsTab({ onToast, view = 'all' }: AdminErpStudentsT
           )}
 
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setIsPromoteOpen(true)}
-              className={erpBtnSecondary}
-            >
-              <ArrowUpRight className="w-4 h-4 text-[#15803D]" />
-              <span>শ্রেণি প্রমোশন</span>
-            </button>
+            {!isTeacherMode && (
+              <button
+                type="button"
+                onClick={() => setIsPromoteOpen(true)}
+                className={erpBtnSecondary}
+              >
+                <ArrowUpRight className="w-4 h-4 text-[#15803D]" />
+                <span>শ্রেণি প্রমোশন</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setIsAddOpen(true)}
@@ -1007,14 +1134,16 @@ export function AdminErpStudentsTab({ onToast, view = 'all' }: AdminErpStudentsT
                           <QrCode className="w-3.5 h-3.5" />
                           <span>QR ID</span>
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeletingStudent(st)}
-                          title="শিক্ষার্থী মুছুন"
-                          className={`${erpBtnDangerSoft} min-h-[36px] px-2.5 py-1.5`}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        {!isTeacherMode && (
+                          <button
+                            type="button"
+                            onClick={() => setDeletingStudent(st)}
+                            title="শিক্ষার্থী মুছুন"
+                            className={`${erpBtnDangerSoft} min-h-[36px] px-2.5 py-1.5`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   );
@@ -1445,14 +1574,16 @@ export function AdminErpStudentsTab({ onToast, view = 'all' }: AdminErpStudentsT
                       </div>
                       <div className="flex items-center gap-2.5 shrink-0">
                         <span className="font-mono text-[#172033] tabular-nums">{g.phone}</span>
-                        <button
-                          type="button"
-                          onClick={() => setDeletingGuardian(g)}
-                          title="অভিভাবক মুছুন"
-                          className={`${erpBtnDangerSoft} min-h-[28px] px-2 py-1`}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        {!isTeacherMode && (
+                          <button
+                            type="button"
+                            onClick={() => setDeletingGuardian(g)}
+                            title="অভিভাবক মুছুন"
+                            className={`${erpBtnDangerSoft} min-h-[28px] px-2 py-1`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -1508,14 +1639,16 @@ export function AdminErpStudentsTab({ onToast, view = 'all' }: AdminErpStudentsT
                         <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                         <span>{d.title} ({d.doc_type})</span>
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeletingDoc(d)}
-                        title="নথি মুছুন"
-                        className={`${erpBtnDangerSoft} min-h-[28px] px-2 py-1`}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      {!isTeacherMode && (
+                        <button
+                          type="button"
+                          onClick={() => setDeletingDoc(d)}
+                          title="নথি মুছুন"
+                          className={`${erpBtnDangerSoft} min-h-[28px] px-2 py-1`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
                   ))}
               </div>
@@ -1546,43 +1679,45 @@ export function AdminErpStudentsTab({ onToast, view = 'all' }: AdminErpStudentsT
               </div>
             </div>
 
-            {/* Provision Portal Auth Account */}
-            <div className={`${erpSubCard} p-4 space-y-3 text-xs`}>
-              <div className="font-bold text-[#172033] flex items-center gap-1.5">
-                <KeyRound className="w-4 h-4 text-[#15803D]" />
-                <span>শিক্ষার্থী / অভিভাবক লগইন অ্যাকাউন্ট তৈরি</span>
+            {/* Provision Portal Auth Account (Admin only) */}
+            {!isTeacherMode && (
+              <div className={`${erpSubCard} p-4 space-y-3 text-xs`}>
+                <div className="font-bold text-[#172033] flex items-center gap-1.5">
+                  <KeyRound className="w-4 h-4 text-[#15803D]" />
+                  <span>শিক্ষার্থী / অভিভাবক লগইন অ্যাকাউন্ট তৈরি</span>
+                </div>
+                <form onSubmit={handleCreatePortalAccount} className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                  <select
+                    value={accountForm.target}
+                    onChange={(e: any) => setAccountForm({ ...accountForm, target: e.target.value })}
+                    className={erpSelect}
+                  >
+                    <option value="student">শিক্ষার্থী পোর্টাল (Student)</option>
+                    <option value="guardian">অভিভাবক পোর্টাল (Guardian)</option>
+                  </select>
+                  <input
+                    type="email"
+                    required
+                    placeholder="Email *"
+                    value={accountForm.email}
+                    onChange={(e) => setAccountForm({ ...accountForm, email: e.target.value })}
+                    className={erpInput}
+                  />
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    placeholder="Password (min 8) *"
+                    value={accountForm.password}
+                    onChange={(e) => setAccountForm({ ...accountForm, password: e.target.value })}
+                    className={erpInput}
+                  />
+                  <button type="submit" disabled={isCreatingAccount} className={erpBtnPrimary}>
+                    {isCreatingAccount ? 'তৈরি হচ্ছে...' : 'লগইন তৈরি করুন'}
+                  </button>
+                </form>
               </div>
-              <form onSubmit={handleCreatePortalAccount} className="grid grid-cols-1 sm:grid-cols-4 gap-2">
-                <select
-                  value={accountForm.target}
-                  onChange={(e: any) => setAccountForm({ ...accountForm, target: e.target.value })}
-                  className={erpSelect}
-                >
-                  <option value="student">শিক্ষার্থী পোর্টাল (Student)</option>
-                  <option value="guardian">অভিভাবক পোর্টাল (Guardian)</option>
-                </select>
-                <input
-                  type="email"
-                  required
-                  placeholder="Email *"
-                  value={accountForm.email}
-                  onChange={(e) => setAccountForm({ ...accountForm, email: e.target.value })}
-                  className={erpInput}
-                />
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  placeholder="Password (min 8) *"
-                  value={accountForm.password}
-                  onChange={(e) => setAccountForm({ ...accountForm, password: e.target.value })}
-                  className={erpInput}
-                />
-                <button type="submit" disabled={isCreatingAccount} className={erpBtnPrimary}>
-                  {isCreatingAccount ? 'তৈরি হচ্ছে...' : 'লগইন তৈরি করুন'}
-                </button>
-              </form>
-            </div>
+            )}
           </div>
         </div>
       )}

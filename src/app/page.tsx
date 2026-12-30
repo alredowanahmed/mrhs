@@ -15,6 +15,7 @@ import { Facilities } from '@/components/Facilities';
 import { Administration } from '@/components/Administration';
 import { TeachersSection } from '@/components/TeachersSection';
 import { GallerySection } from '@/components/GallerySection';
+import { OurActivitiesSection } from '@/components/OurActivitiesSection';
 import { DownloadsCenter } from '@/components/DownloadsCenter';
 import { TestimonialsSection } from '@/components/TestimonialsSection';
 import { CallToAction } from '@/components/CallToAction';
@@ -71,6 +72,9 @@ export default function HomePage() {
 
         {/* Teacher Highlights Section on Homepage (-> /teachers) */}
         <TeachersSection isHighlight={true} />
+
+        {/* Tabbed Video & Activity Showcase (-> /gallery#our-activities) */}
+        <OurActivitiesSection isHighlight={true} />
 
         {/* Verified Photo & Media Gallery Highlights (-> /gallery) */}
         <GallerySection isHighlight={true} />

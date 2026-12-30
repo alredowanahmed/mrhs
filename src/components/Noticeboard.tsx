@@ -21,6 +21,7 @@ import { subscribeToTable } from '@/lib/supabase/realtime';
 import { getSchoolData, NoticeRecord } from '@/lib/data/school-store';
 import { resolveStorageUrl } from '@/lib/supabase/storage';
 import { sanitizeHttpUrl } from '@/lib/security/safe-url';
+import { isCareerNotice } from './CareerPageView';
 
 export type NoticeItem = NoticeRecord;
 
@@ -101,6 +102,7 @@ export function Noticeboard({ isHighlight = false }: NoticeboardProps) {
     { id: 'academic', label: t.notices.academicFilter },
     { id: 'exam', label: t.notices.examFilter },
     { id: 'admission', label: t.notices.admissionFilter },
+    { id: 'career', label: isEn ? 'Careers' : 'নিয়োগ বিজ্ঞপ্তি' },
     { id: 'administrative', label: t.notices.adminFilter },
     { id: 'emergency', label: isEn ? 'Urgent' : 'জরুরি' },
   ];
@@ -119,7 +121,11 @@ export function Noticeboard({ isHighlight = false }: NoticeboardProps) {
     const q = searchQuery.trim().toLowerCase();
 
     const matched = notices.filter((n) => {
-      if (activeCategory !== 'all' && n.category !== activeCategory) return false;
+      if (activeCategory === 'career') {
+        if (!isCareerNotice(n)) return false;
+      } else if (activeCategory !== 'all' && n.category !== activeCategory) {
+        return false;
+      }
 
       const pubDate = (n.published_at || '').slice(0, 10);
       if (selectedDate && pubDate !== selectedDate) return false;

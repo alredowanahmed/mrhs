@@ -5,6 +5,7 @@ import { AccessibilityBar } from '@/components/AccessibilityBar';
 import { Navbar } from '@/components/Navbar';
 import { NoticeTicker } from '@/components/NoticeTicker';
 import { GallerySection } from '@/components/GallerySection';
+import { OurActivitiesSection } from '@/components/OurActivitiesSection';
 import { Footer } from '@/components/Footer';
 
 export default function GalleryPage() {
@@ -14,6 +15,7 @@ export default function GalleryPage() {
       <Navbar />
       <NoticeTicker />
       <main className="flex-1">
+        <OurActivitiesSection />
         <GallerySection />
       </main>
       <Footer />

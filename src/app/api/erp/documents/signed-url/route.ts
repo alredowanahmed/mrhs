@@ -173,10 +173,21 @@ export async function POST(req: NextRequest) {
             (!a.section_id || a.section_id === studentRow.current_section_id)
         );
         if (!assignedToStudent) {
-          return NextResponse.json(
-            { error: 'Forbidden: You can only view documents for students in your assigned classes.' },
-            { status: 403 }
-          );
+          const { data: registeredByTeacher } = await db
+            .from('audit_logs')
+            .select('id')
+            .eq('user_id', auth.user.id)
+            .eq('action', 'TEACHER_STUDENT_CREATE')
+            .eq('entity_id', studentId)
+            .limit(1)
+            .maybeSingle();
+
+          if (!registeredByTeacher?.id) {
+            return NextResponse.json(
+              { error: 'Forbidden: You can only view documents for students in your assigned classes.' },
+              { status: 403 }
+            );
+          }
         }
       }
 

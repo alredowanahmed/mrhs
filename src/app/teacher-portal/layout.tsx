@@ -71,7 +71,7 @@ function TeacherShellFrame({ children }: { children: React.ReactNode }) {
         items: [
           { label: 'আমার শ্রেণি ও শাখা', href: '/teacher-portal/classes', icon: BookOpen },
           { label: 'নির্ধারিত বিষয়', href: '/teacher-portal/subjects', icon: FileSpreadsheet },
-          { label: 'শিক্ষার্থী তালিকা', href: '/teacher-portal/students', icon: Users },
+          { label: 'শিক্ষার্থী ডিরেক্টরি', href: '/teacher-portal/students', icon: Users },
           { label: 'ক্লাস রুটিন ও সিলেবাস', href: '/teacher-portal/routine', icon: Calendar },
         ],
       },
