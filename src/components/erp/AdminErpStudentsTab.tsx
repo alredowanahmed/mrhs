@@ -23,6 +23,9 @@ import {
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  MapPin,
+  Printer,
+  RotateCcw,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase/client';
 import { getAuthHeaders } from '@/lib/supabase/auth';
@@ -37,6 +40,7 @@ import {
   resolveStorageUrl,
 } from '@/lib/supabase/storage';
 import { StudentIdCardModal } from './StudentIdCardModal';
+import { StudentDirectoryPrintModal } from './StudentDirectoryPrintModal';
 import { AdminRollManagementPanel, AdminGuardianDirectoryPanel } from './AdminRollAndGuardianPanels';
 import {
   erpBtnDanger,
@@ -92,8 +96,10 @@ export function AdminErpStudentsTab({
   const activeView = view === 'all' ? subTab : view;
 
   const [search, setSearch] = useState('');
+  const [addressFilter, setAddressFilter] = useState('');
   const [sessionFilter, setSessionFilter] = useState('all');
   const [classFilter, setClassFilter] = useState('all');
+  const [sectionFilter, setSectionFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [sortBy, setSortBy] = useState<'newest' | 'name' | 'code' | 'roll'>('newest');
   const [page, setPage] = useState(1);
@@ -103,6 +109,7 @@ export function AdminErpStudentsTab({
   const [idCardStudent, setIdCardStudent] = useState<StudentRecord | null>(null);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isPromoteOpen, setIsPromoteOpen] = useState(false);
+  const [isPrintOpen, setIsPrintOpen] = useState(false);
   const [isUploadingDoc, setIsUploadingDoc] = useState(false);
 
   const [newStudent, setNewStudent] = useState({
@@ -299,19 +306,26 @@ export function AdminErpStudentsTab({
 
   const filteredStudents = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const addrQ = addressFilter.trim().toLowerCase();
     const list = students.filter((st) => {
       const enr = getCurrentEnrollment(st);
+      const presentAddr = (st.present_address || '').toLowerCase();
+      const permanentAddr = (st.permanent_address || '').toLowerCase();
       const matchQ =
         !q ||
         st.student_code.toLowerCase().includes(q) ||
         st.full_name_bn.toLowerCase().includes(q) ||
         st.full_name_en.toLowerCase().includes(q) ||
+        presentAddr.includes(q) ||
+        permanentAddr.includes(q) ||
         (st.phone && st.phone.includes(q)) ||
         (enr?.roll_number !== undefined && String(enr.roll_number) === q);
+      const matchAddr = !addrQ || presentAddr.includes(addrQ) || permanentAddr.includes(addrQ);
       const matchSession = sessionFilter === 'all' || st.current_session_id === sessionFilter;
       const matchClass = classFilter === 'all' || st.current_class_id === classFilter;
+      const matchSection = sectionFilter === 'all' || st.current_section_id === sectionFilter;
       const matchStatus = statusFilter === 'all' || st.status === statusFilter;
-      return matchQ && matchSession && matchClass && matchStatus;
+      return matchQ && matchAddr && matchSession && matchClass && matchSection && matchStatus;
     });
 
     if (sortBy === 'name') {
@@ -328,7 +342,82 @@ export function AdminErpStudentsTab({
       );
     }
     return list;
-  }, [students, search, sessionFilter, classFilter, statusFilter, sortBy, getCurrentEnrollment]);
+  }, [
+    students,
+    search,
+    addressFilter,
+    sessionFilter,
+    classFilter,
+    sectionFilter,
+    statusFilter,
+    sortBy,
+    getCurrentEnrollment,
+  ]);
+
+  const hasActiveFilters =
+    Boolean(search.trim()) ||
+    Boolean(addressFilter.trim()) ||
+    sessionFilter !== 'all' ||
+    classFilter !== 'all' ||
+    sectionFilter !== 'all' ||
+    statusFilter !== 'all';
+
+  const resetDirectoryFilters = () => {
+    setSearch('');
+    setAddressFilter('');
+    setSessionFilter('all');
+    setClassFilter('all');
+    setSectionFilter('all');
+    setStatusFilter('all');
+    setPage(1);
+  };
+
+  const filterSummary = useMemo(() => {
+    const statusMap: Record<string, string> = {
+      all: 'সকল অবস্থা',
+      active: 'সক্রিয়',
+      inactive: 'নিষ্ক্রিয়',
+      promoted: 'উত্তীর্ণ',
+      graduated: 'পাসকৃত',
+      transferred: 'টিসি প্রাপ্ত',
+      suspended: 'স্থগিত',
+    };
+    const sortMap: Record<string, string> = {
+      newest: 'সর্বশেষ যুক্ত',
+      roll: 'রোল ক্রমানুসারে',
+      code: 'Student ID ক্রম',
+      name: 'নাম (A-Z)',
+    };
+    return {
+      sessionLabel:
+        sessionFilter === 'all'
+          ? 'সকল শিক্ষাবর্ষ'
+          : sessionMap.get(sessionFilter)?.name || 'নির্বাচিত শিক্ষাবর্ষ',
+      classLabel:
+        classFilter === 'all'
+          ? 'সকল শ্রেণি'
+          : classMap.get(classFilter)?.name_bn || 'নির্বাচিত শ্রেণি',
+      sectionLabel:
+        sectionFilter === 'all'
+          ? 'সকল শাখা'
+          : sectionMap.get(sectionFilter)?.name_bn || 'নির্বাচিত শাখা',
+      addressLabel: addressFilter.trim(),
+      searchLabel: search.trim(),
+      statusLabel: statusMap[statusFilter] || statusFilter,
+      sortLabel: sortMap[sortBy] || sortBy,
+    };
+  }, [
+    sessionFilter,
+    classFilter,
+    sectionFilter,
+    addressFilter,
+    search,
+    statusFilter,
+    sortBy,
+    sessionMap,
+    classMap,
+    sectionMap,
+  ]);
 
   const totalPages = Math.max(1, Math.ceil(filteredStudents.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -935,6 +1024,17 @@ export function AdminErpStudentsTab({
           )}
 
           <div className="flex flex-wrap gap-2">
+            {activeView === 'directory' && (
+              <button
+                type="button"
+                onClick={() => setIsPrintOpen(true)}
+                disabled={filteredStudents.length === 0}
+                className={erpBtnSecondary}
+              >
+                <Printer className="w-4 h-4 text-[#15803D]" />
+                <span>প্রিন্ট / PDF ({filteredStudents.length})</span>
+              </button>
+            )}
             {!isTeacherMode && (
               <button
                 type="button"
@@ -978,75 +1078,123 @@ export function AdminErpStudentsTab({
       {activeView === 'directory' && (
         <>
           {/* Filters */}
-          <div className={`${erpCard} p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3`}>
-            <div className="sm:col-span-2 relative">
-              <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={search}
+          <div className={`${erpCard} p-4 space-y-3`}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="sm:col-span-2 relative">
+                <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setPage(1);
+                  }}
+                  placeholder="Student ID, নাম, ফোন, ঠিকানা বা রোল নম্বর..."
+                  className={`${erpInput} pl-9`}
+                />
+              </div>
+              <div className="sm:col-span-2 relative">
+                <MapPin className="w-4 h-4 text-[#15803D] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={addressFilter}
+                  onChange={(e) => {
+                    setAddressFilter(e.target.value);
+                    setPage(1);
+                  }}
+                  placeholder="ঠিকানা / এলাকা দিয়ে ফিল্টার (যেমন: মদনপুর, বন্দর)..."
+                  className={`${erpInput} pl-9`}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <select
+                value={sessionFilter}
                 onChange={(e) => {
-                  setSearch(e.target.value);
+                  setSessionFilter(e.target.value);
                   setPage(1);
                 }}
-                placeholder="Student ID, নাম, ফোন বা রোল নম্বর..."
-                className={`${erpInput} pl-9`}
-              />
+                className={erpSelect}
+              >
+                <option value="all">সকল শিক্ষাবর্ষ</option>
+                {sessions.map((s) => (
+                  <option key={s.id} value={s.id}>{s.name}</option>
+                ))}
+              </select>
+              <select
+                value={classFilter}
+                onChange={(e) => {
+                  setClassFilter(e.target.value);
+                  setSectionFilter('all');
+                  setPage(1);
+                }}
+                className={erpSelect}
+              >
+                <option value="all">সকল শ্রেণি</option>
+                {classes.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name_bn}</option>
+                ))}
+              </select>
+              <select
+                value={sectionFilter}
+                onChange={(e) => {
+                  setSectionFilter(e.target.value);
+                  setPage(1);
+                }}
+                className={erpSelect}
+              >
+                <option value="all">সকল শাখা</option>
+                {sections
+                  .filter((sec) => classFilter === 'all' || sec.class_id === classFilter)
+                  .map((sec) => (
+                    <option key={sec.id} value={sec.id}>
+                      {sec.name_bn}
+                    </option>
+                  ))}
+              </select>
+              <select
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value);
+                  setPage(1);
+                }}
+                className={erpSelect}
+              >
+                <option value="all">সকল অবস্থা</option>
+                <option value="active">সক্রিয় (Active)</option>
+                <option value="inactive">নিষ্ক্রিয় (Inactive)</option>
+                <option value="promoted">উত্তীর্ণ (Promoted)</option>
+                <option value="graduated">পাসকৃত (Graduated)</option>
+                <option value="transferred">টিসি প্রাপ্ত (Transferred)</option>
+                <option value="suspended">স্থগিত (Suspended)</option>
+              </select>
+              <div className="flex gap-2">
+                <select
+                  value={sortBy}
+                  onChange={(e: any) => {
+                    setSortBy(e.target.value);
+                    setPage(1);
+                  }}
+                  className={`${erpSelect} flex-1 min-w-0`}
+                >
+                  <option value="newest">সর্বশেষ যুক্ত</option>
+                  <option value="roll">রোল ক্রমানুসারে</option>
+                  <option value="code">Student ID ক্রম</option>
+                  <option value="name">নাম (A-Z)</option>
+                </select>
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={resetDirectoryFilters}
+                    title="ফিল্টার রিসেট করুন"
+                    className={`${erpBtnSecondary} px-2.5 shrink-0`}
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
             </div>
-            <select
-              value={sessionFilter}
-              onChange={(e) => {
-                setSessionFilter(e.target.value);
-                setPage(1);
-              }}
-              className={erpSelect}
-            >
-              <option value="all">সকল শিক্ষাবর্ষ</option>
-              {sessions.map((s) => (
-                <option key={s.id} value={s.id}>{s.name}</option>
-              ))}
-            </select>
-            <select
-              value={classFilter}
-              onChange={(e) => {
-                setClassFilter(e.target.value);
-                setPage(1);
-              }}
-              className={erpSelect}
-            >
-              <option value="all">সকল শ্রেণি</option>
-              {classes.map((c) => (
-                <option key={c.id} value={c.id}>{c.name_bn}</option>
-              ))}
-            </select>
-            <select
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value);
-                setPage(1);
-              }}
-              className={erpSelect}
-            >
-              <option value="all">সকল অবস্থা</option>
-              <option value="active">সক্রিয় (Active)</option>
-              <option value="inactive">নিষ্ক্রিয় (Inactive)</option>
-              <option value="promoted">উত্তীর্ণ (Promoted)</option>
-              <option value="graduated">পাসকৃত (Graduated)</option>
-              <option value="transferred">টিসি প্রাপ্ত (Transferred)</option>
-              <option value="suspended">স্থগিত (Suspended)</option>
-            </select>
-            <select
-              value={sortBy}
-              onChange={(e: any) => {
-                setSortBy(e.target.value);
-                setPage(1);
-              }}
-              className={erpSelect}
-            >
-              <option value="newest">সর্বশেষ যুক্ত</option>
-              <option value="roll">রোল ক্রমানুসারে</option>
-              <option value="code">Student ID ক্রম</option>
-              <option value="name">নাম (A-Z)</option>
-            </select>
           </div>
 
           {/* Directory List */}
@@ -1107,6 +1255,12 @@ export function AdminErpStudentsTab({
                               : ''}{' '}
                             · রোল #{enr?.roll_number ?? '—'} · {ses?.name || '—'}
                           </div>
+                          {st.present_address && (
+                            <div className="text-[11px] text-[#64748B] mt-1 flex items-start gap-1">
+                              <MapPin className="w-3.5 h-3.5 text-[#15803D] shrink-0 mt-0.5" />
+                              <span className="line-clamp-1">{st.present_address}</span>
+                            </div>
+                          )}
                         </div>
                       </div>
 
@@ -1237,7 +1391,9 @@ export function AdminErpStudentsTab({
                   <label className={erpLabel}>শ্রেণি *</label>
                   <select
                     value={newStudent.class_id}
-                    onChange={(e) => setNewStudent({ ...newStudent, class_id: e.target.value })}
+                    onChange={(e) =>
+                      setNewStudent({ ...newStudent, class_id: e.target.value, section_id: '' })
+                    }
                     className={`${erpSelect} w-full`}
                   >
                     {classes.map((c) => (
@@ -1319,6 +1475,16 @@ export function AdminErpStudentsTab({
                     value={newStudent.guardian_phone}
                     onChange={(e) => setNewStudent({ ...newStudent, guardian_phone: e.target.value, phone: e.target.value })}
                     className={`${erpInput} font-mono tabular-nums`}
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className={erpLabel}>বর্তমান ঠিকানা / গ্রাম-এলাকা</label>
+                  <input
+                    type="text"
+                    placeholder="যেমন: মদনপুর, বন্দর, নারায়ণগঞ্জ"
+                    value={newStudent.present_address}
+                    onChange={(e) => setNewStudent({ ...newStudent, present_address: e.target.value })}
+                    className={erpInput}
                   />
                 </div>
               </div>
@@ -1517,6 +1683,19 @@ export function AdminErpStudentsTab({
                 <h3 className="text-lg font-bold text-[#172033]">
                   {selectedStudent.full_name_bn} ({selectedStudent.full_name_en})
                 </h3>
+                {(selectedStudent.present_address || selectedStudent.phone) && (
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#64748B] mt-1">
+                    {selectedStudent.present_address && (
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="w-3.5 h-3.5 text-[#15803D]" />
+                        {selectedStudent.present_address}
+                      </span>
+                    )}
+                    {selectedStudent.phone && (
+                      <span className="font-mono tabular-nums">{selectedStudent.phone}</span>
+                    )}
+                  </div>
+                )}
               </div>
               <button
                 type="button"
@@ -2002,6 +2181,19 @@ export function AdminErpStudentsTab({
             </div>
           </div>
         </div>
+      )}
+      {/* Print / PDF Directory Modal */}
+      {isPrintOpen && (
+        <StudentDirectoryPrintModal
+          students={filteredStudents}
+          enrollments={enrollments}
+          guardians={guardians}
+          classMap={classMap}
+          sessionMap={sessionMap}
+          sectionMap={sectionMap}
+          filterSummary={filterSummary}
+          onClose={() => setIsPrintOpen(false)}
+        />
       )}
     </div>
   );
